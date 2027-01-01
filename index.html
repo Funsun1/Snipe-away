@@ -656,6 +656,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     SETTINGS.hands(this);
     this.equip(this.save.rifle);
     this.goLobby('Welcome to Snipe Away!\nY = menu');
+    this.loadScreen(3000, 'Loading');
   },
 
   // what the two hands do, whichever controllers they are
@@ -1048,8 +1049,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     this.solids = [];
     buildMap(this.el.object3D, this);
     LOOK.arena(this);
-    [['Ace', -8], ['Blaze', 0], ['Cruz', 8]].forEach(([n, x]) => this.addBot(n, 'blue', x, 19));
-    [['Viper', -9], ['Ghost', -3], ['Rex', 3], ['Kane', 9]].forEach(([n, x]) => this.addBot(n, 'red', x, -19));
+    [['Ace', -9], ['Blaze', -3], ['Cruz', 3], ['Dash', 9]].forEach(([n, x]) => this.addBot(n, 'blue', x, 19));
+    [['Viper', -10], ['Ghost', -5], ['Rex', 0], ['Kane', 5], ['Onyx', 10]].forEach(([n, x]) => this.addBot(n, 'red', x, -19));
   },
 
   addBot: function (name, team, x, z) {
@@ -1090,6 +1091,11 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     shell(-ROOM.z, 180, TEAM_SHIRT.red);
 
     this.button(make(room, 'entity', { position: '4.95 0 0', rotation: '0 -90 0' }), 0, 1.6, 0, 2.4, 0.6, 'BACK TO BUNKER', () => this.leave());
+    const kit = make(room, 'entity', { position: '0 0 3.9', rotation: '0 180 0' });
+    this.preText = this.button(kit, 0, 2.7, 0, 2.6, 1.0, 'PRE-ROUND', null, false, 40);
+    this.kitRifle = this.button(kit, -1.7, 1.4, 0, 1.9, 0.6, '', () => this.nextRifle());
+    this.kitAmmo = this.button(kit, 0.3, 1.4, 0, 1.9, 0.6, '', () => this.cycle('ammoType', AMMO.length));
+    this.button(kit, 2.3, 1.4, 0, 1.7, 0.6, 'READY', () => { if (this.pre) this.pre = performance.now(); });
     this.boxBoard = this.button(make(room, 'entity', { position: '-4.95 0 0', rotation: '0 90 0' }), 0, 2.0, 0, 3.2, 1.9, '', null, false, 38);
   },
 
@@ -1114,6 +1120,10 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
       t.setAttribute('value', r.name + (r.pistol || r.irons ? '' : ' ' + r.zoom + 'x') + '\n' + state);
     });
     this.armorText.setAttribute('value', 'ARMOR VEST\n' + (this.save.armor ? 'WEARING' : 'Lv ' + ARMOR.level + ' - ' + ARMOR.price + ' coins'));
+    if (this.kitRifle) {
+      this.kitRifle.setAttribute('value', 'GUN\n' + RIFLES[sv.rifle].name);
+      this.kitAmmo.setAttribute('value', 'AMMO\n' + AMMO[sv.ammoType].name);
+    }
     this.wrist();
   },
 
@@ -1125,6 +1135,12 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
       this.save.owned.push(i);
     }
     this.equip(i);
+  },
+
+  nextRifle: function () {
+    const owned = this.save.owned;
+    this.equip(owned[(owned.indexOf(this.save.rifle) + 1) % owned.length]);
+    this.refresh();
   },
 
   buyArmor: function () {
@@ -1173,6 +1189,12 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     if (this.loose) this.clearLoose();
   },
 
+  // where each player stands in their team's box (blue: you + 4 teammates, red: 5)
+  boxSpot: function (team, i) {
+    const n = team === 'blue' ? 4 : 5;
+    return [(i - (n - 1) / 2) * 1.9, ROOM.y, (team === 'blue' ? 1 : -1) * (ROOM.z - 3.2)];
+  },
+
   goRoom: function (msg) {          // your team's box on the map
     this.inArena = false;
     this.inLobby = false;
@@ -1182,6 +1204,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
   },
 
   goLobby: function (msg) {         // your hidden bunker
+    this.pre = null;
     this.inArena = false;
     this.inLobby = true;
     this.letGo();
@@ -1201,7 +1224,75 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     clearTimeout(this.nextRound);
     this.match = { target: target, blue: 0, red: 0, round: 0 };
     this.playing = false;
-    this.start();
+    this.loadScreen(2200, 'Loading match');
+    this.beginRound(2200);
+  },
+
+  // everyone waits in their own box while you pick a loadout, then the round starts
+  beginRound: function (extra) {
+    clearTimeout(this.nextRound);
+    this.playing = false;
+    this.bots.forEach(b => {
+      b.alive = true;
+      b.hp = 100;
+      b.el.object3D.position.fromArray(this.boxSpot(b.team, this.bots.filter(o => o.team === b.team).indexOf(b)));
+    });
+    this.me.hp = 100;
+    this.goRoom('');
+    this.pre = performance.now() + (extra || 0) + 20000;
+    this.preShown = '';
+    this.refresh();
+  },
+
+  preTick: function () {
+    let text;
+    if (this.pre) {
+      const left = Math.ceil((this.pre - performance.now()) / 1000);
+      if (left <= 0) { this.pre = null; this.start(); return; }
+      text = 'PRE-ROUND\n0:' + String(Math.min(left, 99)).padStart(2, '0') + '\nPick your loadout';
+    } else text = this.playing ? 'ROUND LIVE\nWatch your team' : this.match ? 'NEXT ROUND SOON' : '';
+    if (text !== this.preShown && this.preText) { this.preShown = text; this.preText.setAttribute('value', text); }
+  },
+
+  // ---------- Loading screen (beta) ----------
+  loadScreen: function (ms, sub) {
+    clearInterval(this.loadTimer);
+    if (!this.loadMesh) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: tex, depthTest: false, depthWrite: false, fog: false }));
+      m.position.set(0, 0, -0.5);
+      m.renderOrder = 9999;
+      m.frustumCulled = false;
+      document.getElementById('head').object3D.add(m);
+      this.loadMesh = m;
+      this.loadCtx = c.getContext('2d');
+      this.loadTex = tex;
+    }
+    const g = this.loadCtx, t0 = performance.now(), dom = document.getElementById('loading');
+    const draw = () => {
+      const p = Math.min(1, (performance.now() - t0) / ms);
+      g.fillStyle = '#070b12'; g.fillRect(0, 0, 512, 512);
+      g.textAlign = 'center';
+      g.fillStyle = '#e9eef7'; g.font = 'bold 64px "Roboto Condensed", Impact, sans-serif'; g.fillText('SNIPE AWAY', 256, 230);
+      g.fillStyle = '#ffb347'; g.font = 'bold 26px sans-serif'; g.fillText('BETA', 256, 270);
+      g.fillStyle = '#8fa0b8'; g.font = '22px sans-serif'; g.fillText(sub || 'Loading', 256, 330);
+      g.fillStyle = '#1b2638'; g.fillRect(96, 350, 320, 10);
+      g.fillStyle = '#ffb347'; g.fillRect(96, 350, 320 * p, 10);
+      this.loadTex.needsUpdate = true;
+      if (dom) { dom.querySelector('i').style.width = p * 100 + '%'; dom.querySelector('span').textContent = sub || 'Loading'; }
+      if (p >= 1) {
+        clearInterval(this.loadTimer);
+        this.loadMesh.visible = false;
+        if (dom) dom.style.display = 'none';
+      }
+    };
+    this.loadMesh.visible = true;
+    if (dom) dom.style.display = 'flex';
+    draw();
+    this.loadTimer = setInterval(draw, 60);
   },
 
   start: function () {
@@ -1240,10 +1331,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
       this.goRoom("You're OUT!\nWatch your team");
     } else {
       victim.alive = false;
-      const side = victim.team === 'blue' ? 1 : -1;
-      const spots = victim.team === 'blue' ? [-3.9, -2.9, 3.6] : [-3, -1, 1, 3];
       const mates = this.bots.filter(b => b.team === victim.team);
-      victim.el.object3D.position.set(spots[mates.indexOf(victim)], ROOM.y, side * (ROOM.z - 3.2));
+      victim.el.object3D.position.fromArray(this.boxSpot(victim.team, mates.indexOf(victim)));
     }
     if (victim === this.me) this.me.streak = 0;
     if (killer === this.me) {
@@ -1269,7 +1358,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     const score = 'BLUE ' + m.blue + '  -  ' + m.red + ' RED';
     if (Math.max(m.blue, m.red) < m.target) {          // stay in the game
       this.goRoom(blue ? '' : 'Round lost\n' + score + '\nNext round in 5');   // wins show on the wall monitors only
-      this.nextRound = setTimeout(() => this.start(), 5000);
+      this.nextRound = setTimeout(() => this.beginRound(), 5000);
     } else {
       const won = m.blue > m.red;
       if (won) { this.save.wins++; this.save.winStreak++; this.save.coins += 200; }
@@ -1491,6 +1580,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
   tick: function (time, delta) {
     if (!this.lens) return;
     this.move(delta);
+    this.preTick();
     this.reloadTick(delta);
     if (this.autoHeld && performance.now() >= this.ready) this.fire(true);
     this.aimTick(delta);
@@ -1565,6 +1655,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
 </head>
 <body>
 <script src="graphics.js?v=10"></script>
+<div id="loading" style="position:fixed;inset:0;z-index:99999;background:#070b12;color:#e9eef7;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Roboto Condensed',Impact,sans-serif;pointer-events:none"><b style="font-size:13vmin;letter-spacing:.05em">SNIPE AWAY</b><em style="color:#ffb347;font-size:3.5vmin;font-style:normal;font-weight:bold">BETA</em><span style="color:#8fa0b8;font-size:3vmin;margin:3vmin 0 1vmin">Loading</span><div style="width:40vmin;height:1vmin;background:#1b2638"><i style="display:block;height:100%;width:0;background:#ffb347"></i></div></div>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
   <a-entity light="type: directional; color: #ffe0c4; intensity: 2.4" position="-6 2.6 3"></a-entity>
