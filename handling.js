@@ -109,7 +109,7 @@ const HANDLING = {
   },
 
   eject: function () {                   // release button: the magazine drops out
-    if (!this.gunOut || !this.magIn) return;
+    if (this.spectating || !this.gunOut || !this.magIn) return;
     const mag = this.makeMag(this.ammo - (this.chambered ? 1 : 0));
     this.magIn = false;
     this.ammo = this.chambered ? 1 : 0;
@@ -195,6 +195,7 @@ const HANDLING = {
 
   // trigger on the free hand: light, then magazines and the action
   offTrigger: function () {
+    if (this.spectating && !this.menuOpen) { this.ffaNext(-1); return; }
     if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
     if (this.mainHandAction('off')) return;
     if (this.held.off || this.carried || this.tool || this.carry) return;

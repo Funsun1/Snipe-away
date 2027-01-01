@@ -199,7 +199,7 @@ const NADE = {
   },
 
   take: function (game, hand, type) {
-    if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
+    if (game.spectating || game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
     if (game.inArena && game.stock[type] <= 0) return false;
     if (game.inArena) game.stock[type]--;
     NADE.put(game, hand, { type: type, mesh: NADE.model(type), armed: false });
@@ -279,6 +279,7 @@ const NADE = {
   // solid boxes that a grenade bounces off
   boxes: function (game) {
     const me = game.rig.object3D.position;
+    if (game.woods) return WOODS.boxes3();
     if (me.y > -100) {
       if (!game.arenaBoxes) game.arenaBoxes = game.walls.map(w => new THREE.Box3().setFromObject(w.object3D));
       return game.arenaBoxes;
@@ -312,6 +313,8 @@ const NADE = {
         if (indoors) {
           if (axis !== 'y' && !NADE.open(game, p.x, p.z)) hit = true;
           if (axis === 'y' && (p.y < LOBBY.y + R || p.y > LOBBY.y + 4 - R)) hit = true;
+        } else if (game.woods) {
+          if (axis === 'y' && p.y < WOODS.height(p.x, p.z) + R) hit = true;
         } else if (axis === 'y' && before >= R - 0.01 && p.y < R && Math.abs(p.x) < 15.2 && Math.abs(p.z) >= 1.8 && Math.abs(p.z) <= 52.2) hit = true;
         if (!hit) return;
         p[axis] = before;
@@ -368,7 +371,7 @@ const NADE = {
       }
     }
     if (!n.arena || !game.playing) return;
-    game.bots.filter(b => b.team === 'red' && b.alive).forEach(b => {
+    game.bots.filter(b => b.team !== 'blue' && b.alive).forEach(b => {
       const d = b.el.object3D.position.clone().add(new THREE.Vector3(0, 1, 0)).distanceTo(at);
       if (frag && d < 7 && game.playing && b.alive) game.damage(b, game.me, 150 - d * 18);
       else if (!frag && d < 12) b.next = Math.max(b.next, performance.now() + 5000);

@@ -306,7 +306,7 @@ const DECOR = {
 
   roof: function (game) {
     const group = new THREE.Group();
-    game.el.object3D.add(group);
+    (game.roofsRoot || game.el.object3D).add(group);
     const s = new Sculpt();
     const glows = [], beams = [], lamps = [];
     const flat = (x, z, r, color) => glows.push([x, 0.04, z, r * 2, r * 2, color, -Math.PI / 2]);

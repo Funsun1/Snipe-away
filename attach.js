@@ -497,6 +497,7 @@ const ATTACH = {
       const hit = game.ray.intersectObjects(things, true)[0];
       game.ray.far = Infinity;
       let length = hit ? hit.distance : 60;
+      if (game.woods) length = Math.min(length, WOODS.ray(from, dir, 60));
       let normal = hit && hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : null;
       // floor, and the bunker's walls and ceiling
       if (from.y < -100) {

@@ -32,21 +32,23 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=13"></script>
-<script src="weapon-fx.js?v=13"></script>
-<script src="ammo.js?v=13"></script>
-<script src="grenade.js?v=13"></script>
-<script src="optics.js?v=13"></script>
-<script src="attach.js?v=13"></script>
-<script src="settings.js?v=13"></script>
-<script src="handling.js?v=13"></script>
-<script src="pose.js?v=13"></script>
-<script src="holsters.js?v=13"></script>
-<script src="match.js?v=13"></script>
-<script src="extras.js?v=13"></script>
-<script src="soldier.js?v=13"></script>
-<script src="screens.js?v=13"></script>
-<script src="decor.js?v=13"></script>
+<script src="audio.js?v=14"></script>
+<script src="weapon-fx.js?v=14"></script>
+<script src="ammo.js?v=14"></script>
+<script src="grenade.js?v=14"></script>
+<script src="optics.js?v=14"></script>
+<script src="attach.js?v=14"></script>
+<script src="settings.js?v=14"></script>
+<script src="handling.js?v=14"></script>
+<script src="pose.js?v=14"></script>
+<script src="holsters.js?v=14"></script>
+<script src="match.js?v=14"></script>
+<script src="extras.js?v=14"></script>
+<script src="soldier.js?v=14"></script>
+<script src="screens.js?v=14"></script>
+<script src="decor.js?v=14"></script>
+<script src="woodland.js?v=14"></script>
+<script src="ffa.js?v=14"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -105,7 +107,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=13)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=14)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -506,7 +508,7 @@ function buildMap(scene, game) {
   LOOK.sky(scene);
 }
 
-AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MATCH, {
+AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MATCH, FFA, {
   init: function () {
     this.save = { glove: 0, fingerless: false, mods: {}, offhand: 1, skin: 0, ammoType: 0, tone: 0, sleeve: 0, totalKills: 0, wins: 0, xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
     Object.assign(this.save, SETTINGS.defaults);
@@ -611,6 +613,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   },
   mainDown: function () {
     SFX.init();
+    if (this.spectating && !this.menuOpen) { this.ffaNext(1); return; }
     if (this.held.main) return;
     if (this.mainHandAction('main')) return;
     if (!this.gunOut && !this.menuOpen && !this.offBusy() && !this.body.held) {      // an empty gun hand can take a magazine too
@@ -651,7 +654,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     // upper arms and forearms, placed every frame
     this.leftPose = () => {};           // fingers are set every frame in handling.js
     this.arms = [left, right].map((hand, i) => {
-      const limb = fore => { const m = sleevePiece(hand.sleeve, fore, i * 3 + fore); this.el.object3D.add(m); return m; };
+      const limb = fore => { const m = sleevePiece(hand.sleeve, fore, i * 3 + fore); m.userData.arm = true; this.el.object3D.add(m); return m; };
       return { hand: hand, side: i ? 1 : -1, upper: limb(0), fore: limb(1) };
     });
 
@@ -758,6 +761,14 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (this.inArena) {
       this.bots.forEach(b => { if (b.alive && b.team === 'blue') dot(b.el.object3D.position.x, b.el.object3D.position.z, UI.blue); });
       dot(this.rig.object3D.position.x, this.rig.object3D.position.z, '#fff');
+    }
+    if (this.woods) {
+      g.fillStyle = '#0d1424';
+      g.fillRect(0, 70, 256, 100);
+      g.fillStyle = '#fff';
+      g.fillText('KILLS ' + (me.score || 0) + ' / ' + FFA_KILLS, 12, 100);
+      g.fillText(this.alivePlayers().length + ' ALIVE', 12, 130);
+      g.fillText('ROUND ' + this.timeLeft(), 12, 160);
     }
     g.fillStyle = '#fff';
     g.fillText('TIME ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '   ' + dirs[heading], 12, 248);
@@ -951,7 +962,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.button(side, 2.75, 0.7, 0, 1.9, 0.4, 'Settings', () => this.toggleMenu());
     this.button(side, -2.3, 2.0, 0, 1.8, 0.55, 'Quick match\n5v5 bots, first to 3', () => this.startMatch(3));
     this.button(side, -2.3, 1.3, 0, 1.8, 0.55, 'Classic\n5v5 bots, first to 7', () => this.startMatch(7));
-    this.button(side, -2.3, 0.65, 0, 1.8, 0.45, 'PvP\nNot built yet', () => this.deny());
+    this.button(side, -2.3, 0.65, 0, 1.8, 0.55, 'Free-for-all\nSnowy woodland, 12 bots', () => this.startFFA());
     this.board = this.button(side, 0.2, 2.1, 0, 2.8, 2.0, '', null, false, 38);
     this.custom = [
       this.button(side, 2.75, 2.75, 0, 1.9, 0.4, '', () => this.cycle('skin', SKINS.length)),
@@ -996,8 +1007,10 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   buildArena: function () {
     this.walls = [];
     this.solids = [];
-    buildMap(this.el.object3D, this);
-    LOOK.arena(this);
+    this.roofsRoot = new THREE.Group();             // everything that is only there on the rooftops map
+    this.el.object3D.add(this.roofsRoot);
+    buildMap(this.roofsRoot, this);
+    LOOK.arena(this, this.roofsRoot);
     // five a side: you and four blue, against five red
     [['Ace', -9], ['Blaze', -4.5], ['Cruz', 4.5], ['Dash', 9]].forEach(([n, x]) => this.addBot(n, 'blue', x, 19));
     [['Viper', -9], ['Ghost', -4.5], ['Nova', 0], ['Rex', 4.5], ['Kane', 9]].forEach(([n, x]) => this.addBot(n, 'red', x, -19));
@@ -1038,7 +1051,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const room = this.boxRoom = shell(ROOM.z, 0, TEAM_SHIRT.blue);
     this.screen(room.object3D, -3.3, 2.65, -3.8, 2.4, 0.95, 0, 'map');
     this.screen(room.object3D, 3.3, 2.65, -3.8, 2.4, 0.95, 0, 'match');
-    shell(-ROOM.z, 180, TEAM_SHIRT.red);
+    this.redRoom = shell(-ROOM.z, 180, TEAM_SHIRT.red);
 
     this.button(make(room, 'entity', { position: '2.9 0 3.95', rotation: '0 180 0' }), 0, 1.6, 0, 1.8, 0.45, 'BACK TO BUNKER', () => this.leave());
     this.boxBoard = this.button(make(room, 'entity', { position: '-4.95 0 0', rotation: '0 90 0' }), 0, 2.0, 0, 3.2, 1.9, '', null, false, 38);
@@ -1053,8 +1066,12 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const rank = RANKS[Math.min(RANKS.length - 1, Math.floor((this.level() - 1) / 2))];
     const xpBar = '[' + '#'.repeat(Math.floor(sv.xp % 100 / 10)) + '-'.repeat(10 - Math.floor(sv.xp % 100 / 10)) + ']';
     const stats = `${rank}  Lv ${this.level()}  ${xpBar}\nCoins ${sv.coins}  Career kills ${sv.totalKills}  Wins ${sv.wins}\n\n${table}`;
+    if (this.woods) {
+      const rows = this.standings().map(p => `${p.name.padEnd(6)} round ${p.score}  total ${p.kills}  wins ${p.wins}${p.alive === false ? '  (out)' : ''}`).join('\n');
+      this.boxBoard.setAttribute('value', `FREE-FOR-ALL\n${this.lastResult || 'One life each. ' + FFA_KILLS + ' kills wins the round.'}\n\n${rows}`);
+    }
     this.board.setAttribute('value', stats);
-    this.boxBoard.setAttribute('value', stats);
+    if (!this.woods) this.boxBoard.setAttribute('value', stats);
     if (this.menuStats) this.menuStats.setAttribute('value', stats);
     ['Gun skin: ' + SKINS[sv.skin].name, 'Ammo: ' + AMMO[sv.ammoType].name, 'Change skin tone', 'Change sleeves']
       .forEach((label, i) => this.custom[i].setAttribute('value', label));
@@ -1143,6 +1160,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.phase = null;
     if (this.inArena) { this.me.deaths++; this.me.streak = 0; }
     this.playing = false;
+    this.matchOver = false;
+    this.exitWoods();
     this.goLobby();
   },
 
@@ -1154,6 +1173,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   },
 
   eliminate: function (victim, killer) {
+    if (this.woods) { this.ffaEliminate(victim, killer); return; }
     killer.kills++;
     victim.deaths++;
     if (victim === this.me) {
@@ -1254,6 +1274,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 
   fire: function (repeat) {
     if (this.menuOpen) { if (!repeat) this.press(); return; }
+    if (this.spectating) return;
     if (!this.inArena && ((!repeat && this.press()) || !this.inLobby)) return;   // buttons first; range only in bunker
     const now = performance.now();
     if (!this.hasGun() || !this.mainOn) return;
@@ -1296,7 +1317,11 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       this.ray.far = step.length();
       const things = this.walls.map(w => w.object3D).concat(bl.practice ?
         this.targets : this.bots.filter(b => b.alive).map(b => b.el.object3D));
-      const hit = this.ray.intersectObjects(things, true)[0];
+      let hit = this.ray.intersectObjects(things, true)[0];
+      if (this.woods && !bl.practice) {      // trees, walls, rocks and the ground stop a round
+        const far = WOODS.ray(bl.pos, this.ray.ray.direction, hit ? hit.distance : this.ray.far);
+        if (far < Infinity) hit = { distance: far, point: bl.pos.clone().addScaledVector(this.ray.ray.direction, far), object: null };
+      }
       this.ray.far = Infinity;
       bl.pos.copy(next);
       bl.mesh.position.copy(next).addScaledVector(step, -0.5);
@@ -1320,7 +1345,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
     if (!this.playing) return;
     const bot = this.bots.find(b => b.alive && inside(hit.object, b.el.object3D));
-    if (!bot || bot.team !== 'red') return;
+    if (!bot || bot.team === 'blue') return;
     const head = hit.point.y - bot.el.object3D.position.y > 1.6;
     const armor = bot.armored && !head && !bl.pierce ? 0.6 : 1;
     this.damage(bot, this.me, head ? 100 : bl.damage * armor, head);
@@ -1335,6 +1360,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   // a turn only happens if your arms and rifle would still be in open space
   turnFits: function (angle) {
     if (!this.inArena && !this.inLobby) return true;
+    if (this.woods) return true;
     const head = this.el.camera.getWorldPosition(new THREE.Vector3());
     const f = this.el.camera.getWorldDirection(new THREE.Vector3());
     f.y = 0;
@@ -1361,6 +1387,13 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const dt = Math.min(delta, 50) / 1000;
     const feel = STICK[this.save.stick];
     if (this.save.smooth && Math.abs(this.turnX) > feel.dead + 0.05 && this.turnFits(-this.turnX * feel.turn * dt)) this.swing(-this.turnX * feel.turn * dt);
+    if (this.spectating) return;
+    if (this.woods && this.inArena) {       // the ground rises and falls under you
+      const o = this.headOffset(), q = this.rig.object3D.position;
+      const ground = WOODS.height(q.x + o.x, q.z + o.z);
+      this.floorY += (ground - this.floorY) * Math.min(1, dt * 12);
+      q.y = this.floorY + this.save.lift - this.drop;
+    }
     if (Math.hypot(this.stick.x, this.stick.y) < feel.dead) return;
     const forward = this.el.camera.getWorldDirection(new THREE.Vector3());
     forward.y = 0;
@@ -1376,7 +1409,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     to.addScaledVector(right, this.stick.x * step);
     const clamp = THREE.MathUtils.clamp;
     if (this.inArena) {
-      const blocked = (x, z) => this.solids.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d);
+      const blocked = this.woods ? (x, z) => WOODS.blocked(x, z) : (x, z) => this.solids.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d);
       if (!blocked(from.x, from.z)) {        // if you leaned inside something, you can still walk out
         if (blocked(to.x, from.z)) to.x = from.x;
         if (blocked(to.x, to.z)) to.z = from.z;
@@ -1384,7 +1417,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
     if (this.inLobby) EXTRAS.walk(to, from.x, from.z);
     else {
-      const area = this.inArena ? [-14, 14, 3, 30] : [-4.4, 4.4, ROOM.z - 3.5, ROOM.z + 3.5];
+      const area = this.inArena ? (this.woods ? [-86, 86, -86, 86] : [-14, 14, 3, 30]) : [-4.4, 4.4, ROOM.z - 3.5, ROOM.z + 3.5];
       to.x = clamp(to.x, area[0], area[1]);
       to.z = clamp(to.z, area[2], area[3]);
     }
@@ -1402,7 +1435,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (this.autoHeld && performance.now() >= this.ready) this.fire(true);
     document.getElementById('pointer').object3D.visible = (this.menuOpen || !this.inArena) && !this.aiming;
 
-    if (this.playing) {
+    if (this.woods) this.ffaTick(time, delta);
+    else if (this.playing) {
       const now = performance.now();
       this.bots.forEach(b => {
         if (!this.playing || !b.alive) return;
@@ -1443,6 +1477,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
 
     OPTICS.tick(this);
+    if (this.spectating) this.ffaShowSelf(false);
   }
 }));
 </script>
@@ -1453,7 +1488,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div style="font-size:clamp(44px,10vw,112px);font-weight:700;letter-spacing:.02em;line-height:1.15">SNIPE AWAY</div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=13"></script>
+<script src="graphics.js?v=14"></script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
   <a-entity light="type: directional; color: #ffe0c4; intensity: 2.4" position="-6 2.6 3"></a-entity>

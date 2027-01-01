@@ -308,8 +308,8 @@ LOOK.cable = function (batch, y, points) {
 };
 
 // ---------- the rooftops: props at the edges, and sun shadows ----------
-LOOK.arena = function (game) {
-  const batch = new Batch(), root = game.el.object3D;
+LOOK.arena = function (game, parent) {
+  const batch = new Batch(), root = parent || game.el.object3D;
   const block = (x, z, w, h, d) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
     m.position.set(x, h / 2, z);

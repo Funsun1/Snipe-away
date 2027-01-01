@@ -68,13 +68,39 @@ const SCREENS = {
     rect(0, 0, W, 40, '#222920');
     rect(0, 40, W, 2, UI.olive);
     rect(14, 10, 5, 20, UI.olive);
+    const woods = game.woods && (screen.kind === 'match' || screen.kind === 'board' || screen.kind === 'map');
     const result = screen.kind === 'match' && !game.playing && !m && game.lastResult;
     text(result ? 'MATCH RESULTS' : SCREEN_TITLE[screen.kind], 28, 21, 23, UI.white);
     const prep = game.phase === 'prep', live = game.playing ? 'LIVE MATCH' : prep ? 'GET READY' : m ? 'INTERMISSION' : 'STANDBY';
     rect(W - 24, 16, 9, 9, game.playing ? UI.red : prep ? UI.olive : UI.grey);
     text(live, W - 34, 21, 18, game.playing ? UI.red : UI.grey, HEAD, 'right');
 
-    if (screen.kind === 'match') {
+    if (woods && screen.kind === 'map') {
+      const pic = WOODS.groundPicture(), side = H - 62, k = pic.width / (WOODS.span * 2), cut = (WOODS.span - WOODS.EDGE) * k;
+      g.drawImage(pic, cut, cut, pic.width - cut * 2, pic.width - cut * 2, 20, 52, side, side);
+      const sx = x => 20 + (x + WOODS.EDGE) / (WOODS.EDGE * 2) * side, sz = z => 52 + (z + WOODS.EDGE) / (WOODS.EDGE * 2) * side;
+      [['SAWMILL', 0, -6], ['LOG YARD', 26, 30], ['CAMP', -52, 48], ['CHECKPOINT', 8, 66], ['LAKE', -48, -46], ['HEIGHTS', 54, -50], ['SITE', 62, 18], ['CABINS', -64, 4]]
+        .forEach(([name, x, z]) => { rect(sx(x) - 34, sz(z) - 8, 68, 16, 'rgba(12,14,16,0.7)'); text(name, sx(x), sz(z), 12, UI.white, HEAD, 'center'); });
+      if (game.inArena) rect(sx(game.rig.object3D.position.x) - 4, sz(game.rig.object3D.position.z) - 4, 8, 8, '#ffb347');
+      text('SNOWY', side + 44, 70, 22, UI.white, BODY);
+      text('WOODLAND', side + 44, 94, 22, UI.white, BODY);
+      text('FREE-FOR-ALL', side + 44, 130, 18, UI.olive);
+      text('One life each round', side + 44, 156, 16, UI.grey, BODY);
+      text(FFA_KILLS + ' kills wins a round', side + 44, 178, 16, UI.grey, BODY);
+      text(FFA_ROUNDS + ' rounds win the match', side + 44, 200, 16, UI.grey, BODY);
+    } else if (woods) {
+      text('FREE-FOR-ALL  ROUND ' + (m ? m.round : '-'), 24, 60, 18, UI.olive);
+      text((game.phase === 'prep' ? 'STARTS ' : 'TIME ') + game.timeLeft(), W - 24, 60, 22, UI.white, MONO, 'right');
+      const rows = game.standings(), step = Math.min(22, (H - 130) / rows.length), size = Math.min(16, step * 0.85);
+      [['ROUND', 340], ['TOTAL', 430], ['DEATHS', 530], ['WINS', 612]].forEach(([t, x]) => text(t, x, 82, 13, UI.grey, HEAD, 'right'));
+      rows.forEach((p, i) => {
+        const y = 100 + i * step;
+        if (p === game.me) rect(16, y - step / 2, W - 32, step, '#333d2c');
+        text(p.name + (p.alive === false && game.playing ? '  (out)' : ''), 28, y, size, p.alive === false && game.playing ? UI.grey : UI.white, BODY);
+        [[p.score, 340], [p.kills, 430], [p.deaths, 530], [p.wins, 612]].forEach(([v, x]) => text(String(v || 0), x, y, size, UI.white, MONO, 'right'));
+      });
+      text(game.lastResult || 'First to ' + FFA_KILLS + ' kills, or last one standing', 24, H - 16, 16, UI.olive, BODY);
+    } else if (screen.kind === 'match') {
       [['TEAM BLUE', 'blue', W * 0.19, UI.blue], ['TEAM RED', 'red', W * 0.81, UI.red]].forEach(([name, team, x, color]) => {
         rect(x - 104, 54, 208, 146, '#1b2022');
         rect(x - 104, 54, 208, 4, color);

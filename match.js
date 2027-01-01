@@ -223,6 +223,7 @@ const MATCH = {
   start: function () {
     if (this.playing) return;
     if (!this.match) { this.startMatch(3); return; }
+    if (this.match.mode === 'ffa') { this.ffaStart(); return; }
     const now = performance.now();
     this.phase = 'live';
     this.playing = true;

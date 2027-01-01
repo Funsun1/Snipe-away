@@ -381,7 +381,7 @@ const HOLSTERS = {
 
   gripDown: function (hand) {
     this.grips[hand] = true;
-    if (this.menuOpen) return false;
+    if (this.menuOpen || this.spectating) return false;
     if (hand === 'main') {
       if (this.held.main || (this.body.held && this.body.heldBy === 'main')) return false;
       if (this.gunOut && this.mainOn) {
