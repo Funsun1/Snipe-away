@@ -32,17 +32,17 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js"></script>
-<script src="weapon-fx.js"></script>
-<script src="ammo.js"></script>
-<script src="grenade.js"></script>
-<script src="attach.js"></script>
-<script src="settings.js"></script>
-<script src="handling.js"></script>
-<script src="extras.js"></script>
-<script src="soldier.js"></script>
-<script src="screens.js"></script>
-<script src="decor.js"></script>
+<script src="audio.js?v=10"></script>
+<script src="weapon-fx.js?v=10"></script>
+<script src="ammo.js?v=10"></script>
+<script src="grenade.js?v=10"></script>
+<script src="attach.js?v=10"></script>
+<script src="settings.js?v=10"></script>
+<script src="handling.js?v=10"></script>
+<script src="extras.js?v=10"></script>
+<script src="soldier.js?v=10"></script>
+<script src="screens.js?v=10"></script>
+<script src="decor.js?v=10"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -94,7 +94,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + ')', position: position, rotation: rotation,
+    'gltf-model': 'url(' + rifle.file + '?v=10)', position: position, rotation: rotation,
     scale: `${rifle.scale} ${rifle.scale} ${rifle.scale}`
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
@@ -1547,7 +1547,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
 </script>
 </head>
 <body>
-<script src="graphics.js"></script>
+<script src="graphics.js?v=10"></script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
   <a-entity light="type: directional; color: #ffe0c4; intensity: 2.4" position="-6 2.6 3"></a-entity>
