@@ -1,4 +1,4 @@
-// Bunker wing, workbench parts, grenades and chamber check. Loaded before the game script.
+// The extra bunker rooms, and walking around them.
 
 const GLOVES = [{ name: 'Bare hands' }, { name: 'Black gloves', color: '#1b1c1e' },
   { name: 'Olive gloves', color: '#4d5534' }, { name: 'Tan gloves', color: '#9a805a' }];
@@ -7,57 +7,6 @@ const GLOVES = [{ name: 'Bare hands' }, { name: 'Black gloves', color: '#1b1c1e'
 const WALK = [[-5.4, 5.4, -4.3, 4.2], [1.15, 1.85, 3.9, 5.9], [-3.55, 3.55, 5.55, 12.55], [-4.7, -3.3, 8.35, 9.25],
   [-10.6, -4.45, 5.55, 12.55], [3.3, 4.7, 8.35, 9.25], [4.45, 11.2, 5.55, 12.55], [-0.45, 0.45, 12.2, 13.8], [-3.35, 3.35, 13.45, 20.4]];
 const FURNITURE = [[-1.3, 1.3, 9.6, 11.3]];     // the planning table
-
-// cosmetic parts. Built pointing down -z, the same way as your rifle.
-const PARTS = [
-  { id: 'suppressor', slot: 'muzzle', name: 'Suppressor' },
-  { id: 'brake', slot: 'muzzle', name: 'Muzzle brake' },
-  { id: 'foregrip', slot: 'grip', name: 'Foregrip' },
-  { id: 'light', slot: 'side', name: 'Accessory box' },
-  { id: 'wrap', slot: 'stock', name: 'Cheek wrap' }
-];
-
-function buildPart(id) {
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.15 });
-  const black = mat('#1c1d20'), steel = mat('#5a5f64'), tan = mat('#8a7552'), glass = mat('#7fb0c8');
-  const add = (geo, m, x, y, z, rx) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.rotation.x = rx || 0;
-    g.add(mesh);
-  };
-  const tube = (r, len, m, z, y) => add(new THREE.CylinderGeometry(r, r, len, 16), m, 0, y || 0, z, Math.PI / 2);
-  const box = (w, h, d, m, x, y, z, rx) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx);
-  if (id === 'suppressor') {
-    tube(0.021, 0.17, black, -0.085);
-    [-0.012, -0.03, -0.14, -0.16].forEach(z => tube(0.0225, 0.007, steel, z));
-    tube(0.007, 0.002, steel, -0.171);
-  } else if (id === 'brake') {
-    tube(0.017, 0.07, steel, -0.035);
-    [-0.02, -0.038, -0.056].forEach(z => box(0.036, 0.012, 0.009, black, 0, 0, z));
-  } else if (id === 'foregrip') {
-    box(0.028, 0.012, 0.05, steel, 0, -0.006, 0);
-    add(new THREE.CylinderGeometry(0.015, 0.013, 0.078, 12), black, 0, -0.05, 0);
-    [-0.03, -0.045, -0.06, -0.075].forEach(y => add(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 12), steel, 0, y, 0));
-  } else if (id === 'light') {
-    box(0.028, 0.028, 0.065, black, 0, 0, 0);
-    box(0.012, 0.012, 0.04, steel, 0, 0.018, 0);
-    tube(0.01, 0.006, glass, -0.035);
-  } else {
-    box(0.046, 0.012, 0.1, tan, 0, 0, 0);
-    [-0.04, -0.013, 0.013, 0.04].forEach(z => box(0.048, 0.014, 0.004, black, 0, 0, z));
-  }
-  return g;
-}
-
-// measured on each rifle model so parts sit flush: Bolt Action, Semi Auto, Heavy, Scout
-const RIFLE_MOUNTS = [
-  { grip: [0, -0.017, -0.37], side: [0.038, 0.014, -0.4], stock: [0, 0.07, 0.19] },
-  { grip: [0, -0.01, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.066, 0.19] },
-  { grip: [0, 0.013, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.069, 0.19] },
-  { grip: [0, -0.011, -0.33], side: [0.035, 0.012, -0.32], stock: [0, 0.07, 0.17] }
-];
 
 const EXTRAS = {
   room: function (x, z) { return z > 13 ? 'display' : z > 5.1 ? (x < -4 ? 'workshop' : x > 4 ? 'equipment' : 'planning') : 'armory'; },
@@ -69,14 +18,6 @@ const EXTRAS = {
     if (ok(p.x, oldZ)) p.z = oldZ;
     else if (ok(oldX, p.z)) p.x = oldX;
     else { p.x = oldX; p.z = oldZ; }
-  },
-
-  // where each slot sits on a rifle, or null if this gun can't take it
-  mount: function (i, slot) {
-    const r = RIFLES[i];
-    if (slot === 'muzzle') return [r.muzzle[0], r.muzzle[1], r.muzzle[2]];
-    if (r.pistol) return slot === 'side' && r.rail ? r.rail : null;
-    return RIFLE_MOUNTS[i][slot];
   },
 
   // ---------- the new rooms ----------
@@ -227,61 +168,14 @@ const EXTRAS = {
     wing.add(flat.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
     wing.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
 
-    // ---- workbench parts you can pick up ----
-    game.bench = PARTS.map((part, k) => {
-      const mesh = buildPart(part.id);
-      const z = 7.5 + k * 0.8;
-      mesh.position.set(-11.2, Y + (part.id === 'foregrip' ? 1.075 : 1.0), z);
-      mesh.rotation.y = part.id === 'foregrip' || part.id === 'wrap' || part.id === 'light' ? 0 : Math.PI / 2;
-      if (mesh.rotation.y) mesh.position.x -= 0.08;
-      wing.add(mesh);
-      sign(-10.96, 0.82, z, Math.PI / 2, 0.62, 0.14, part.name);
-      return { part: part, mesh: mesh };
-    });
+    ATTACH.bench(game, wing, sign);
     button(-11.83, 2.75, 8.2, Math.PI / 2, 1.5, 0.4, 'Finish', () => game.cycle('skin', SKINS.length));
-    button(-11.83, 2.75, 10, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); EXTRAS.fit(game); });
-    sign(-8, 3.0, 12.89, Math.PI, 3, 0.55, 'Grab a part with left grip\nand hold it to its place on your gun');
+    button(-11.83, 2.75, 10, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); SFX.ratchet(game); });
+    sign(-8, 3.0, 12.89, Math.PI, 3, 0.55, 'Free hand: put a part on your gun,\nthen tighten it with a tool');
   },
 
   setup: function (game) {
-    const Y = LOBBY.y;
-    game.mods = new THREE.Group();
-    document.getElementById('viz').object3D.add(game.mods);
-    game.round = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.045, 10).rotateX(Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#d2a84a', metalness: 0.3, roughness: 0.35 }));
-    game.round.visible = false;
-    document.getElementById('viz').object3D.add(game.round);
-
-    // drill prop for fitting parts
-    const drill = new THREE.Group();
-    const add = (geo, color, x, y, z) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: color }));
-      m.position.set(x, y, z);
-      drill.add(m);
-      return m;
-    };
-    add(new THREE.BoxGeometry(0.09, 0.05, 0.05), '#d0a020', 0.1, 0, 0);
-    add(new THREE.BoxGeometry(0.035, 0.08, 0.035), '#222', 0.12, -0.06, 0);
-    game.bit = add(new THREE.BoxGeometry(0.06, 0.012, 0.012), '#c9ccd0', 0.028, 0, 0);
-    drill.visible = false;
-    document.getElementById('viz').object3D.add(drill);
-    game.drill = drill;
-    game.drillTime = 0;
-
-    game.grenades = [];
-    game.trail = [];
-    game.grenadeType = 'frag';
-    game.stock = { frag: 2, flash: 2 };
-    game.heldGrenade = null;
-    const on = (el, name, fn) => el.addEventListener(name, fn);
-    on(game.leftEl, 'xbuttondown', () => EXTRAS.take(game));
-    on(game.leftEl, 'xbuttonup', () => EXTRAS.throw(game));
-    on(game.leftEl, 'thumbstickdown', () => {
-      game.grenadeType = game.grenadeType === 'frag' ? 'flash' : 'frag';
-      EXTRAS.grenadeNote(game);
-    });
     EXTRAS.look(game);
-    EXTRAS.fit(game);
   },
 
   look: function (game) {
@@ -291,168 +185,10 @@ const EXTRAS = {
     game.cutText.setAttribute('value', game.save.fingerless ? 'Fingerless' : 'Full fingers');
   },
 
-  // puts the saved parts on the rifle you are holding
-  fit: function (game) {
-    if (!game.mods) return;
-    const i = game.save.rifle, chosen = game.save.mods[i] || {};
-    while (game.mods.children.length) game.mods.remove(game.mods.children[0]);
-    Object.keys(chosen).forEach(slot => {
-      const at = EXTRAS.mount(i, slot);
-      if (!at || !PARTS.some(p => p.id === chosen[slot])) return;
-      const mesh = buildPart(chosen[slot]);
-      mesh.position.fromArray(at);
-      if (RIFLES[i].pistol) mesh.scale.setScalar(slot === 'side' ? 0.6 : 0.65);
-      mesh.userData.slot = slot;
-      game.mods.add(mesh);
-    });
-  },
-
-  // left grip near a part: pick it up. returns true if it did
-  grab: function (game) {
-    if (!game.inLobby) return false;
-    const hand = game.handPos();
-    const me = game.rig.object3D.position;
-    let found = game.bench.find(b => hand.distanceTo(b.mesh.getWorldPosition(new THREE.Vector3())) < 0.16);
-    let id = found && found.part.id;
-    if (!id && me.x < -8.5) {                // at the bench you can also take parts off your gun
-      const on = game.mods.children.find(m => hand.distanceTo(m.getWorldPosition(new THREE.Vector3())) < 0.09);
-      if (on) {
-        id = game.save.mods[game.save.rifle][on.userData.slot];
-        delete game.save.mods[game.save.rifle][on.userData.slot];
-        game.store();
-        EXTRAS.fit(game);
-      }
-    }
-    if (!id) return false;
-    game.carried = { id: id, mesh: buildPart(id) };
-    game.leftEl.object3D.add(game.carried.mesh);
-    game.click(800);
-    return true;
-  },
-
-  release: function (game) {
-    const carried = game.carried;
-    if (!carried) return;
-    game.carried = null;
-    game.leftEl.object3D.remove(carried.mesh);
-    const part = PARTS.find(p => p.id === carried.id), i = game.save.rifle;
-    const at = EXTRAS.mount(i, part.slot);
-    if (!at) return;
-    const spot = game.gun.object3D.localToWorld(new THREE.Vector3().fromArray(at));
-    if (game.handPos().distanceTo(spot) > 0.22) return;
-    (game.save.mods[i] = game.save.mods[i] || {})[part.slot] = part.id;
-    game.store();
-    EXTRAS.fit(game);
-    game.drill.position.fromArray(at);
-    game.drillTime = 0.9;
-    game.noise(0.8, 600, 0.25);
-  },
-
-  grenadeNote: function (game) {
-    const left = game.inArena ? ' x' + game.stock[game.grenadeType] : '';
-    game.say((game.grenadeType === 'frag' ? 'Frag grenade' : 'Flashbang') + left + '\nHold X, swing, let go to throw');
-  },
-
-  take: function (game) {
-    if (game.heldGrenade || game.twoHand || game.carried || game.menuOpen) return;
-    const type = game.grenadeType;
-    if (game.inArena && game.stock[type] <= 0) { EXTRAS.grenadeNote(game); return; }
-    const mesh = new THREE.Group();
-    mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshLambertMaterial({ color: type === 'frag' ? '#4b5a32' : '#8a9096' })));
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 8), new THREE.MeshLambertMaterial({ color: '#b9a15a' }));
-    cap.position.y = 0.048;
-    mesh.add(cap);
-    mesh.position.set(0, 0.02, -0.03);
-    game.leftEl.object3D.add(mesh);
-    game.heldGrenade = { type: type, mesh: mesh };
-  },
-
-  throw: function (game) {
-    const held = game.heldGrenade;
-    if (!held) return;
-    game.heldGrenade = null;
-    const pos = held.mesh.getWorldPosition(new THREE.Vector3());
-    game.leftEl.object3D.remove(held.mesh);
-    const vel = new THREE.Vector3();
-    const first = game.trail[0], last = game.trail[game.trail.length - 1];
-    if (first && last && last.t > first.t) vel.copy(last.p).sub(first.p).multiplyScalar(1600 / (last.t - first.t));
-    vel.clampLength(0, 22);
-    if (game.inArena) game.stock[held.type]--;
-    held.mesh.position.copy(pos);
-    game.el.object3D.add(held.mesh);
-    game.grenades.push({ type: held.type, mesh: held.mesh, vel: vel, fuse: held.type === 'frag' ? 3 : 1.8, floor: game.rig.object3D.position.y + 0.06, arena: game.inArena });
-  },
-
-  burst: function (game, n) {
-    const at = n.mesh.position.clone(), frag = n.type === 'frag';
-    game.noise(frag ? 1.1 : 0.4, frag ? 500 : 5000, 1);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8),
-      new THREE.MeshBasicMaterial({ color: frag ? '#ffa030' : '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }));
-    ball.position.copy(at);
-    game.el.object3D.add(ball);
-    game.grenades.push({ type: 'fire', mesh: ball, fuse: 0.18 });
-    for (let i = 0; i < (frag ? 12 : 5); i++) {
-      const p = game.fx.smoke[game.fx.nextPuff];
-      game.fx.nextPuff = (game.fx.nextPuff + 1) % game.fx.smoke.length;
-      p.sprite.position.copy(at);
-      p.vel.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(3);
-      p.age = 0; p.life = 1.6; p.size = 0.35; p.alpha = 0.6;
-      p.sprite.visible = true;
-    }
-    if (!n.arena || !game.playing) return;
-    game.bots.filter(b => b.team === 'red' && b.alive).forEach(b => {
-      const d = b.el.object3D.position.clone().add(new THREE.Vector3(0, 1, 0)).distanceTo(at);
-      if (frag && d < 6 && game.playing && b.alive) game.damage(b, game.me, 140 - d * 20);
-      else if (!frag && d < 12) b.next = Math.max(b.next, performance.now() + 5000);
-    });
-  },
-
-  tick: function (game, time, delta) {
-    if (!game.grenades) return;
-    const dt = Math.min(delta, 50) / 1000;
-    const me = game.rig.object3D.position;
-
+  tick: function (game) {
     // only draw the new rooms and wall guns while you are in the bunker
     game.wing.visible = game.inLobby;
+    const me = game.rig.object3D.position;
     game.lobbyGuns.forEach(g => { g.object3D.visible = game.inLobby && me.z > 3; });
-
-    // hand positions from the last tenth of a second, for throwing
-    game.trail.push({ t: time, p: game.handPos() });
-    while (game.trail.length > 2 && time - game.trail[0].t > 100) game.trail.shift();
-
-    game.grenades = game.grenades.filter(n => {
-      n.fuse -= dt;
-      if (n.type === 'fire') {
-        n.mesh.scale.multiplyScalar(1 + dt * 14);
-        n.mesh.material.opacity = Math.max(0, n.fuse * 3.8);
-      } else {
-        const p = n.mesh.position;
-        n.vel.y -= 9.8 * dt;
-        p.addScaledVector(n.vel, dt);
-        const floor = n.arena && Math.abs(p.z) < 2 ? -30 : n.floor;   // the gap between roofs
-        if (p.y < floor) { p.y = floor; n.vel.y = Math.abs(n.vel.y) * 0.35; n.vel.x *= 0.65; n.vel.z *= 0.65; }
-        if (n.arena && p.y < 2 && game.solids.some(o => Math.abs(p.x - o.x) < o.w - 0.2 && Math.abs(p.z - o.z) < o.d - 0.2)) {
-          p.addScaledVector(n.vel, -dt);
-          n.vel.x *= -0.35;
-          n.vel.z *= -0.35;
-        }
-        n.mesh.rotation.x += n.vel.length() * dt * 3;
-      }
-      if (n.fuse > 0) return true;
-      game.el.object3D.remove(n.mesh);
-      if (n.type !== 'fire') EXTRAS.burst(game, n);
-      return false;
-    });
-
-    // chamber check: a round shows in the open action while you inspect
-    const pistol = RIFLES[game.save.rifle].pistol;
-    game.round.position.set(pistol ? 0.014 : 0.022, pistol ? 0.056 : 0.043, pistol ? -0.045 : -0.085);
-    game.round.visible = game.fx.inspectTime >= 0 && game.chambered && game.ammo > 0;
-
-    if (game.drillTime > 0) {
-      game.drillTime -= dt;
-      game.bit.rotation.x += dt * 40;
-    }
-    game.drill.visible = game.drillTime > 0;
   }
 };

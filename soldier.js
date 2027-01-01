@@ -360,6 +360,7 @@ function magazineOf(game, i) {
   const node = model && model.getObjectByName('magazine');
   if (!node) return null;
   const copy = node.clone(true);
+  copy.children.slice().forEach(c => { if (c.name === 'rounds' || (c.geometry && c.geometry.type === 'PlaneGeometry')) copy.remove(c); });
   copy.position.set(0, 0, 0);
   copy.rotation.set(0, 0, 0);
   copy.scale.set(1, 1, 1);
@@ -473,6 +474,7 @@ const FPBODY = {
       const mag = k ? magazineOf(game, i) : first;
       mag.position.set(x, -h / 2 + 0.07, z);
       me.mags.add(mag);
+      ROUNDS.show(ROUNDS.add(mag.children[0].children[0], i), RIFLES[i].mag);
       me.spares.push(mag);
       const y = -h / 2 + 0.07 - h * 0.2;
       pouches.box(x, y, z, w + 0.01, tall, depth, '#786b4a');
@@ -489,6 +491,7 @@ const FPBODY = {
     const mine = magazineOf(game, i);
     mine.name = 'held';
     mine.position.set(0, -0.01, 0);
+    ROUNDS.show(ROUNDS.add(mine.children[0].children[0], i), RIFLES[i].mag);
     hand.add(mine);
     me.gun = i;
   },
@@ -555,16 +558,20 @@ const FPBODY = {
     const fwd = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
     const neck = new THREE.Vector3(0, -0.11, 0.09).applyQuaternion(q).add(eye);   // headset to neck pivot
     // the further you look down, the more the chest tucks back so your legs stay in sight
-    const spine = neck.clone().addScaledVector(fwd, -0.05 - 0.11 * Math.max(0, -look.y));
-    const floor = game.rig.object3D.position.y;
+    const spine = neck.clone().addScaledVector(fwd, -0.035 - 0.075 * Math.max(0, -look.y));
+    const floor = game.floorY;
     const height = Math.max(0.55, neck.y - floor - 0.02);
+    const prone = neck.y - floor < 0.6;        // lying down, for real or with the button
 
     me.root.position.set(spine.x, floor, spine.z);
     me.root.rotation.y = me.yaw;
     me.torso.position.y = height;
     const breath = Math.sin(time / 640);
-    me.torso.scale.set(1 + breath * 0.004, 1, 1 + breath * 0.012);
+    me.torso.scale.set(1.02 + breath * 0.004, 1, 1.13 + breath * 0.012);     // chest and rig pushed out a little
     me.torso.rotation.y = Math.max(-0.25, Math.min(0.25, turn * 0.35));
+    me.torso.rotation.x = prone ? 1.35 : 0;
+    me.torso.position.z = prone ? -0.18 : 0;
+    if (prone) me.torso.position.y = Math.max(0.2, neck.y - floor - 0.08);
 
     // legs: bend the knees when you crouch, swing them when you move
     const moved = me.last ? Math.hypot(spine.x - me.last.x, spine.z - me.last.z) : 0;
@@ -577,14 +584,20 @@ const FPBODY = {
     me.legs.forEach(leg => {
       const swing = Math.sin(me.phase + (leg.side > 0 ? Math.PI : 0)) * me.walk * 0.45;
       leg.hip.position.y = Math.min(0.95, hipHeight);
-      leg.hip.position.z = 0.02;
+      leg.hip.position.z = -0.075;         // set back, so the legs stay quiet in your view
+      leg.hip.scale.set(0.9, 1, 0.9);
       leg.hip.rotation.x = -bend - swing;
       leg.knee.rotation.x = bend * 2 + Math.max(0, swing) * 1.2;
+      if (prone) {                                  // stretched out behind you
+        leg.hip.position.set(leg.side * 0.11, 0.13, -0.8);
+        leg.hip.rotation.x = 1.52;
+        leg.knee.rotation.x = 0.05;
+      } else leg.hip.position.x = leg.side * 0.095;
     });
 
     // three spares on your hip; one is missing while you hold it
     if (me.spares) me.spares[0].visible = !game.holding;
-    if (me.held === null || me.held === undefined) me.stims[0].visible = !(game.medUsed && game.inArena);
+    if (!me.held) me.stims[0].visible = !(game.medUsed && game.inArena);
     const shown = !game.menuOpen;
     me.root.visible = shown;
     me.pads.forEach((pad, k) => {

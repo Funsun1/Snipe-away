@@ -122,13 +122,16 @@ WeaponFX.prototype.shot = function (semiAuto) {
   this.cancelInspect();
   this.emit('shot');
   this.heat[this.rifle] = Math.min(1, this.heat[this.rifle] + cfg.heat);
-  this.kick = cfg.kick;
+  const muzzle = ATTACH.on(this.game, 'muzzle'), grip = ATTACH.on(this.game, 'grip');
+  this.kick = cfg.kick * (muzzle ? muzzle.kick : 1) * (grip && grip.kick ? grip.kick : 1);
+  const quiet = !!(muzzle && muzzle.quiet);
+  this.flash.scale.setScalar(cfg.flash * (muzzle ? muzzle.flash : 1));
   if (FX_ON.flash) {
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI;
     this.flashLeft = 0.06;
   }
-  for (let i = 0; i < cfg.smoke; i++) this.puff(0.35 + Math.random() * 0.5, 0.05, 0.5, 0.9);
+  for (let i = 0; i < (quiet ? 2 : cfg.smoke); i++) this.puff(quiet ? 0.18 : 0.35 + Math.random() * 0.5, quiet ? 0.03 : 0.05, quiet ? 0.28 : 0.5, 0.9);
   this.lingering = 1.6;
   if (semiAuto) { this.cycleTime = 0; this.eject(); }
   else this.spent = true;            // stays in the chamber until you pull the bolt
@@ -162,7 +165,7 @@ WeaponFX.prototype.eject = function () {
   c.spin = 12 + Math.random() * 10;
   c.life = CASING_LIFE;
   c.size = WEAPON_FX[this.rifle].casing;
-  c.floor = this.game.rig.object3D.position.y + 0.025;     // the floor you are standing on
+  c.floor = this.game.floorY + 0.025;     // the floor you are standing on
   c.bounces = 0;
 };
 
@@ -270,7 +273,7 @@ WeaponFX.prototype.tick = function (delta) {
     c.pos.addScaledVector(c.vel, dt);
     if (c.pos.y < c.floor) {
       c.pos.y = c.floor;
-      if (c.vel.y < -0.6 && c.bounces < 2) { c.bounces++; this.game.noise(0.05, 7000, 0.15); this.emit('casing'); }
+      if (c.vel.y < -0.6 && c.bounces < 2) { c.bounces++; SFX.click(this.game, 1900, 0.18); this.emit('casing'); }
       c.vel.y = c.vel.y < -0.6 ? -c.vel.y * 0.35 : 0;
       c.vel.x *= 0.7;
       c.vel.z *= 0.7;
