@@ -6,7 +6,10 @@ const GLOVES = [{ name: 'Bare hands' }, { name: 'Black gloves', color: '#1b1c1e'
 // places you can walk in the bunker: [x0, x1, z0, z1]
 const WALK = [[-5.4, 5.4, -4.3, 4.2], [1.02, 1.98, 3.9, 5.9], [-3.55, 3.55, 5.55, 12.55], [-4.7, -3.3, 8.14, 9.46],
   [-10.6, -4.45, 5.55, 12.55], [3.3, 4.7, 8.14, 9.46], [4.45, 11.2, 5.55, 12.55], [-0.68, 0.68, 12.2, 13.8], [-3.35, 3.35, 13.45, 20.4]];
-const FURNITURE = [[-1.3, 1.3, 9.6, 11.3]];     // the planning table
+const FURNITURE = [[-1.3, 1.3, 9.6, 11.3],       // the planning table
+  [-3.4, -2.4, 3.7, 4.3], [2.5, 3.5, 3.7, 4.3],  // armor mannequins
+  [-10.9, -10.4, 5.55, 6.7], [-10.9, -10.4, 11.4, 12.55]];   // workshop cabinets
+const openAt = (x, z) => WALK.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) && !FURNITURE.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
 
 const EXTRAS = {
   room: function (x, z) { return z > 13 ? 'display' : z > 5.1 ? (x < -4 ? 'workshop' : x > 4 ? 'equipment' : 'planning') : 'armory'; },
