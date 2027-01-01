@@ -74,7 +74,7 @@ const HANDLING = {
     mag.by = by;
     mag.armed = away;            // a magazine you just pulled out must leave the gun before it can go back
     this.holding = mag;
-    SFX.click(this, 420);
+    if (away) SFX.click(this, 420, 0.3); else this.gunSound('out', 0.6, 420);
   },
 
   // let go of the magazine in your hand: it falls
@@ -120,7 +120,7 @@ const HANDLING = {
       mag.mesh.position.y -= 0.07;
       this.dropMag(mag, new THREE.Vector3(0, -0.6, 0));
     }
-    this.click(300);
+    this.gunSound('out', 0.6, 300);
     this.status();
   },
 
@@ -131,7 +131,7 @@ const HANDLING = {
     this.magIn = true;
     this.ammo = mag.rounds + (this.chambered ? 1 : 0);
     this.fx.magazine(true);
-    this.click(500);
+    this.gunSound('in', 0.75, 500);
     NADE.buzz(this, 'off', 0.5, 40);
     this.status();
   },
@@ -182,8 +182,9 @@ const HANDLING = {
     this.boltBy = by;
     this.pullStart = this.gun.object3D.worldToLocal(this.handPos()).z - this.pull;
     this.pullSpeed = 0;
-    SFX.click(this, 520);
     const r = RIFLES[this.save.rifle];
+    if (r.bolt) this.gunSound('up', 0.55, 520);      // the handle lifts first
+    else SFX.click(this, 520, 0.2);
     if (r.rack) this.setHand(this.gun.object3D, new THREE.Vector3(), new THREE.Quaternion());
   },
 
@@ -191,11 +192,12 @@ const HANDLING = {
     if (ATTACH.grab(this)) return;
     if (this.holding || this.boltBy) return;
     const r = RIFLES[this.save.rifle];
-    const support = this.gun.object3D.localToWorld(new THREE.Vector3(0, r.pistol ? -0.08 : 0.02, r.pistol ? 0.02 : -0.36));
+    const support = this.gun.object3D.localToWorld(r.pistol ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3(0, r.support[1] + 0.03, r.support[2] - 0.05));
     const toSupport = this.handPos().distanceTo(support);
-    if (toSupport < (r.pistol ? 0.13 : 0.18) && !this.looseNear() && (!r.pistol || toSupport < this.handPos().distanceTo(this.boltPoint()))) {
+    if (toSupport < (r.pistol ? 0.13 : [0.14, 0.18, 0.23][this.save.offhand]) && !this.looseNear() && (!r.pistol || toSupport < this.handPos().distanceTo(this.boltPoint()))) {
       this.twoHand = true;   // steadying the front of the gun
       this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
+      this.gripLocal = this.gun.object3D.worldToLocal(this.handPos());
       this.holdForend();
     } else FPBODY.grabStim(this);      // grip = stims only; mags and bolt are the trigger
   },
@@ -231,7 +233,7 @@ const HANDLING = {
   releaseBolt: function () {
     this.boltBy = null;
     this.locked = false;            // letting go of a locked slide sends it home
-    SFX.click(this, 480);
+    SFX.click(this, 480, 0.15);
     if (this.myHands && !this.twoHand) this.freeHand();
   },
 
@@ -260,7 +262,7 @@ const HANDLING = {
       this.fx.eject();
     } else if (this.fx.spent) this.fx.chamber();
     this.fx.spent = false;
-    this.click(750);
+    this.gunSound('back', 0.65, 750);
     NADE.buzz(this, 'off', 0.4, 30);
     this.status();
   },
@@ -269,7 +271,7 @@ const HANDLING = {
     this.extracted = false;
     if (!this.chambered && this.magIn && this.ammo > 0) this.chambered = true;    // strips the next round
     this.fx.emit('bolt');
-    this.click(900);
+    this.gunSound('home', Math.min(0.85, 0.4 + speed * 0.5), 900);      // eased home is quieter
     // the gun jolts as hard as the parts slam home
     this.bump = Math.min(0.012, 0.003 + speed * 0.006);
     this.status();
@@ -303,6 +305,8 @@ const HANDLING = {
     const bolt = document.getElementById('bolt').object3D;
     bolt.position.set(this.knob[0], this.knob[1], this.knob[2] + this.pull);
     this.fx.pull = r.pistol ? this.pull * 0.7 : this.pull;      // pistol slides travel less than your hand
+    // a charging handle only comes back with your hand, never by itself
+    this.fx.hand = this.boltBy ? this.pull : Math.max(0, this.fx.hand - dt * 0.9);
 
     // the chamber shows exactly what the game thinks is in it
     const open = this.pull > 0.012 && !!r.chamber;
@@ -311,10 +315,9 @@ const HANDLING = {
     this.round.visible = open && this.chambered;
     if (open) {
       this.chamberHole.position.fromArray(r.chamber);
-      this.chamberHole.scale.set(0.003, radius * 2.6, len * 1.15);
+      this.chamberHole.scale.set(r.openTop ? radius * 2.4 : 0.001, r.openTop ? 0.001 : radius * 2.5, len * 1.1);
       this.round.position.fromArray(r.chamber);
-      this.round.position.x += 0.0022;
-      this.round.scale.set(radius / 0.006, radius / 0.006, len / 0.045);
+      this.round.position[r.openTop ? 'y' : 'x'] += radius * 0.45;     // you look into the Luger from above
     }
 
     // the gun moves a little with your pull, and jolts when the action closes
@@ -417,21 +420,9 @@ const HANDLING = {
       hand.curl(0, one);
       [1, 2, 3].forEach(i => hand.curl(i, rest));
       hand.thumb(top);
+      const along = side === 'main' ? !this.held.main : this.twoHand && RIFLES[this.save.rifle].pistol;
+      hand.lean(along ? 0.08 : 0.6);          // on a pistol grip the thumb lies along the frame, clear of the sights
     });
-  },
-
-  aimTick: function (delta) {
-    const gun = this.gun.object3D;
-    const base = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.698, 0, 0));
-    const ease = Math.min(1, delta / 60);                 // smooths out shaking
-    if (!this.twoHand || RIFLES[this.save.rifle].pistol) {  // hands are too close to steer a pistol
-      gun.quaternion.slerp(base, ease);                     // eases back instead of snapping
-      return;
-    }
-    const swing = new THREE.Quaternion().setFromUnitVectors(this.gripStart, this.offhandDir());
-    const part = new THREE.Quaternion().slerp(swing, OFFHAND[this.save.offhand].amount);
-    gun.quaternion.slerp(part.multiply(base), ease);
-    gun.updateWorldMatrix(false, true);
   },
 
   // ---------- messages ----------

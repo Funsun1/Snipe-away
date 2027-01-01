@@ -23,19 +23,18 @@ const PARTS = [
 ];
 const partOf = id => PARTS.find(p => p.id === id);
 
-// measured on each rifle model so parts sit flush: Bolt Action, Semi Auto, Heavy, Scout
+// measured on each model so parts sit flush, same order as RIFLES (the pistols take less, see PISTOL_OPTIC)
 const RIFLE_MOUNTS = [
-  { grip: [0, -0.017, -0.37], side: [0.038, 0.014, -0.4], stock: [0, 0.07, 0.19], optic: [0, 0.064, -0.07] },
-  { grip: [0, -0.01, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.066, 0.19], optic: [0, 0.062, -0.07] },
-  { grip: [0, 0.013, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.069, 0.19], optic: [0, 0.064, -0.07] },
-  { grip: [0, -0.011, -0.33], side: [0.035, 0.012, -0.32], stock: [0, 0.07, 0.17], optic: [0, 0.064, -0.07] },
-  null, null, null,                              // the pistols
-  { grip: [0, 0.012, -0.34], side: [0.036, 0.035, -0.36], stock: [0, 0.055, 0.2], optic: [0, 0.064, -0.05],
-    mag: [0, -0.09, -0.14], buttstock: [0, 0.035, 0.2] }
+  { grip: [0, -0.0232, -0.37], side: [0.036, 0.012, -0.41], stock: [0, 0.0655, 0.185], optic: [0, 0.0593, -0.07] },
+  { grip: [0, -0.0125, -0.37], side: [0.034, 0.008, -0.4], stock: [0, 0.054, 0.155], optic: [0, 0.058, -0.045] },
+  { grip: [0, -0.0336, -0.38], side: [0.043, 0.006, -0.43], stock: [0, 0.063, 0.177], optic: [0, 0.0623, -0.07] },
+  { grip: [0, -0.0115, -0.32], side: [0.0335, 0.012, -0.34], stock: [0, 0.0585, 0.165], optic: [0, 0.0588, -0.07] },
+  null, null, null,
+  { grip: [0, 0.0084, -0.34], side: [0.037, 0.036, -0.4], stock: [0, 0.0565, 0.2], optic: [0, 0.0653, -0.05],
+    mag: [0, -0.09, -0.125], buttstock: [0, 0.035, 0.185] }
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
-const PISTOL_OPTIC = [[0, 0.069, 0.012], [0, 0.068, 0.012], [0, 0.072, 0.012]];   // Glock, Luger, Eagle
-const SIGHT_HEIGHT = { holo: 0.032, kobra: 0.038, okp: 0.042, dot: 0.03, reflex: 0.019 };   // lens centre above the mount
+const PISTOL_OPTIC = [[0, 0.0545, 0.012], [0, 0.0512, -0.036], [0, 0.0525, -0.105]];   // Glock slide, Luger receiver, Eagle's barrel rail
 
 const ATTACH = {
   mats: null,
@@ -49,6 +48,8 @@ const ATTACH = {
         amber: new THREE.MeshStandardMaterial({ color: '#d99a30', roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
         white: new THREE.MeshBasicMaterial({ color: '#dfe2e4' })
       };
+      ATTACH.mats.thick = ATTACH.mats.black.clone();       // thin tubes you can look through
+      ATTACH.mats.thick.side = THREE.DoubleSide;
     }
     const M = ATTACH.mats, black = M.black, dark = M.dark, steel = M.steel;
     const add = (geo, m, x, y, z, rx, ry, rz) => {
@@ -88,7 +89,7 @@ const ATTACH = {
       box(0.026, 0.012, 0.11, black, 0, 0.014, 0.005);
       box(0.03, 0.008, 0.03, black, 0, 0.017, -0.036);
       add(new THREE.TorusGeometry(0.0185, 0.0045, 10, 24), black, 0, 0.038, -0.04);
-      tube(0.0215, 0.022, black, 0, 0.038, -0.04, 24, true);
+      tube(0.0215, 0.022, M.thick, 0, 0.038, -0.04, 28, true);
       add(new THREE.CircleGeometry(0.016, 24), M.amber, 0, 0.038, -0.042);
       box(0.003, 0.006, 0.02, steel, 0.0145, 0.019, 0.01);
       knob(0.015, 0.014, 0.045, 1);
@@ -99,14 +100,14 @@ const ATTACH = {
       [-0.025, 0.022].forEach(z => box(0.01, 0.022, 0.009, black, 0, 0.018, z));
       box(0.02, 0.008, 0.075, black, 0, 0.029, 0.002);
       box(0.022, 0.006, 0.04, black, 0, 0.0255, 0.024);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.018, 24, 1, true, Math.PI * 0.5, Math.PI), black, 0, 0.044, -0.022, Math.PI / 2);   // hood
-      [-1, 1].forEach(k => box(0.002, 0.018, 0.018, black, k * 0.018, 0.035, -0.022));
+      tube(0.019, 0.018, M.thick, 0, 0.042, -0.022, 28, true);                     // hood, seen from inside too
+      add(new THREE.TorusGeometry(0.0175, 0.0022, 8, 28), black, 0, 0.042, -0.013);
       add(new THREE.CircleGeometry(0.015, 24), M.glass, 0, 0.042, -0.028);
       knob(0.012, 0.024, 0.03, 1);
     } else if (id === 'dot') {                    // closed tube
       clamp(0.055, 0.028);
       box(0.018, 0.012, 0.04, black, 0, 0.012, 0);
-      tube(0.019, 0.085, black, 0, 0.03, 0, 24, true);
+      tube(0.019, 0.085, M.thick, 0, 0.03, 0, 28, true);
       [-0.041, 0.041].forEach(z => add(new THREE.TorusGeometry(0.019, 0.0028, 8, 28), dark, 0, 0.03, z));
       add(new THREE.CircleGeometry(0.018, 24), M.glass, 0, 0.03, -0.036);
       knob(0.022, 0.03, 0, 1);
@@ -177,7 +178,7 @@ const ATTACH = {
   // where a slot sits on a gun, or null if that gun can't take it
   mount: function (i, slot) {
     const r = RIFLES[i];
-    if (slot === 'muzzle') return r.muzzle.slice();
+    if (slot === 'muzzle') return [0, r.muzzle[1], r.muzzle[2] + (r.device || 0)];      // takes the place of the factory device
     if (!r.pistol) return RIFLE_MOUNTS[i][slot] || null;
     if (slot === 'optic') return PISTOL_OPTIC[i - 4];
     return slot === 'side' && r.rail ? r.rail : null;
@@ -203,6 +204,7 @@ const ATTACH = {
       if (!part || !ATTACH.allowed(i, part) || slot === 'mag') return;     // a magazine is the gun's own, reshaped
       const mesh = ATTACH.build(part.id);
       mesh.position.fromArray(ATTACH.mount(i, slot));
+      if (slot === 'optic') mesh.add(OPTICS.reticle(part.id));
       if (r.pistol) mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
       mesh.userData.slot = slot;
       ATTACH.screws(mesh, part, 1);
@@ -218,6 +220,8 @@ const ATTACH = {
       const scope = model.getObjectByName('scope'), stock = model.getObjectByName('stock'), mag = model.getObjectByName('magazine');
       const butt = ATTACH.on(game, 'buttstock'), ext = ATTACH.on(game, 'mag');
       if (scope) scope.visible = !optic;
+      const device = model.getObjectByName('device');
+      if (device) device.visible = !ATTACH.on(game, 'muzzle');
       if (stock) stock.visible = !(butt && ATTACH.allowed(i, butt));
       if (mag) mag.scale.y = ext && ATTACH.allowed(i, ext) ? ext.stretch : 1;
     }
@@ -225,47 +229,15 @@ const ATTACH = {
     eye.visible = !r.pistol && !r.irons && !optic;
     if (optic) {
       const at = ATTACH.mount(i, 'optic'), k = r.pistol ? 0.85 : 1;
-      eye.position.set(0, at[1] + SIGHT_HEIGHT[optic.id] * k, at[2]);
-      game.reticle.material.map = ATTACH.reticle(optic.id);
-      game.reticle.material.color.set(optic.id === 'kobra' || optic.id === 'okp' ? '#ff4628' : '#ff2418');
-      game.reticle.position.copy(eye.position);
+      eye.position.set(0, at[1] + OPTICS.WINDOWS[optic.id].y * k, at[2]);
     } else eye.position.fromArray(r.eye);
-    game.reticle.visible = false;
     const muzzle = ATTACH.on(game, 'muzzle');
-    const tip = r.muzzle.slice();
-    if (muzzle) tip[2] -= muzzle.id === 'suppressor' ? 0.17 : 0.075;
+    const tip = muzzle ? ATTACH.mount(i, 'muzzle') : r.muzzle.slice();
+    if (muzzle) tip[2] -= (muzzle.id === 'suppressor' ? 0.17 : 0.075) * (r.pistol ? 0.65 : 1);
     game.fx.muzzle.fromArray(tip);
     game.fx.flash.position.fromArray(tip);
   },
 
-  // reticle pictures
-  pictures: {},
-  reticle: function (id) {
-    if (ATTACH.pictures[id]) return ATTACH.pictures[id];
-    const cv = canvasTexture(256, 256), g = cv.g, c = 128;
-    g.strokeStyle = g.fillStyle = '#ffffff';
-    g.lineCap = 'round';
-    const line = (x0, y0, x1, y1, w) => { g.lineWidth = w * 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-    const dot = r => { g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); };
-    if (id === 'holo') {
-      g.lineWidth = 11; g.beginPath(); g.arc(c, c, 66, 0, 7); g.stroke();
-      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([x, y]) => line(c + x * 72, c + y * 72, c + x * 96, c + y * 96, 7));
-      dot(11);
-    } else if (id === 'kobra') {               // T with side bars
-      dot(8);
-      line(c, c + 30, c, c + 100, 7);
-      line(c - 100, c, c - 40, c, 7);
-      line(c + 40, c, c + 100, c, 7);
-      g.lineWidth = 5; g.beginPath(); g.arc(c, c, 26, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
-    } else if (id === 'okp') {                 // chevron
-      line(c - 34, c + 44, c, c, 10);
-      line(c, c, c + 34, c + 44, 10);
-      line(c, c + 56, c, c + 100, 6);
-    } else dot(id === 'dot' ? 10 : 15);
-    return (ATTACH.pictures[id] = cv.tex);
-  },
-
-  // screws that hold a part. depth 0 = backed out, 1 = tight
   screws: function (mesh, part, depth) {
     let heads = mesh.userData.screws;
     const at = { optic: [[0.019, 0.005, -0.015], [0.019, 0.005, 0.02]], side: [[-0.015, 0.005, -0.02], [-0.015, 0.005, 0.02]],
@@ -360,11 +332,6 @@ const ATTACH = {
     const viz = document.getElementById('viz').object3D;
     game.mods = new THREE.Group();
     viz.add(game.mods);
-    game.reticle = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022),
-      new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    game.reticle.renderOrder = 20;
-    game.reticle.visible = false;
-    viz.add(game.reticle);
     // laser beam and dot, flashlight spot: all cheap additive shapes, no real lights
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -504,25 +471,7 @@ const ATTACH = {
         }
       }
     }
-    ATTACH.sights(game);
     ATTACH.devices(game, time);
-  },
-
-  // the reticle stays on your line of sight, so it marks the same spot wherever your eye is
-  sights: function (game) {
-    const ret = game.reticle;
-    ret.visible = false;
-    if (!game.optic || game.menuOpen || !game.el.camera || !game.gun.object3D.visible) return;
-    const viz = document.getElementById('viz').object3D;
-    viz.updateWorldMatrix(true, false);
-    const eye = viz.worldToLocal(game.el.camera.getWorldPosition(new THREE.Vector3()));
-    const centre = document.getElementById('scope').object3D.position;
-    if (eye.z < centre.z + 0.03) return;                           // looking from in front
-    const dx = eye.x - centre.x, dy = eye.y - centre.y;
-    const half = game.optic.id === 'reflex' ? 0.012 : 0.017;
-    if (Math.abs(dx) > half * 1.6 || Math.abs(dy) > half * 1.6) return;   // forgiving eye box        // eye is not behind the window
-    ret.position.set(centre.x + dx, centre.y + dy, centre.z - 0.031);
-    ret.visible = true;
   },
 
   devices: function (game, time) {

@@ -66,7 +66,7 @@ const DECOR = {
       DECOR.env = maker.fromEquirectangular(cv.tex).texture;
       maker.dispose();
     }
-    const metal = { Metal: 0.6, Brushed: 0.8, Worn: 0.55, Barrel: 0.65, BarrelTip: 0.65, Brass: 0.85, Glass: 0.4 }[material.name];
+    const metal = { Metal: 0.6, Brushed: 0.8, Worn: 0.55, Blued: 0.75, Barrel: 0.65, BarrelTip: 0.65, Brass: 0.85, Glass: 0.4 }[material.name];
     material.envMap = DECOR.env;
     material.metalness = metal || 0;
     material.envMapIntensity = metal ? 1.4 : 0.25;

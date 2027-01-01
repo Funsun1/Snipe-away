@@ -5,7 +5,8 @@ const STANCES = ['Standing', 'Crouched', 'Prone'];
 const tipBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.698);
 
 const SETTINGS = {
-  defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, stick: 1, snap: 30 },
+  defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, stick: 1, snap: 30,
+    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0 },
 
   // ---------- menu ----------
   build: function (game) {
@@ -24,10 +25,18 @@ const SETTINGS = {
       ],
       HANDS: [
         [() => 'Dominant: ' + (sv.lefty ? 'Left' : 'Right'), () => { sv.lefty = !sv.lefty; SETTINGS.hands(game); }],
-        [() => 'Two-hand steadying: ' + OFFHAND[sv.offhand].name, () => { sv.offhand = (sv.offhand + 1) % OFFHAND.length; }],
+        [() => 'Gun angle: ' + (sv.gunAngle > 0 ? '+' : '') + sv.gunAngle + ' deg', () => { sv.gunAngle = GUN_ANGLES[(GUN_ANGLES.indexOf(sv.gunAngle) + 1) % GUN_ANGLES.length]; }],
         [() => 'Throw strength: ' + THROW_POWER[sv.throwPower].name, () => { sv.throwPower = (sv.throwPower + 1) % THROW_POWER.length; }],
         [() => 'Flash: ' + (sv.softFlash ? 'Reduced' : 'Full'), () => { sv.softFlash = !sv.softFlash; }],
         [() => 'Hand tracking (beta): ' + onoff(sv.handTracking), () => { sv.handTracking = !sv.handTracking; }]
+      ],
+      STOCK: [
+        [() => 'Virtual stock: ' + onoff(sv.stock), () => { sv.stock = !sv.stock; }],
+        [() => 'Stabilising: ' + STEADY_NAMES[sv.steady], () => { sv.steady = (sv.steady + 1) % STEADY_NAMES.length; }],
+        [() => 'Shoulder height: ' + SHOULDER_Y[sv.shoulderY], () => { sv.shoulderY = (sv.shoulderY + 1) % 3; }],
+        [() => 'Shoulder width: ' + SHOULDER_X[sv.shoulderX], () => { sv.shoulderX = (sv.shoulderX + 1) % 3; }],
+        [() => 'Stock length: ' + STOCK_LENGTH[sv.stockLen], () => { sv.stockLen = (sv.stockLen + 1) % 3; }],
+        [() => 'Two-hand assist: ' + OFFHAND[sv.offhand].name, () => { sv.offhand = (sv.offhand + 1) % OFFHAND.length; }]
       ],
       BODY: [
         [() => 'Height: ' + (sv.height ? sv.height.toFixed(2) + ' m' : 'As measured'), () => {}],
@@ -49,7 +58,7 @@ const SETTINGS = {
       });
     };
     const tabs = Object.keys(pages).map((name, i) => {
-      const b = game.button(game.menu, (i - 1) * 0.56, 0.22, 0, 0.52, 0.18, name, () => { game.menuPage = name; refresh(); }, true);
+      const b = game.button(game.menu, (i - 1.5) * 0.42, 0.22, 0, 0.4, 0.18, name, () => { game.menuPage = name; refresh(); }, true);
       b.page = name;
       return b;
     });

@@ -5,16 +5,16 @@
 const FX_ON = { flash: true, smoke: true, heat: true, casings: true };
 const CASING_LIFE = 6;      // seconds before a casing disappears
 
-// one entry per rifle, in the same order as RIFLES
+// one entry per rifle, in the same order as RIFLES. cycle: how long a self-loading action takes, and how far it goes
 const WEAPON_FX = [
-  { flash: 1.0, smoke: 5,  heat: 0.16, cool: 0.05, casing: 1.0,  kick: 0.05 },   // Bolt Action (AWM)
-  { flash: 0.8, smoke: 4,  heat: 0.11, cool: 0.06, casing: 0.85, kick: 0.035 },  // Semi Auto (SVD)
-  { flash: 1.7, smoke: 10, heat: 0.28, cool: 0.04, casing: 1.6,  kick: 0.09 },   // Heavy (.50)
-  { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 0.8,  kick: 0.03 },   // Scout
-  { flash: 0.45, smoke: 2, heat: 0.06, cool: 0.08, casing: 0.5,  kick: 0.09 },   // Glock
-  { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5,  kick: 0.11 },   // Luger
-  { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.8,  kick: 0.22 },   // Desert Eagle
-  { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.75, kick: 0.018 }   // M4A1
+  { flash: 1.0, smoke: 5,  heat: 0.16, cool: 0.05, casing: 1.55, cycle: [0.3, 0] },   // Bolt Action (AWM)
+  { flash: 0.8, smoke: 4,  heat: 0.11, cool: 0.06, casing: 1.28, cycle: [0.11, 0.055] },  // Semi Auto (SVD)
+  { flash: 1.7, smoke: 10, heat: 0.28, cool: 0.04, casing: 2.3, cycle: [0.3, 0] },   // Heavy (.50)
+  { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 1.18, cycle: [0.3, 0] },   // Scout
+  { flash: 0.45, smoke: 2, heat: 0.06, cool: 0.08, casing: 0.5, cycle: [0.075, 0.042] },   // Glock
+  { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5, cycle: [0.09, 0.036] },   // Luger
+  { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.7, cycle: [0.11, 0.042] },   // Desert Eagle
+  { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.95, cycle: [0.062, 0.055] }   // M4A1
 ];
 
 function softTexture(inner, outer) {
@@ -38,7 +38,6 @@ function WeaponFX(game, viz, scene) {
   this.heat = WEAPON_FX.map(() => 0);
   this.glow = WEAPON_FX.map(() => 0);          // what you see; follows heat smoothly
   this.rifle = 0;
-  this.kick = 0;
   this.inspectTime = -1;
   this.cycleTime = -1;
   this.magTime = -1;
@@ -47,6 +46,7 @@ function WeaponFX(game, viz, scene) {
   this.puffWait = 0;
   this.spent = false;
   this.pull = 0;
+  this.hand = 0;                     // how far your hand has drawn a charging handle
   this.muzzle = new THREE.Vector3(0, 0.035, -0.8);
 
   // muzzle flash: three crossed glowing cards
@@ -96,7 +96,8 @@ WeaponFX.prototype.emit = function (type) {
 
 // remembers the moving parts of a loaded rifle
 WeaponFX.prototype.setModel = function (i, model) {
-  const part = { barrel: [], mag: model.getObjectByName('magazine'), bolt: model.getObjectByName('bolt') };
+  const find = name => { const o = model.getObjectByName(name); if (o && !o.userData.rest) o.userData.rest = o.position.clone(); return o; };
+  const part = { barrel: [], mag: find('magazine'), bolt: find('bolt'), handle: find('handle'), linkA: find('linkA'), linkB: find('linkB') };
   model.traverse(o => {
     if (o.isMesh && (o.material.name === 'Barrel' || o.material.name === 'BarrelTip')) part.barrel.push(o.material);
   });
@@ -115,7 +116,7 @@ WeaponFX.prototype.equip = function (i, muzzle) {
   this.lingering = 0;
   this.cancelInspect();
   const m = this.models[i];
-  if (m && m.mag) { m.mag.visible = true; m.mag.position.y = 0; }
+  if (m && m.mag) { m.mag.visible = true; m.mag.position.set(0, 0, 0); }
 };
 
 WeaponFX.prototype.shot = function (semiAuto) {
@@ -123,8 +124,7 @@ WeaponFX.prototype.shot = function (semiAuto) {
   this.cancelInspect();
   this.emit('shot');
   this.heat[this.rifle] = Math.min(1, this.heat[this.rifle] + cfg.heat);
-  const muzzle = ATTACH.on(this.game, 'muzzle'), grip = ATTACH.on(this.game, 'grip'), butt = ATTACH.on(this.game, 'buttstock');
-  this.kick = cfg.kick * (muzzle ? muzzle.kick : 1) * (grip && grip.kick ? grip.kick : 1) * (butt && butt.kick ? butt.kick : 1);
+  const muzzle = ATTACH.on(this.game, 'muzzle');
   const quiet = !!(muzzle && muzzle.quiet);
   this.flash.scale.setScalar(cfg.flash * (muzzle ? muzzle.flash : 1));
   if (FX_ON.flash) {
@@ -197,11 +197,33 @@ WeaponFX.prototype.cancelInspect = function () {
   this.viz.rotation.set(0, 0, 0);
 };
 
+// model x is forward. Every action moves in its own way.
+WeaponFX.prototype.moveAction = function (m, slide) {
+  if (!m.bolt) return;
+  const r = RIFLES[this.rifle], rest = m.bolt.userData.rest;
+  if (r.bolt) {                                   // turn the handle up first, then draw the bolt back
+    m.bolt.rotation.x = -1.05 * Math.min(1, slide / 0.012);
+    slide = Math.max(0, slide - 0.008) * 1.15;
+  }
+  if (m.linkA) slide = Math.min(slide, 0.036);
+  m.bolt.position.x = rest.x - slide;
+  if (m.handle) m.handle.position.x = m.handle.userData.rest.x - this.hand;
+  if (m.linkA) {                                  // Luger: the two links fold upward at the knee
+    const a = m.linkA.userData.rest, b = m.linkB.userData.rest, k = this.knee || (this.knee = { x: -0.0444, y: 0.0462 });
+    const la = Math.hypot(k.x - a.x, k.y - a.y), lb = Math.hypot(k.x - b.x, k.y - b.y);
+    const x = a.x - slide, d = Math.hypot(x - b.x, a.y - b.y), along = (la * la - lb * lb + d * d) / (2 * d);
+    const up = Math.sqrt(Math.max(0, la * la - along * along)), ux = (b.x - x) / d, uy = (b.y - a.y) / d;
+    const kx = x + ux * along - uy * -up, ky = a.y + uy * along + -ux * up;
+    m.linkA.position.x = x;
+    m.linkA.rotation.z = Math.atan2(ky - a.y, kx - x) - Math.atan2(k.y - a.y, k.x - a.x);
+    m.linkB.rotation.z = Math.atan2(ky - b.y, kx - b.x) - Math.atan2(k.y - b.y, k.x - b.x);
+  }
+};
+
 WeaponFX.prototype.tick = function (delta) {
   const dt = Math.min(delta, 50) / 1000;
 
-  // recoil and inspect
-  this.kick *= Math.exp(-dt * 12);
+  // inspect (recoil is in pose.js)
   let roll = 0, yaw = 0;
   if (this.inspectTime >= 0) {
     this.inspectTime += dt / 2.4;
@@ -213,7 +235,7 @@ WeaponFX.prototype.tick = function (delta) {
       yaw = ease * 0.45;
     }
   }
-  this.viz.rotation.set(this.kick, yaw, roll);
+  this.viz.rotation.set(0, yaw, roll);
 
   if (this.flashLeft > 0) {
     this.flashLeft -= dt;
@@ -228,15 +250,17 @@ WeaponFX.prototype.tick = function (delta) {
       const t = Math.min(1, this.magTime);
       m.mag.visible = this.magGoingIn || t < 1;
       m.mag.position.y = -0.14 * (this.magGoingIn ? 1 - t : t * t);
+      m.mag.position.x = m.mag.position.y * (RIFLES[this.rifle].lean || 0);      // along the magazine well
       if (t >= 1) this.magTime = -1;
     }
     let slide = this.pull;
     if (this.cycleTime >= 0) {
-      this.cycleTime += dt / 0.14;
+      const [seconds, travel] = WEAPON_FX[this.rifle].cycle;
+      this.cycleTime += dt / seconds;
       if (this.cycleTime >= 1) this.cycleTime = -1;
-      else slide = Math.sin(this.cycleTime * Math.PI) * 0.06;
+      else slide = Math.max(slide, Math.sin(Math.pow(this.cycleTime, 0.7) * Math.PI) * travel);      // snaps back, then runs home
     }
-    if (m.bolt) m.bolt.position.x = -slide;      // model x is forward
+    this.moveAction(m, slide);
   }
 
   // barrel heat

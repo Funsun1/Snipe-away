@@ -1,7 +1,8 @@
 // Rounds you can see in the magazines, and in the chamber.
 
 // cartridge length and radius per gun, same order as RIFLES
-const CARTRIDGE = [[0.056, 0.0052], [0.048, 0.0045], [0.08, 0.0085], [0.042, 0.0042], [0.022, 0.0036], [0.022, 0.0036], [0.026, 0.0048], [0.044, 0.0042]];
+// .338 Lapua, 7.62x54R, .50 BMG, .308, 9 mm, 9 mm, .50 AE, 5.56
+const CARTRIDGE = [[0.0925, 0.0071], [0.0765, 0.006], [0.1355, 0.01], [0.0705, 0.0058], [0.0295, 0.0048], [0.0295, 0.0048], [0.041, 0.0068], [0.057, 0.0047]];
 
 const ROUNDS = {
   cache: {},

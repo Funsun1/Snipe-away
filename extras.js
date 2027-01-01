@@ -148,7 +148,7 @@ const EXTRAS = {
       const x = 6 + shelf++ * 1.6;
       box(metal, x, 1.9, 5.33, 1.35, 0.75, 0.05, '#3a3f4a');
       gunModel({ appendChild: e => game.el.appendChild(e) }, r, `${x - 0.07} ${Y + 1.95} 5.42`, '0 0 0')
-        .addEventListener('model-loaded', e => { e.target.object3D.scale.setScalar(1.6); game.lobbyGuns.push(e.target); });
+        .addEventListener('model-loaded', e => { e.target.object3D.scale.setScalar(2.2); game.lobbyGuns.push(e.target); });
       game.shopText[i] = button(x, 1.3, 5.33, 0, 1.4, 0.42, '', () => game.buy(i));
     });
     sign(7.6, 2.75, 5.32, 0, 2.2, 0.35, 'SIDEARMS');
@@ -162,8 +162,8 @@ const EXTRAS = {
       const y = r.pistol ? 1.7 : 1.15 + (n % 2) * 0.85;
       box(metal, side * 3.88, y, z, 0.05, 0.55, 1.4, '#30343a');
       [-0.3, 0.2].forEach(o => box(flat, side * 3.82, y - 0.13, z + o, 0.1, 0.025, 0.04, '#8a6a41'));
-      gunModel({ appendChild: e => game.el.appendChild(e) }, r, `${side * 3.78} ${Y + y} ${z + side * (r.pistol ? 0.07 : 0.3)}`, `0 ${side * 90} 0`)
-        .addEventListener('model-loaded', e => { if (r.pistol) e.target.object3D.scale.setScalar(1.6); game.lobbyGuns.push(e.target); });
+      gunModel({ appendChild: e => game.el.appendChild(e) }, r, `${side * 3.78} ${Y + y} ${z + side * (r.pistol ? 0.07 : 0.32)}`, `0 ${side * 90} 0`)
+        .addEventListener('model-loaded', e => { if (r.pistol) e.target.object3D.scale.setScalar(2.2); game.lobbyGuns.push(e.target); });
       sign(side * 3.89, y - 0.38, z, -side * Math.PI / 2, 0.6, 0.15, r.name);
     });
     box(flat, 0, 0.5, 20.4, 1.8, 1.0, 0.6, '#4a3526');
