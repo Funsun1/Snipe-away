@@ -29,23 +29,28 @@ MATERIALS = {
 
 def texture(kind):
     rng = np.random.default_rng(sum(map(ord, kind)))
-    n = 128
+    n = 256
+
+    def soft(cells):                              # smooth blotches that tile
+        small = rng.uniform(0, 255, (cells, cells)).astype(np.uint8)
+        big = np.tile(small, (3, 3))
+        img = Image.fromarray(big, 'L').resize((n * 3, n * 3), Image.BICUBIC)
+        return np.asarray(img, float)[n:n * 2, n:n * 2] / 255 - 0.5
     if kind == 'wood':
         y, x = np.mgrid[0:n, 0:n] / n
-        wave = np.sin((y * 9 + 0.35 * np.sin(x * 2 * math.pi) + 0.15 * np.sin(x * 6 * math.pi)) * 2 * math.pi)
-        a = 215 + 32 * wave + rng.normal(0, 7, (n, n))
+        wave = np.sin((y * 9 + 0.35 * np.sin(x * 2 * math.pi) + 0.15 * np.sin(x * 6 * math.pi) + 0.5 * soft(6)) * 2 * math.pi)
+        a = 205 + 34 * wave + rng.normal(0, 9, (n, n)) + 50 * soft(5)
     elif kind == 'brush':
-        a = 232 + rng.normal(0, 12, (n, 1)) + rng.normal(0, 4, (n, n))
+        a = 218 + rng.normal(0, 13, (n, 1)) + rng.normal(0, 6, (n, n)) + 55 * soft(5) + 25 * soft(19)
     else:
-        a = 235 + rng.normal(0, 7 if kind == 'matte' else 5, (n, n))
+        a = 220 + rng.normal(0, 11, (n, n)) + 45 * soft(4) + 28 * soft(15)
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'L')
-    if kind == 'wear':                       # fine scratches
-        draw = ImageDraw.Draw(img)
-        for _ in range(45):
-            x, y = rng.integers(0, n, 2)
-            ang, length = rng.uniform(-0.4, 0.4), rng.uniform(4, 22)
-            draw.line([(x, y), (x + length * math.cos(ang), y + length * math.sin(ang))], fill=255)
-        img = img.filter(ImageFilter.GaussianBlur(0.4))
+    draw = ImageDraw.Draw(img)                    # scratches and nicks
+    for _ in range(90 if kind != 'matte' else 55):
+        x, y = rng.integers(0, n, 2)
+        ang, length = rng.uniform(-0.5, 0.5), rng.uniform(3, 26)
+        draw.line([(x, y), (x + length * math.cos(ang), y + length * math.sin(ang))], fill=int(rng.choice([255, 255, 150])))
+    img = img.filter(ImageFilter.GaussianBlur(0.35))
     out = io.BytesIO()
     img.convert('RGB').save(out, 'PNG', optimize=True)
     return out.getvalue()
@@ -586,7 +591,7 @@ def write_glb(path, rifle):
         for (n, mat), tris in rifle.parts.items():
             if n != node:
                 continue
-            pos, nor, uv = [], [], []
+            pos, nor, uv, col = [], [], [], []
             faces = []
             shared = {}
             for tri in tris:
@@ -597,14 +602,21 @@ def write_glb(path, rifle):
                     shared.setdefault(tuple(np.round(p, 5)), []).append(faces[-1])
             for tri, (normal, _) in zip(tris, faces):
                 axis = int(np.argmax(np.abs(normal)))
+                edges = [tri[1] - tri[0], tri[2] - tri[1], tri[0] - tri[2]]
+                longest = max(np.linalg.norm(e) for e in edges)
+                thin = np.linalg.norm(np.cross(edges[0], edges[1])) / (longest * longest or 1)
+                worn = thin < 0.2 and longest > 0.02 and mat not in ('Glass', 'Wood')      # the bevel strips
                 a, b = [(2, 1), (0, 2), (0, 1)][axis]          # box-projected texture
                 for p in tri:
                     pos.append(p)
                     near = sum(n2 * a2 for n2, a2 in shared[tuple(np.round(p, 5))] if n2 @ normal > 0.8)
                     nor.append(near / (np.linalg.norm(near) or 1))
                     uv.append((p[a] * 6, p[b] * 14))
+                    grime = 0.86 + 0.14 * math.sin(p[0] * 31 + p[1] * 57) * math.sin(p[2] * 143 + p[0] * 11)
+                    k = (2.1 if mat in ('Black', 'Metal', 'Barrel') else 1.35) if worn else grime
+                    col.append((k, k, k))
             prims.append({'attributes': {'POSITION': accessor(pos, 'VEC3'), 'NORMAL': accessor(nor, 'VEC3'),
-                                         'TEXCOORD_0': accessor(uv, 'VEC2')}, 'material': material(mat)})
+                                         'TEXCOORD_0': accessor(uv, 'VEC2'), 'COLOR_0': accessor(col, 'VEC3')}, 'material': material(mat)})
         meshes.append({'primitives': prims})
         nodes.append({'name': node, 'mesh': len(meshes) - 1})
 

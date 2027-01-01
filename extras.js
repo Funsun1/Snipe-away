@@ -31,8 +31,8 @@ const EXTRAS = {
     const light = (x, y, z) => {
       let pool = 0;
       lamps.forEach(([lx, lz]) => { pool = Math.max(pool, 1 - Math.hypot(x - lx, z - lz) / 4.6); });
-      const v = (0.5 + 0.7 * pool) * Math.min(1, 0.65 + (y - Y) * 0.4);
-      return [v * 1.05, v, v * 0.93];
+      const v = (0.3 + 0.95 * pool) * Math.min(1, 0.6 + (y - Y) * 0.4);
+      return [v * 1.13, v * 0.99, v * 0.82];
     };
     [wall, metal, flat].forEach(b => { b.light = light; });
     const box = (batch, x, y, z, w, h, d, c) => {
@@ -188,6 +188,7 @@ const EXTRAS = {
   tick: function (game) {
     // only draw the new rooms and wall guns while you are in the bunker
     game.wing.visible = game.inLobby;
+    if (LOOK.outdoors) LOOK.outdoors.visible = !game.inLobby;
     const me = game.rig.object3D.position;
     game.lobbyGuns.forEach(g => { g.object3D.visible = game.inLobby && me.z > 3; });
   }

@@ -45,7 +45,7 @@
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
-const TEAM_SHIRT = { blue: '#2f6fe0', red: '#d93434' };
+const TEAM_SHIRT = { blue: '#3b5470', red: '#7e3a31' };
 const KILL_COINS = 50, WIN_COINS = 100;
 const ARMOR = { price: 200, level: 3, blocks: 0.4 };   // stops 40% of body damage
 // pos/scale fit each model into your hand. muzzle = tip of the barrel.
@@ -75,7 +75,7 @@ const SKINS = [{ name: 'Stock' }, { name: 'Desert', color: '#b49a6a' }, { name: 
 const AMMO = [{ name: 'Standard', level: 1, damage: 1, speed: 1 }, { name: 'Armor Piercing', level: 2, damage: 0.9, speed: 1.1, pierce: true },
   { name: 'Hollow Point', level: 3, damage: 1.4, speed: 0.85 }];
 const TONES = ['#b9825a', '#e0b08a', '#8d5a3b', '#5c3a26'];
-const SLEEVES = ['#2f6fe0', '#4b5320', '#222222', '#8a7a55'];
+const SLEEVES = ['#55583f', '#4b5320', '#222222', '#8a7a55'];
 // how much your left hand steers the rifle when holding with two hands
 const OFFHAND = [{ name: 'Low', amount: 0.3 }, { name: 'Medium', amount: 0.55 }, { name: 'High', amount: 0.85 }];
 const RANKS = ['Recruit', 'Marksman', 'Sharpshooter', 'Veteran', 'Elite'];
@@ -158,7 +158,7 @@ function panel(w, h, opts) {
   const o = opts || {};
   const cv = canvasTexture(Math.min(1024, Math.round(w * 320)), Math.min(1024, Math.round(h * 320)));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: cv.tex, transparent: !!o.clear, fog: false }));
+    new THREE.MeshBasicMaterial({ map: cv.tex, transparent: !!o.clear, fog: false, toneMapped: false }));
   let text = '';
   const draw = () => {
     const g = cv.g;
@@ -397,7 +397,7 @@ function buildMap(scene, game) {
   };
   const stairs = (x, z, s, number) => {   // access door faces the other team
     const f = z - s * 1.56;
-    box(x, 1.4, z, 3, 2.8, 3, '#80594a');
+    box(x, 1.4, z, 3, 2.8, 3, '#8a857c');
     box(x, 2.86, z, 3.25, 0.14, 3.25, '#8d8880');
     box(x - 0.4, 1.05, f + s * 0.03, 1.0, 2.1, 0.08, '#3f5c47');
     box(x - 0.08, 1.05, f, 0.06, 0.25, 0.06, '#c9c3b0');
@@ -473,7 +473,7 @@ function buildMap(scene, game) {
   [1, -1].forEach(s => {
     const Z = d => s * d;
     // building under the roof, with windows
-    box(0, -15.02, Z(27), 30, 30, 50, s > 0 ? '#7a5546' : '#6f625a');
+    box(0, -15.02, Z(27), 30, 30, 50, s > 0 ? '#7c776d' : '#6e6a63');
     box(0, 0.005, Z(27), 30, 0.03, 50, '#57534e');
     for (let y = -2.5; y > -26; y -= 3) {
       for (let x = -13; x <= 13; x += 3.25) {
@@ -500,9 +500,6 @@ function buildMap(scene, game) {
       box(x, 0.026, Z(d), 4, 0.008, 6, '#6a655c');
       for (let i = 0; i < 60; i++) box(x + rnd(-1.9, 1.9), 0.05, Z(d + rnd(-2.9, 2.9)), 0.09, 0.05, 0.09, pick(['#8b857a', '#55514a', '#a09888']), rnd(0, 3));
     });
-    for (let i = 0; i < 18; i++) {
-      lit.add(new THREE.CircleGeometry(rnd(0.3, 1.1), 7), rnd(-13, 13), 0.03 + i * 0.0003, Z(rnd(4, 40)), pick(['#47433f', '#4c4843', '#6b4a35', '#5f5a53']), 0, -Math.PI / 2);
-    }
     for (let i = 0; i < 12; i++) {
       let x = rnd(-12, 12), d = rnd(4, 36), a = rnd(0, 6);
       for (let k = 0; k < 4; k++) {
@@ -547,52 +544,14 @@ function buildMap(scene, game) {
     fan(-9, Z(47)); condenser(9, Z(47)); condenser(10.2, Z(47)); duct(13, Z(47), 4);
   });
 
-  // ----- street and distant city -----
-  box(0, -30.5, 0, 500, 1, 500, '#2b2c30');
-  for (let x = -140; x <= 140; x += 7) box(x, -29.98, 0, 3, 0.02, 0.2, '#a8923f');
-  for (let x = -60; x <= 60; x += 12) [-1.6, 1.6].forEach(z => { box(x, -27, z, 0.15, 6, 0.15, '#222'); lamp(x, -24, z, 0.5, 0.2, 0.5, '#ffcf80'); });
-  const tones = ['#57534f', '#6b5a4e', '#4b5058', '#746a5e', '#5c4a44'];
-  for (let i = 0; i < 90; i++) {
-    const a = i / 90 * Math.PI * 2 + rnd(-0.03, 0.03), r = rnd(75, 170);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const w = rnd(8, 15), h = i % 11 === 0 ? rnd(75, 105) : rnd(20, 55), top = h - 30;
-    const c = pick(tones);
-    box(x, top - h / 2, z, w, h, w, c);
-    box(x, top + 0.8, z, w * 0.5, 1.6, w * 0.5, c);
-    const alongX = Math.abs(x) > Math.abs(z);   // windows on the side facing you
-    const face = (alongX ? -Math.sign(x) : -Math.sign(z)) * (w / 2 + 0.06);
-    for (let y = top - 2; y > -20; y -= 3.5) {
-      for (let o = -w / 2 + 1.5; o < w / 2 - 0.5; o += 2.4) {
-        if (Math.random() > 0.28) continue;
-        if (alongX) lamp(x + face, y, z + o, 0.05, 1.4, 1.1, '#f0c27a');
-        else lamp(x + o, y, z + face, 1.1, 1.4, 0.05, '#f0c27a');
-      }
-    }
-  }
-  // billboards on two nearby buildings
-  [[-34, -20, Math.PI / 2], [34, 20, -Math.PI / 2]].forEach(([x, z, ry]) => {
-    box(x, -12, z, 12, 36, 18, '#5c4a44');
-    [-5, 5].forEach(o => box(x, 7.5, z + o, 0.3, 3, 0.3, '#2e3032'));
-    const front = x - Math.sign(x) * 0.4;
-    box(x, 10.5, z, 0.4, 4.4, 12.4, '#2e3032');
-    sign('SNIPE AWAY', '#8f2d22', '#f3e7c9', front, 10.5, z, 12, 4, ry);
-  });
+  // the ground, forest, mountains and compound below are in graphics.js
+  LOOK.landscape(scene);
+  sign('SNIPE AWAY', '#5c2a22', '#d8c9a8', 30.4, -9, -20, 4.6, 1.5, -Math.PI / 2);
 
   scene.add(lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: surface('concrete') })));
   scene.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
 
-  // cloudy evening sky
-  const sky = new THREE.SphereGeometry(400, 24, 16).toNonIndexed();
-  const p = sky.attributes.position, col = [];
-  const low = new THREE.Color('#b59c86'), high = new THREE.Color('#4d5566'), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const cloud = Math.sin(x * 0.03 + z * 0.017) * Math.sin(z * 0.035 - y * 0.05) * 0.12;
-    c.copy(low).lerp(high, Math.max(0, Math.min(1, y / 220))).offsetHSL(0, 0, cloud);
-    col.push(c.r, c.g, c.b);
-  }
-  sky.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  scene.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+  LOOK.sky(scene);
 }
 
 AFRAME.registerComponent('game', {
@@ -640,7 +599,7 @@ AFRAME.registerComponent('game', {
     this.leftEl = $('left');
     this.rightEl = $('right');
     this.lens = $('lens').getObject3D('mesh');
-    this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
+    this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture });
     this.fx = new WeaponFX(this, $('viz').object3D, this.el.object3D);
     this.models = RIFLES.map((r, i) => {
       const m = gunModel($('models'), r, r.pos.join(' '), '0 90 0');
@@ -903,9 +862,9 @@ AFRAME.registerComponent('game', {
       let pool = 0;
       for (let lz = 2; lz > -34; lz -= 6) [-3, 3].forEach(lx => { pool = Math.max(pool, 1 - Math.hypot(x - lx, z - lz) / 5); });
       const corner = Math.min(1, (6.1 - Math.abs(x)) / 1.2 + 0.35) * Math.min(1, h / 0.9 + 0.55);
-      const v = (0.42 + 0.75 * pool) * (0.55 + 0.45 * Math.max(0, corner));
+      const v = (0.22 + 1.05 * Math.pow(Math.max(0, pool), 1.3)) * (0.45 + 0.55 * Math.max(0, corner));
       const cool = Math.max(0, 1 - Math.hypot(h - 3.3, z + 4.8) / 2.5) * 0.35;
-      return [v * 1.06, v, v * 0.9 + cool];
+      return [v * 1.14, v * 0.99, v * 0.8 + cool];
     };
     [b, wall, steel, metal].forEach(x => { x.light = light; });
     const slab = (batch, x, y, z, w, h, d, c) => {   // subdivided so the light can vary across it
@@ -985,8 +944,9 @@ AFRAME.registerComponent('game', {
     // knife rack
     box(0, 2.3, 4.96, 1.4, 0.7, 0.04, '#5e4529');
     [-0.45, -0.15, 0.15, 0.45].forEach(x => { box(x, 2.42, 4.91, 0.06, 0.32, 0.015, '#cfd3d6'); box(x, 2.23, 4.91, 0.12, 0.03, 0.04, '#333'); box(x, 2.12, 4.91, 0.05, 0.18, 0.035, '#222'); });
-    // plants and crates
-    [[-5.5, -4.2], [5.5, -4.2]].forEach(([x, z]) => { cyl(x, 0.25, z, 0.25, 0.5, '#8a4b32'); b.add(new THREE.ConeGeometry(0.4, 0.9, 7), x, L.y + 0.95, z, '#3f6b3a'); });
+    // crates; sandbags, cables and battle damage come from graphics.js
+    LOOK.bunker(this, b);
+    LOOK.interior(this);
     [[-5.4, 3.6, 0.7], [5.4, 3.4, 0.6]].forEach(([x, z, n]) => { box(x, n / 2, z, n, n, n, '#8a6a41'); box(x, n, z, n + 0.04, 0.08, n + 0.04, '#5e4529'); });
 
     const root = this.el.object3D;
@@ -1123,6 +1083,7 @@ AFRAME.registerComponent('game', {
     this.walls = [];
     this.solids = [];
     buildMap(this.el.object3D, this);
+    LOOK.arena(this);
     [['Ace', -8], ['Blaze', 0], ['Cruz', 8]].forEach(([n, x]) => this.addBot(n, 'blue', x, 19));
     [['Viper', -9], ['Ghost', -3], ['Rex', 3], ['Kane', 9]].forEach(([n, x]) => this.addBot(n, 'red', x, -19));
   },
@@ -1147,14 +1108,14 @@ AFRAME.registerComponent('game', {
     const shell = (z, turn, trim) => {
       const room = make(this.el, 'entity', { position: `0 ${ROOM.y} ${z}`, rotation: `0 ${turn} 0` });
       const box = (pos, w, h, d, color) => make(room, 'box', { position: pos, width: w, height: h, depth: d, color: color });
-    box('0 -0.1 0', 10, 0.2, 8, '#4b4f57');     // floor
-    box('0 3.6 0', 10, 0.2, 8, '#33363d');      // roof
-    box('-5.1 1.75 0', 0.2, 3.5, 8, '#626874');
-    box('5.1 1.75 0', 0.2, 3.5, 8, '#626874');
-    box('0 1.75 4.1', 10.4, 3.5, 0.2, '#575d68');
-    box('0 0.45 -4.05', 10, 0.9, 0.1, '#575d68'); // low wall: watch the match over it
-    [-5, 0, 5].forEach(x => box(`${x} 1.75 -4.05`, 0.12, 3.5, 0.12, '#33363d'));
-    [-1.7, 1.7].forEach(x => box(`${x * 2.7} -2.6 0`, 0.5, 5, 6, '#3c3f46'));
+    box('0 -0.1 0', 10, 0.2, 8, '#6b675f');     // floor
+    box('0 3.6 0', 10, 0.2, 8, '#3b3a36');      // roof
+    box('-5.1 1.75 0', 0.2, 3.5, 8, '#7d786e');
+    box('5.1 1.75 0', 0.2, 3.5, 8, '#7d786e');
+    box('0 1.75 4.1', 10.4, 3.5, 0.2, '#6f6b62');
+    box('0 0.45 -4.05', 10, 0.9, 0.1, '#6f6b62'); // low wall: watch the match over it
+    [-5, 0, 5].forEach(x => box(`${x} 1.75 -4.05`, 0.12, 3.5, 0.12, '#3b3a36'));
+    [-1.7, 1.7].forEach(x => box(`${x * 2.7} -2.6 0`, 0.5, 5, 6, '#55524b'));
       box('0 3.25 -4.08', 10.2, 0.35, 0.12, trim);
       box('0 0.93 -4.08', 10.2, 0.08, 0.16, trim);
       return room;
@@ -1686,9 +1647,10 @@ AFRAME.registerComponent('game', {
 </script>
 </head>
 <body>
-<a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" fog="type: linear; color: #a8978a; near: 60; far: 260">
-  <a-entity light="type: ambient; color: #cfd3e0; intensity: 1.7"></a-entity>
-  <a-entity light="type: directional; color: #ffd9b0; intensity: 1.8" position="-6 8 3"></a-entity>
+<script src="graphics.js"></script>
+<a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
+  <a-entity light="type: hemisphere; color: #a9b4d4; groundColor: #4a3a2e; intensity: 2.6"></a-entity>
+  <a-entity light="type: directional; color: #ffae6a; intensity: 3.2" position="-6 2.6 3"></a-entity>
 
   <a-entity id="rig">
     <a-camera id="head" position="0 1.6 0" wasd-controls="enabled: false">

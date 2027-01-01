@@ -126,7 +126,7 @@ class Sculpt {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.computeVertexNormals();
-    return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    return new THREE.Mesh(g, LOOK.camo(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
 }
 

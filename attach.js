@@ -51,7 +51,8 @@ const ATTACH = {
       return mesh;
     };
     const tube = (r, len, m, x, y, z, seg, open) => add(new THREE.CylinderGeometry(r, r, len, seg || 18, 1, !!open), m, x, y, z, Math.PI / 2);
-    const box = (w, h, d, m, x, y, z, rx, ry, rz) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz);
+    // bevelled like machined parts; slivers stay simple
+    const box = (w, h, d, m, x, y, z, rx, ry, rz) => add(Math.min(w, h, d) < 0.004 ? new THREE.BoxGeometry(w, h, d) : LOOK.chamfer(w, h, d, 0.0022), m, x, y, z, rx, ry, rz);
     const knob = (x, y, z, side) => {            // adjustment dial with a coin slot
       add(new THREE.CylinderGeometry(0.0075, 0.0075, 0.005, 14), black, x, y, z, 0, 0, side ? Math.PI / 2 : 0);
       box(side ? 0.001 : 0.011, side ? 0.002 : 0.001, side ? 0.011 : 0.002, steel, x + (side ? side * 0.0028 : 0), y + (side ? 0 : 0.0028), z);
@@ -494,6 +495,7 @@ const ATTACH = {
     const live = side && game.devicesOn && game.gun.object3D.visible && !game.menuOpen && ATTACH.allowed(game.save.rifle, side);
     fx.beam.visible = fx.dot.visible = !!(live && side.laser);
     fx.spot.visible = fx.cone.visible = !!(live && side.light);
+    LOOK.flash.flOn.value = live && side.light ? 1 : 0;
     if (!live) return;
     const viz = document.getElementById('viz').object3D;
     viz.updateWorldMatrix(true, false);
@@ -501,6 +503,7 @@ const ATTACH = {
     const from = viz.localToWorld(new THREE.Vector3(mount[0], mount[1] + 0.004, mount[2] - 0.04));
     const q = viz.getWorldQuaternion(new THREE.Quaternion());
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+    if (side.light) { LOOK.flash.flPos.value.copy(from); LOOK.flash.flDir.value.copy(dir); }
     // find what it lands on; every other frame is plenty
     game.beamTurn = !game.beamTurn;
     if (game.beamTurn || !game.beamHit) {
@@ -538,7 +541,7 @@ const ATTACH = {
       fx.spot.position.copy(end).addScaledVector(normal, 0.015);
       fx.spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
       fx.spot.scale.setScalar(0.3 + len * 0.32);
-      fx.spot.material.opacity = Math.max(0.15, 0.85 - len * 0.025);
+      fx.spot.material.opacity = 0.12;        // just the hot centre; the walls light themselves
       fx.spot.visible = len < 40;
     }
   }
