@@ -190,7 +190,7 @@ const WOODS = (() => {
   const light = (nx, ny, nz) => 0.34 + 0.27 * Math.max(0, ny) + 0.27 * Math.max(0, nx * SUN.x + ny * SUN.y + nz * SUN.z) - 0.1 * Math.max(0, -ny);
 
   class Mass {
-    constructor() { this.p = []; this.c = []; this.u = []; }
+    constructor() { this.p = []; this.c = []; this.u = []; this.s = []; }
     tri(a, b, c, hex, shade) {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -201,6 +201,7 @@ const WOODS = (() => {
         const s = k * (shade ? shade[i] : 1);
         this.p.push(p[0], p[1], p[2]);
         this.c.push(col.r * s, col.g * s, col.b * s);
+        this.s.push(SNOWY.includes(hex) ? 1 : 0);
         if (Math.abs(ny) > 0.7) this.u.push(p[0] / 2, p[2] / 2);
         else if (Math.abs(nx) > Math.abs(nz)) this.u.push(p[2] / 2, p[1] / 2);
         else this.u.push(p[0] / 2, p[1] / 2);
@@ -243,10 +244,78 @@ const WOODS = (() => {
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+      g.setAttribute('snow', new THREE.Float32BufferAttribute(this.s, 1));
       g.computeBoundingSphere();
       return new THREE.Mesh(g, material);
     }
   }
+
+  // Snow.glb is a picture (a PNG under another name) of a ball of snow. Its middle is cut out, evened up and
+  // made to repeat, and then laid over everything snowy. Mid grey changes nothing, so the map still works without it.
+  const SNOWY = ['#d6dde4', '#aab2ba', '#b9c3cb', '#c9d0d8'];
+  let snowGrain = null;
+  const loadSnow = () => {
+    const N = 256, c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, N, N);
+    snowGrain = new THREE.CanvasTexture(c);
+    snowGrain.wrapS = snowGrain.wrapT = THREE.RepeatWrapping;
+    snowGrain.anisotropy = 4;
+    fetch('Snow.glb').then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b)).then(img => {
+      const side = Math.round(img.width * 0.58), from = (img.width - side) / 2;
+      const grey = blur => {
+        const k = document.createElement('canvas');
+        k.width = k.height = N;
+        const x = k.getContext('2d');
+        if (blur) {                       // the soft light across the ball, to be divided out
+          const s = document.createElement('canvas');
+          s.width = s.height = 12;
+          s.getContext('2d').drawImage(img, from, from, side, side, 0, 0, 12, 12);
+          x.imageSmoothingQuality = 'high';
+          x.drawImage(s, 0, 0, N, N);
+        } else x.drawImage(img, from, from, side, side, 0, 0, N, N);
+        return x.getImageData(0, 0, N, N).data;
+      };
+      const sharp = grey(false), soft = grey(true), flat = new Float32Array(N * N);
+      let mean = 0, spread = 0;
+      for (let i = 0; i < N * N; i++) { flat[i] = sharp[i * 4] - soft[i * 4]; mean += flat[i] / (N * N); }
+      for (let i = 0; i < N * N; i++) spread += (flat[i] - mean) * (flat[i] - mean) / (N * N);
+      const gain = 38 / (Math.sqrt(spread) || 1), out = g.createImageData(N, N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        // blend with a copy shifted half way round, so the edges meet
+        let v = 0, total = 0;
+        [[0, 0], [N / 2, 0], [0, N / 2], [N / 2, N / 2]].forEach(([ox, oy]) => {
+          const a = (x + ox) % N, b = (y + oy) % N, w = Math.max(0.001, Math.sin(Math.PI * (a + 0.5) / N) * Math.sin(Math.PI * (b + 0.5) / N));
+          const q = w * w;
+          v += (flat[b * N + a] - mean) * q;
+          total += q * q;
+        });
+        const p = Math.max(0, Math.min(255, 128 + v / Math.sqrt(total) * gain)), i = (y * N + x) * 4;
+        out.data[i] = out.data[i + 1] = out.data[i + 2] = p;
+        out.data[i + 3] = 255;
+      }
+      g.putImageData(out, 0, 0);
+      snowGrain.needsUpdate = true;
+    }).catch(e => console.warn('Snow.glb could not be read', e));
+  };
+  // lay the grain on by where a point is in the world, at two sizes so the repeat does not show
+  const snowed = (material, isGround) => {
+    material.onBeforeCompile = shader => {
+      shader.uniforms.snowGrain = { value: snowGrain };
+      shader.vertexShader = (isGround ? '' : 'attribute float snow;\nvarying float vSnow;\n') + 'varying vec3 vSnowAt;\n' +
+        shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSnowAt = (modelMatrix * w).xyz; }' + (isGround ? '' : '\n vSnow = snow;'));
+      shader.fragmentShader = 'uniform sampler2D snowGrain;\nvarying vec3 vSnowAt;\n' + (isGround ? '' : 'varying float vSnow;\n') +
+        shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' +
+          '{ vec2 q = vSnowAt.xz + vSnowAt.y * vec2(0.71, 0.63);\n' +
+          '  float n = (texture2D(snowGrain, q / 2.6).r - 0.5) * 1.0 + (texture2D(snowGrain, q.yx / 13.0).r - 0.5) * 0.6;\n' +
+          (isGround ? '  float m = smoothstep(0.2, 0.44, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));\n' : '  float m = vSnow;\n') +
+          '  diffuseColor.rgb *= 1.0 + n * m; }');
+    };
+    material.customProgramCacheKey = () => isGround ? 'snow-ground' : 'snow-things';
+    return material;
+  };
 
   const picture = (w, h, draw) => {
     const c = document.createElement('canvas');
@@ -388,7 +457,8 @@ const WOODS = (() => {
     boxes = []; grid = new Map();
     world = new THREE.Group();
     world.visible = false;
-    const flat = map => new THREE.MeshBasicMaterial({ map: map, vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    loadSnow();
+    const flat = map => snowed(new THREE.MeshBasicMaterial({ map: map, vertexColors: true, toneMapped: false, side: THREE.DoubleSide }));
     const mats = { wood: flat(grain('plank')), metal: flat(grain('metal')), rough: flat(grain('rough')) };
     const masses = {};
     // one mesh per district and surface, so whatever is behind you is never drawn
@@ -664,7 +734,7 @@ const WOODS = (() => {
       collide(tx - 0.17 * s, y, tz - 0.17 * s, tx + 0.17 * s, y + 7 * s, tz + 0.17 * s);
     }
     const near = treeShape(true), far = treeShape(false);
-    const treeMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    const treeMat = snowed(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }));
     const SIZE = 26, groups = new Map();
     const put = (t, inner) => {
       const k = Math.floor(t.x / SIZE) + ',' + Math.floor(t.z / SIZE) + (inner ? '' : 'o');
@@ -697,7 +767,7 @@ const WOODS = (() => {
     // ----- ground -----
     const map = paintGround(trees);
     ground = map.image;
-    const groundMat = new THREE.MeshBasicMaterial({ map: map, vertexColors: true, toneMapped: false });
+    const groundMat = snowed(new THREE.MeshBasicMaterial({ map: map, vertexColors: true, toneMapped: false }), true);
     const PARTS = 4, STEPS = 32, W = FAR * 2 / PARTS;
     for (let a = 0; a < PARTS; a++) for (let b = 0; b < PARTS; b++) {
       const geo = new THREE.PlaneGeometry(W, W, STEPS, STEPS);
