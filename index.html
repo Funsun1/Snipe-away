@@ -32,23 +32,26 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=15"></script>
-<script src="weapon-fx.js?v=15"></script>
-<script src="ammo.js?v=15"></script>
-<script src="grenade.js?v=15"></script>
-<script src="optics.js?v=15"></script>
-<script src="attach.js?v=15"></script>
-<script src="settings.js?v=15"></script>
-<script src="handling.js?v=15"></script>
-<script src="pose.js?v=15"></script>
-<script src="holsters.js?v=15"></script>
-<script src="match.js?v=15"></script>
-<script src="extras.js?v=15"></script>
-<script src="soldier.js?v=15"></script>
-<script src="screens.js?v=15"></script>
-<script src="decor.js?v=15"></script>
-<script src="woodland.js?v=15"></script>
-<script src="ffa.js?v=15"></script>
+<script src="audio.js?v=16"></script>
+<script src="weapon-fx.js?v=16"></script>
+<script src="ammo.js?v=16"></script>
+<script src="grenade.js?v=16"></script>
+<script src="optics.js?v=16"></script>
+<script src="attach.js?v=16"></script>
+<script src="settings.js?v=16"></script>
+<script src="handling.js?v=16"></script>
+<script src="pose.js?v=16"></script>
+<script src="holsters.js?v=16"></script>
+<script src="match.js?v=16"></script>
+<script src="extras.js?v=16"></script>
+<script src="soldier.js?v=16"></script>
+<script src="screens.js?v=16"></script>
+<script src="decor.js?v=16"></script>
+<script src="woodland.js?v=16"></script>
+<script src="ffa.js?v=16"></script>
+<script src="version.js?v=16"></script>
+<script src="ragdoll.js?v=16"></script>
+<script src="bots.js?v=16"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -107,7 +110,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=15)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=16)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -172,13 +175,15 @@ function canvasTexture(w, h) {
 // a flat sign or button; call setAttribute('value', text) to change its words
 function panel(w, h, opts) {
   const o = opts || {};
-  const cv = canvasTexture(Math.min(1024, Math.round(w * 320)), Math.min(1024, Math.round(h * 320)));
+  const res = o.button ? 420 : 320;
+  const cv = canvasTexture(Math.min(1024, Math.round(w * res)), Math.min(1024, Math.round(h * res)));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: cv.tex, transparent: !!o.clear, fog: false, toneMapped: false }));
+    new THREE.MeshBasicMaterial({ map: cv.tex, transparent: !!(o.clear || o.button), fog: false, toneMapped: false }));
   let text = '';
   const draw = () => {
     const g = cv.g;
     g.clearRect(0, 0, cv.w, cv.h);
+    if (o.button) { drawControl(g, cv.w, cv.h, String(text)); cv.tex.needsUpdate = true; return; }
     if (!o.clear) {
       g.fillStyle = UI.panel;
       g.fillRect(0, 0, cv.w, cv.h);
@@ -186,7 +191,7 @@ function panel(w, h, opts) {
       g.lineWidth = 6;
       g.strokeRect(3, 3, cv.w - 6, cv.h - 6);
       g.fillStyle = UI.olive;
-      g.fillRect(0, 0, o.button ? 10 : cv.w, o.button ? cv.h : 6);
+      g.fillRect(0, 0, cv.w, 6);
     }
     const lines = String(text).split('\n');
     const size = Math.min((cv.h - 16) / (lines.length * 1.25), o.size || 64);
@@ -195,7 +200,6 @@ function panel(w, h, opts) {
     lines.forEach((line, i) => {
       const font = line.includes('  K ') ? MONO : i === 0 ? HEAD : BODY;
       g.font = (i === 0 ? 'bold ' : '') + size + 'px ' + font;
-      if (i === 0 && o.button) line = line.toUpperCase();     // measure what will be drawn
       const wide = g.measureText(line).width;
       if (wide > cv.w - 32) g.font = (i === 0 ? 'bold ' : '') + size * (cv.w - 32) / wide + 'px ' + font;
       const y = cv.h / 2 + (i - (lines.length - 1) / 2) * size * 1.25;
@@ -207,6 +211,90 @@ function panel(w, h, opts) {
   };
   redraws.push(draw);
   return { mesh: mesh, setAttribute: (key, value) => { if (value !== text) { text = value; draw(); } } };
+}
+
+// a wall or menu control: a dark plate with an amber edge, a title and smaller lines under it
+function drawControl(g, W, H, text) {
+  const lines = text.split('\n'), r = Math.min(16, H * 0.18);
+  const plate = (x, y, w, h, radius) => {
+    g.beginPath();
+    g.moveTo(x + radius, y);
+    g.arcTo(x + w, y, x + w, y + h, radius);
+    g.arcTo(x + w, y + h, x, y + h, radius);
+    g.arcTo(x, y + h, x, y, radius);
+    g.arcTo(x, y, x + w, y, radius);
+    g.closePath();
+  };
+  plate(1.5, 1.5, W - 3, H - 3, r);
+  g.fillStyle = '#171b1e';
+  g.fill();
+  g.strokeStyle = '#49525a';
+  g.lineWidth = 3;
+  g.stroke();
+  g.fillStyle = '#c4934a';
+  g.fillRect(11, H * 0.24, 5, H * 0.52);
+  const size = Math.min((H - 18) / (1.15 + (lines.length - 1) * 0.95), H * 0.4, 58), small = size * 0.74;
+  let y = (H - size * 1.1 - (lines.length - 1) * small * 1.2) / 2 + size * 0.55;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  lines.forEach((line, i) => {
+    const s = i ? small : size, font = i ? BODY : HEAD;
+    if (!i) line = line.toUpperCase();
+    g.font = (i ? '' : 'bold ') + s + 'px ' + font;
+    const wide = g.measureText(line).width;
+    if (wide > W - 48) g.font = (i ? '' : 'bold ') + s * (W - 48) / wide + 'px ' + font;
+    g.fillStyle = i ? '#9aa3a8' : '#f1f0ea';
+    g.fillText(line, W / 2 + 4, y);
+    y += i ? small * 1.2 : size * 0.55 + small * 0.7;
+  });
+}
+
+// the woodland, as a picture for the bunker wall
+function snowCard(w, h) {
+  const cv = canvasTexture(512, 384), g = cv.g;
+  const draw = () => {
+    g.fillStyle = '#171b1e';
+    g.fillRect(0, 0, 512, 384);
+    g.fillStyle = '#cfd8e2';
+    g.fillRect(12, 60, 488, 312);
+    const X = x => 256 + x * 2.6, Z = z => 216 + z * 1.75;
+    for (let i = 0; i < 520; i++) {          // pines
+      const x = ((i * 73) % 179) - 89, z = ((i * 131) % 171) - 85;
+      if (Math.hypot(x, z) < 34 && i % 4) continue;
+      g.fillStyle = i % 3 ? '#4d6157' : '#3c5047';
+      g.beginPath();
+      g.moveTo(X(x), Z(z) - 6); g.lineTo(X(x) + 4, Z(z) + 3); g.lineTo(X(x) - 4, Z(z) + 3);
+      g.fill();
+    }
+    g.fillStyle = '#86abc4';
+    g.beginPath();
+    g.ellipse(X(-48), Z(-46), 23 * 2.6, 23 * 1.75, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#8a7b6a';
+    g.lineWidth = 5;
+    [[[8, 85], [8, 66], [3, 28], [-2, 7]], [[-2, 12], [-16, 18], [-52, 44]], [[3, 28], [20, 13], [62, 18], [89, 22]], [[-2, 10], [-22, 4], [-22, -16], [4, -50], [3, -85]], [[-30, 28], [-66, 7]]].forEach(road => {
+      g.beginPath();
+      road.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Z(z)));
+      g.stroke();
+    });
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    [['SAWMILL', 0, -6], ['LOG YARD', 27, 31], ['CAMP', -52, 48], ['CHECKPOINT', 8, 66], ['LAKE', -48, -46], ['HEIGHTS', 54, -50], ['SITE', 62, 18], ['CABINS', -66, 4]].forEach(([name, x, z]) => {
+      g.font = 'bold 17px ' + HEAD;
+      const wide = g.measureText(name).width + 12;
+      g.fillStyle = 'rgba(18,22,26,0.88)';
+      g.fillRect(X(x) - wide / 2, Z(z) - 11, wide, 22);
+      g.fillStyle = '#f1f0ea';
+      g.fillText(name, X(x), Z(z) + 1);
+    });
+    g.fillStyle = '#f1f0ea';
+    g.font = 'bold 34px ' + HEAD;
+    g.fillText('SNOWY WOODLAND', 256, 32);
+    cv.tex.needsUpdate = true;
+  };
+  draw();
+  redraws.push(draw);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: cv.tex, fog: false, toneMapped: false }));
 }
 
 // small generated textures: no image downloads needed
@@ -609,7 +697,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 
   // what the two hands do, whichever controllers they are
   mainHandAction: function (hand) {             // trigger used for a pin or a tool instead of firing
-    return NADE.trigger(this, hand) || (hand === 'off' && ATTACH.trigger(this));
+    return FPBODY.trigger(this, hand) || NADE.trigger(this, hand) || (hand === 'off' && ATTACH.trigger(this));
   },
   mainDown: function () {
     SFX.init();
@@ -766,7 +854,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       g.fillStyle = '#0d1424';
       g.fillRect(0, 70, 256, 100);
       g.fillStyle = '#fff';
-      g.fillText('KILLS ' + (me.score || 0) + ' / ' + FFA_KILLS, 12, 100);
+      g.fillText('KILLS ' + (me.score || 0), 12, 100);
       g.fillText(this.alivePlayers().length + ' ALIVE', 12, 130);
       g.fillText('ROUND ' + this.timeLeft(), 12, 160);
     }
@@ -943,33 +1031,47 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGrip over your shoulder: rifle\nGrip at your hip: pistol\nLet go to holster it\nOther hand grip: steady, stims, frags\nOther trigger: mags, slide, bolt, light\nB drops the magazine\nGrenade: grip one on your vest,\npull its pin with your other trigger, throw\nLeft stick click: crouch, prone  Right: laser/light', null, false, 30);
 
     // shop (left wall)
-    const shop = make(this.el, 'entity', { position: `-5.95 ${L.y} 0`, rotation: '0 90 0' });
-    this.button(shop, 0, 3.0, 0, 3, 0.4, 'SNIPER SHOP');
+    const shop = make(this.el, 'entity', { position: `-5.82 ${L.y} 0`, rotation: '0 90 0' });
+    this.button(shop, 0, 3.0, 0, 1.8, 0.28, 'SNIPER SHOP');
     let stall = 0;
     this.shopText = RIFLES.map((r, i) => {
       if (r.pistol) return null;          // sold in the equipment room
       const x = (stall++ - 2) * 1.6;
       gunModel(shop, r, `${x - 0.3} 2.0 0.1`, '0 0 0');
-      return this.button(shop, x, 1.45, 0.02, 1.45, 0.5, '', () => this.buy(i));
+      return this.button(shop, x, 1.58, 0, 1.25, 0.32, '', () => this.buy(i));
     });
-    this.armorText = this.button(shop, 0, 0.75, 0.02, 2, 0.45, '', () => this.buyArmor());
+    this.armorText = this.button(shop, 0, 1.23, 0, 1.25, 0.3, '', () => this.buyArmor());
 
     this.lobbyGuns = [];
     EXTRAS.build(this);
 
-    // play, stats and customization (right wall)
-    const side = make(this.el, 'entity', { position: `5.95 ${L.y} 0`, rotation: '0 -90 0' });
-    this.button(side, 2.75, 0.7, 0, 1.9, 0.4, 'Settings', () => this.toggleMenu());
-    this.button(side, -2.3, 2.0, 0, 1.8, 0.55, 'Quick match\n5v5 bots, first to 3', () => this.startMatch(3));
-    this.button(side, -2.3, 1.3, 0, 1.8, 0.55, 'Classic\n5v5 bots, first to 7', () => this.startMatch(7));
-    this.button(side, -2.3, 0.65, 0, 1.8, 0.55, 'Free-for-all\nSnowy woodland, 12 bots', () => this.startFFA());
-    this.board = this.button(side, 0.2, 2.1, 0, 2.8, 2.0, '', null, false, 38);
+    // play, stats and customization (right wall). All of it sits above and in front of the painted lower band
+    const side = make(this.el, 'entity', { position: `5.82 ${L.y} 0`, rotation: '0 -90 0' });
+    this.button(side, -2.55, 2.56, 0, 1.35, 0.2, 'DEPLOY');
+    this.button(side, -2.55, 2.22, 0, 1.35, 0.32, 'Quick match\n5v5 bots, first to 3', () => this.startMatch(3));
+    this.button(side, -2.55, 1.84, 0, 1.35, 0.32, 'Classic\n5v5 bots, first to 7', () => this.startMatch(7));
+    this.skillText = this.button(side, -2.55, 1.46, 0, 1.35, 0.32, '', () => this.cycleSkill());
+    // the snow map, drawn on the wall; press the picture or the button to go there
+    const card = snowCard(1.4, 1.05);
+    card.position.set(-0.93, 2.19, 0);
+    side.object3D.add(card);
+    this.buttons.push({ mesh: card, action: () => this.startFFA(), inMenu: false });
+    this.button(side, -0.93, 1.44, 0, 1.4, 0.34, 'Enter snow map\nFree-for-all, 12 bots', () => this.startFFA());
+    this.board = this.button(side, 0.83, 2.04, 0, 1.85, 1.55, '', null, false, 38);
     this.custom = [
-      this.button(side, 2.75, 2.75, 0, 1.9, 0.4, '', () => this.cycle('skin', SKINS.length)),
-      this.button(side, 2.75, 2.25, 0, 1.9, 0.4, '', () => this.cycle('ammoType', AMMO.length)),
-      this.button(side, 2.75, 1.75, 0, 1.9, 0.4, '', () => this.cycle('tone', TONES.length)),
-      this.button(side, 2.75, 1.25, 0, 1.9, 0.4, '', () => this.cycle('sleeve', SLEEVES.length))
+      this.button(side, 2.75, 2.5, 0, 1.4, 0.26, '', () => this.cycle('skin', SKINS.length)),
+      this.button(side, 2.75, 2.18, 0, 1.4, 0.26, '', () => this.cycle('ammoType', AMMO.length)),
+      this.button(side, 2.75, 1.86, 0, 1.4, 0.26, '', () => this.cycle('tone', TONES.length)),
+      this.button(side, 2.75, 1.54, 0, 1.4, 0.26, '', () => this.cycle('sleeve', SLEEVES.length))
     ];
+    this.button(side, 2.75, 1.22, 0, 1.4, 0.26, 'Settings', () => this.toggleMenu());
+  },
+
+  cycleSkill: function () {
+    const list = BOTS.CHOICES;
+    this.save.botSkill = list[(list.indexOf(this.save.botSkill || 'Veteran') + 1) % list.length];
+    this.store();
+    this.refresh();
   },
 
   // monitors and their pages live in screens.js
@@ -1068,13 +1170,14 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const stats = `${rank}  Lv ${this.level()}  ${xpBar}\nCoins ${sv.coins}  Career kills ${sv.totalKills}  Wins ${sv.wins}\n\n${table}`;
     if (this.woods) {
       const rows = this.standings().map(p => `${p.name.padEnd(6)} round ${p.score}  total ${p.kills}  wins ${p.wins}${p.alive === false ? '  (out)' : ''}`).join('\n');
-      this.boxBoard.setAttribute('value', `FREE-FOR-ALL\n${this.lastResult || 'One life each. ' + FFA_KILLS + ' kills wins the round.'}\n\n${rows}`);
+      this.boxBoard.setAttribute('value', `FREE-FOR-ALL\n${this.lastResult || 'One life each. Last one standing wins.'}\n\n${rows}`);
     }
     this.board.setAttribute('value', stats);
     if (!this.woods) this.boxBoard.setAttribute('value', stats);
     if (this.menuStats) this.menuStats.setAttribute('value', stats);
     ['Gun skin: ' + SKINS[sv.skin].name, 'Ammo: ' + AMMO[sv.ammoType].name, 'Change skin tone', 'Change sleeves']
       .forEach((label, i) => this.custom[i].setAttribute('value', label));
+    this.skillText.setAttribute('value', 'Bots: ' + (sv.botSkill || 'Veteran') + '\nPress to change');
     this.shopText.forEach((t, i) => {
       const r = RIFLES[i];
       if (!t) return;
@@ -1110,6 +1213,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const menu = this.menu.object3D;
     menu.visible = this.menuOpen;
     if (!this.menuOpen) return;
+    FPBODY.cancel(this);
     const head = this.el.camera.getWorldPosition(new THREE.Vector3());
     const forward = this.el.camera.getWorldDirection(new THREE.Vector3());
     forward.y = 0;
@@ -1144,6 +1248,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   goRoom: function () {          // your team's box on the map
     this.inArena = false;
     this.inLobby = false;
+    FPBODY.cancel(this);
     this.letGo();
     this.teleport(1.9, ROOM.y, ROOM.z + 0.6);
   },
@@ -1151,11 +1256,13 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   goLobby: function () {         // your hidden bunker
     this.inArena = false;
     this.inLobby = true;
+    FPBODY.cancel(this);
     this.letGo();
     this.teleport(0, LOBBY.y, 0);
   },
 
   leave: function () {
+    RAGDOLL.clear();
     this.match = null;
     this.phase = null;
     if (this.inArena) { this.me.deaths++; this.me.streak = 0; }
@@ -1165,15 +1272,16 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.goLobby();
   },
 
-  damage: function (victim, killer, amount, head) {
+  damage: function (victim, killer, amount, head, hit) {
     if (victim === this.me && this.save.armor && !head) amount *= 1 - ARMOR.blocks;
     victim.hp -= amount;
-    if (victim.hp <= 0) { this.eliminate(victim, killer); return; }
+    if (victim.hp <= 0) { this.eliminate(victim, killer, hit); return; }
+    if (victim.ai) BOTS.attacked(victim, killer === this.me ? this.rig.object3D.position : killer.el.object3D.position, performance.now());
     if (victim === this.me) { this.hurt = 1; this.click(150); this.pulse('main', 0.8, 90); this.pulse('off', 0.8, 90); this.wrist(); }
   },
 
-  eliminate: function (victim, killer) {
-    if (this.woods) { this.ffaEliminate(victim, killer); return; }
+  eliminate: function (victim, killer, hit) {
+    if (this.woods) { this.ffaEliminate(victim, killer, hit); return; }
     killer.kills++;
     victim.deaths++;
     if (victim === this.me) {
@@ -1181,6 +1289,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       RACK.show(this);
     } else {
       victim.alive = false;
+      this.fell(victim, killer, hit);
       const side = victim.team === 'blue' ? 1 : -1;
       const spots = victim.team === 'blue' ? [-3.9, -2.9, -1.9, -0.9] : [-3.4, -1.7, 0, 1.7, 3.4];
       const mates = this.bots.filter(b => b.team === victim.team);
@@ -1268,8 +1377,23 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     const hit = this.ray.intersectObjects(list.map(b => b.mesh), false)[0];
     if (!hit) return false;
     this.click(600);
+    this.pressed(hit.object);
     list.find(b => b.mesh === hit.object).action();
     return true;
+  },
+
+  // a control dips and glows for a moment when you press it
+  pressed: function (mesh) {
+    if (mesh.userData.down || !mesh.visible) return;
+    mesh.userData.down = true;
+    mesh.scale.multiplyScalar(0.94);
+    mesh.material.color.set('#ffd9a0');
+    this.pulse('main', 0.4, 30);
+    setTimeout(() => {
+      mesh.scale.multiplyScalar(1 / 0.94);
+      mesh.material.color.set('#ffffff');
+      mesh.userData.down = false;
+    }, 140);
   },
 
   fire: function (repeat) {
@@ -1286,6 +1410,11 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.chambered = !r.bolt && this.magIn && this.ammo > 0;
     if (!r.bolt && this.magIn && this.ammo <= 0) { this.locked = true; this.extracted = true; }
     const muzzle = ATTACH.on(this, 'muzzle');
+    if (this.playing) {           // they can hear you, much less so through a suppressor
+      const at = this.rig.object3D.position, off = this.headOffset();
+      this.me.firedAt = muzzle && muzzle.quiet ? 0 : now;
+      BOTS.noise(at.x + off.x, at.z + off.z, muzzle && muzzle.quiet ? 20 : 95, this.me);
+    }
     SFX.shot(this, this.save.rifle, muzzle && muzzle.quiet);
     this.pulse('main', 1, 90);
     this.recoil();
@@ -1323,6 +1452,14 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
         if (far < Infinity) hit = { distance: far, point: bl.pos.clone().addScaledVector(this.ray.ray.direction, far), object: null };
       }
       this.ray.far = Infinity;
+      if (!bl.practice && !bl.cracked) {       // a round going past close makes them move
+        const line = new THREE.Line3(bl.pos, next), near = new THREE.Vector3(), chest = new THREE.Vector3();
+        this.bots.forEach(b => {
+          if (!b.alive || !b.ai || b.team === 'blue') return;
+          chest.copy(b.el.object3D.position).y += 1.3;
+          if (line.closestPointToPoint(chest, true, near).distanceTo(chest) < 1.4) { bl.cracked = true; BOTS.attacked(b, this.rig.object3D.position, performance.now()); }
+        });
+      }
       bl.pos.copy(next);
       bl.mesh.position.copy(next).addScaledVector(step, -0.5);
       bl.mesh.lookAt(next);
@@ -1348,7 +1485,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (!bot || bot.team === 'blue') return;
     const head = hit.point.y - bot.el.object3D.position.y > 1.6;
     const armor = bot.armored && !head && !bl.pierce ? 0.6 : 1;
-    this.damage(bot, this.me, head ? 100 : bl.damage * armor, head);
+    this.damage(bot, this.me, head ? 100 : bl.damage * armor, head, { point: hit.point.clone(), dir: bl.vel.clone().normalize() });
   },
 
   // ---------- Movement ----------
@@ -1436,20 +1573,9 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     document.getElementById('pointer').object3D.visible = (this.menuOpen || !this.inArena) && !this.aiming;
 
     if (this.woods) this.ffaTick(time, delta);
-    else if (this.playing) {
-      const now = performance.now();
-      this.bots.forEach(b => {
-        if (!this.playing || !b.alive) return;
-        b.el.object3D.position.x = b.x + Math.sin(time / 1500 + b.x) * 2;
-        if (now < b.next) return;
-        b.next = now + 3000 + Math.random() * 4000;
-        const foes = this.bots.filter(o => o.alive && o.team !== b.team);
-        if (b.team === 'red' && this.inArena) foes.push(this.me);
-        if (!foes.length || Math.random() > 0.25) return;
-        const head = Math.random() < 0.1;
-        this.damage(foes[Math.floor(Math.random() * foes.length)], b, head ? 100 : 50, head);
-      });
-    }
+    else if (this.playing) BOTS.tick(this, this.field, Math.min(delta, 50) / 1000);
+    RAGDOLL.tick(Math.min(delta, 50) / 1000);
+    this.tracerTick(Math.min(delta, 50) / 1000);
 
     this.bulletTick(delta);
     this.fx.tick(delta);
@@ -1486,9 +1612,11 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 <div id="loading" style="position:fixed;inset:0;z-index:9999;background:#0b0c0d;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .6s ease;pointer-events:none;font-family:'Roboto Condensed','Arial Narrow',sans-serif;color:#f1f0ea">
   <div style="font-size:clamp(14px,2.2vw,22px);letter-spacing:.5em;text-indent:.5em;color:#c4934a;font-weight:700">BETA</div>
   <div style="font-size:clamp(44px,10vw,112px);font-weight:700;letter-spacing:.02em;line-height:1.15">SNIPE AWAY</div>
+  <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=15"></script>
+<script src="graphics.js?v=16"></script>
+<script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
   <a-entity light="type: directional; color: #ffe0c4; intensity: 2.4" position="-6 2.6 3"></a-entity>

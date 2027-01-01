@@ -648,7 +648,7 @@ LOOK.interior = function (game) {
   root.add(b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   LOOK.sign(root, -5.98, Y + 2.35, 2.0, Math.PI / 2, 0.8, 1.15, LOOK.poster('STAY ALERT', 'EYES ON THE ROOFS'));
-  LOOK.sign(root, 5.98, Y + 2.35, -2.0, -Math.PI / 2, 0.8, 1.15, LOOK.poster('HOLD FAST', 'CHECK YOUR CHAMBER'));
+  LOOK.sign(root, 5.98, Y + 2.35, 4.2, -Math.PI / 2, 0.8, 1.15, LOOK.poster('HOLD FAST', 'CHECK YOUR CHAMBER'));
   LOOK.sign(root, -5.98, Y + 2.2, -12.5, Math.PI / 2, 2.0, 1.1, LOOK.stencil('B1'));
   LOOK.sign(root, 5.98, Y + 2.2, -14, -Math.PI / 2, 2.6, 0.8, LOOK.stencil('RANGE 02'));
   LOOK.sign(root, 0, Y + 2.9, -34.98, 0, 3.6, 0.9, LOOK.stencil('DANGER  LIVE FIRE'));

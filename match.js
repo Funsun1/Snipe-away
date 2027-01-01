@@ -203,6 +203,9 @@ const MATCH = {
     this.me.hp = 100;
     this.stock = { frag: 2, flash: 2 };
     this.medUsed = false;
+    this.stimsUsed = 0;
+    RAGDOLL.clear();
+    RAGDOLL.warm(this.bots);
     const placed = { blue: 0, red: 0 };
     this.bots.forEach(b => {
       const side = b.team === 'blue' ? 1 : -1, [x, f] = BOX_SPOTS[b.team][placed[b.team]++];
@@ -231,11 +234,14 @@ const MATCH = {
     this.inLobby = false;
     this.me.hp = 100;
     this.roundStart = now;
-    this.bots.forEach(b => {
+    this.field = FIELDS.roofs(this);
+    BOTS.clear();
+    this.bots.forEach((b, i) => {
       b.alive = true;
       b.hp = 100;
       b.el.object3D.position.set(b.x, 0, b.team === 'blue' ? 19 : -19);
-      b.next = now + 6000 + Math.random() * 4000;
+      b.el.object3D.rotation.y = b.team === 'blue' ? Math.PI : 0;
+      BOTS.reset(b, now, i, this.save.botSkill || 'Veteran', 5000 + Math.random() * 2000);
     });
     this.teleport(0, 0, 20);
     this.refill();

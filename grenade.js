@@ -371,10 +371,13 @@ const NADE = {
       }
     }
     if (!n.arena || !game.playing) return;
+    BOTS.noise(at.x, at.z, frag ? 110 : 60, game.me);
     game.bots.filter(b => b.team !== 'blue' && b.alive).forEach(b => {
       const d = b.el.object3D.position.clone().add(new THREE.Vector3(0, 1, 0)).distanceTo(at);
-      if (frag && d < 7 && game.playing && b.alive) game.damage(b, game.me, 150 - d * 18);
-      else if (!frag && d < 12) b.next = Math.max(b.next, performance.now() + 5000);
+      if (frag && d < 7 && game.playing && b.alive) {
+        const point = b.el.object3D.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+        game.damage(b, game.me, 150 - d * 18, false, { point: point, dir: point.clone().sub(at).normalize(), blast: true });
+      } else if (!frag && d < 12 && b.ai) { b.ai.react = b.ai.next = performance.now() + 4500; b.ai.sees = false; b.ai.aware.clear(); }
     });
   },
 

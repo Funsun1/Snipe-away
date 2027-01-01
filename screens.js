@@ -86,7 +86,7 @@ const SCREENS = {
       text('WOODLAND', side + 44, 94, 22, UI.white, BODY);
       text('FREE-FOR-ALL', side + 44, 130, 18, UI.olive);
       text('One life each round', side + 44, 156, 16, UI.grey, BODY);
-      text(FFA_KILLS + ' kills wins a round', side + 44, 178, 16, UI.grey, BODY);
+      text('Last one standing wins', side + 44, 178, 16, UI.grey, BODY);
       text(FFA_ROUNDS + ' rounds win the match', side + 44, 200, 16, UI.grey, BODY);
     } else if (woods) {
       text('FREE-FOR-ALL  ROUND ' + (m ? m.round : '-'), 24, 60, 18, UI.olive);
@@ -99,7 +99,7 @@ const SCREENS = {
         text(p.name + (p.alive === false && game.playing ? '  (out)' : ''), 28, y, size, p.alive === false && game.playing ? UI.grey : UI.white, BODY);
         [[p.score, 340], [p.kills, 430], [p.deaths, 530], [p.wins, 612]].forEach(([v, x]) => text(String(v || 0), x, y, size, UI.white, MONO, 'right'));
       });
-      text(game.lastResult || 'First to ' + FFA_KILLS + ' kills, or last one standing', 24, H - 16, 16, UI.olive, BODY);
+      text(game.lastResult || 'Last one standing wins the round', 24, H - 16, 16, UI.olive, BODY);
     } else if (screen.kind === 'match') {
       [['TEAM BLUE', 'blue', W * 0.19, UI.blue], ['TEAM RED', 'red', W * 0.81, UI.red]].forEach(([name, team, x, color]) => {
         rect(x - 104, 54, 208, 146, '#1b2022');

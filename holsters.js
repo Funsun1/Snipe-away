@@ -341,7 +341,7 @@ const HOLSTERS = {
     const other = this.held[NADE.other(hand)], me = this.body;
     if (other) add(far(other.mesh.getWorldPosition(new THREE.Vector3()), 0.14), () => NADE.swap(this, hand));
     me.nades.forEach(n => { if (!this.inArena || this.stock[n.type] > 0) add(far(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
-    if (!me.held && !(this.medUsed && this.inArena)) add(far(me.med.getWorldPosition(new THREE.Vector3()), 0.13), () => FPBODY.grabStim(this, hand));
+    if (!me.held && FPBODY.spent(this) < STIMS) add(far(me.med.getWorldPosition(new THREE.Vector3()), 0.15), () => FPBODY.grabStim(this, hand));
     ['primary', 'sidearm'].forEach(slot => {
       if (this.loadout[slot] === null || (this.gunOut && slotOf(this.save.rifle) === slot)) return;
       add(this.holsterReach(slot, hand), () => this.draw(slot, hand));

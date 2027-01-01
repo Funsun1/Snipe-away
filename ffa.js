@@ -2,9 +2,8 @@
 // The opponents are bots. Nothing here connects to other people.
 
 const FFA_NAMES = ['Viper', 'Ghost', 'Nova', 'Rex', 'Kane', 'Ace', 'Blaze', 'Cruz', 'Dash', 'Wolf', 'Moss', 'Ivan'];
-const FFA_KILLS = 5;           // this many in one round wins it
 const FFA_ROUNDS = 3;          // round wins that take the match
-const FFA_TIME = 300;          // seconds a round lasts
+const FFA_RESULTS = 9;         // seconds the winner stays on screen
 const FFA_COATS = ['#4a4d3c', '#57534a', '#3f4750', '#5a4a3a', '#6a6e70', '#434b3c'];
 const FFA_BOX = { y: 16, z: 118 };
 let ROOF_BOX = null;
@@ -65,6 +64,8 @@ const FFA = {
     if (!this.woods) return;
     this.ffaShowSelf(true);
     this.spectating = false;
+    RAGDOLL.clear();
+    if (this.resultBoard) this.resultBoard.visible = false;
     this.bots.forEach(b => { b.el.object3D.visible = false; b.alive = false; });
     this.bots = this.teamBots;
     this.bots.forEach(b => { b.el.object3D.visible = true; b.alive = true; });
@@ -93,10 +94,14 @@ const FFA = {
     this.spectating = false;
     this.ffaShowSelf(true);
     if (this.specLabel) this.specLabel.visible = false;
+    if (this.resultBoard) this.resultBoard.visible = false;
+    RAGDOLL.clear();
+    RAGDOLL.warm(this.bots);
     this.me.hp = 100;
     this.me.alive = true;
     this.stock = { frag: 2, flash: 2 };
     this.medUsed = false;
+    this.stimsUsed = 0;
     this.bots.forEach(b => { b.alive = false; b.el.object3D.visible = false; });
     this.goRoom();
     this.refill();
@@ -135,11 +140,13 @@ const FFA = {
     this.inArena = true;
     this.inLobby = false;
     this.roundStart = now;
-    this.roundEnds = now + FFA_TIME * 1000;
     Object.assign(this.me, { hp: 100, alive: true, score: 0 });
+    this.field = FIELDS.woods(this);
+    BOTS.clear();
     this.bots.forEach((b, i) => {
       const [x, z] = spots[i + 1];
-      Object.assign(b, { alive: true, hp: 100, score: 0, x: x, z: z, path: [], foe: null, think: now + i * 40, next: now + 4000, search: 0, fall: 0 });
+      Object.assign(b, { alive: true, hp: 100, score: 0, x: x, z: z, firedAt: 0 });
+      BOTS.reset(b, now, i, this.save.botSkill || 'Veteran', 3000);
       const o = b.el.object3D;
       o.visible = true;
       o.position.set(x, WOODS.height(x, z), z);
@@ -160,7 +167,7 @@ const FFA = {
     return (this.me.alive && !this.spectating ? [this.me] : []).concat(this.bots.filter(b => b.alive));
   },
 
-  ffaEliminate: function (victim, killer) {
+  ffaEliminate: function (victim, killer, hit) {
     if (!this.playing || victim.alive === false) return;
     victim.alive = false;
     victim.deaths++;
@@ -174,22 +181,23 @@ const FFA = {
     }
     if (victim === this.me) { this.me.streak = 0; this.ffaSpectate(killer); }
     else {
-      victim.fall = 0.001;
+      this.fell(victim, killer, hit);
+      victim.el.object3D.visible = false;
       if (this.spectating && this.watching === victim) this.watchNext = performance.now() + 1500;
     }
     const left = this.alivePlayers();
-    if (killer.score >= FFA_KILLS && killer.alive !== false) this.ffaEnd(killer, 'reached ' + FFA_KILLS + ' kills');
-    else if (left.length <= 1) this.ffaEnd(left[0] || killer, 'last one standing');
+    if (left.length <= 1) this.ffaEnd(left[0] || killer);
     else this.refresh();
   },
 
-  ffaEnd: function (winner, why) {
+  ffaEnd: function (winner) {
     this.playing = false;
     this.phase = 'over';
     winner.wins++;
-    this.lastResult = (winner === this.me ? 'YOU WIN THE ROUND' : winner.name.toUpperCase() + ' WINS THE ROUND') + ' - ' + why;
+    this.lastResult = (winner === this.me ? 'YOU WIN THE ROUND' : winner.name.toUpperCase() + ' WINS THE ROUND') + ' - last one standing';
     if (winner === this.me) { this.save.coins += WIN_COINS; this.save.xp += 50; }
-    this.overUntil = performance.now() + 6000;
+    this.overUntil = performance.now() + FFA_RESULTS * 1000;
+    this.winner = winner;
     if (winner.wins >= FFA_ROUNDS) {
       if (winner === this.me) { this.save.wins++; this.save.winStreak++; this.save.coins += 200; }
       else this.save.winStreak = 0;
@@ -197,12 +205,68 @@ const FFA = {
       this.matchOver = true;
     }
     this.store();
+    if (this.spectating && winner !== this.me) this.watch(winner);
+    this.ffaResults(winner);
     this.lastScreens = 0;
     this.refresh();
   },
 
+  // the winner, held up in front of you until the next round
+  ffaResults: function (winner) {
+    if (!this.resultBoard) {
+      const cv = canvasTexture(1024, 640);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.6), new THREE.MeshBasicMaterial({ map: cv.tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+      m.position.set(0, 0.02, -1.5);
+      m.renderOrder = 991;
+      document.getElementById('head').object3D.add(m);
+      this.resultBoard = m;
+      this.resultCanvas = cv;
+    }
+    const g = this.resultCanvas.g, mine = winner === this.me, done = this.matchOver;
+    g.clearRect(0, 0, 1024, 640);
+    g.fillStyle = 'rgba(12,14,16,0.86)';
+    g.fillRect(0, 0, 1024, 640);
+    g.fillStyle = '#c4934a';
+    g.fillRect(0, 0, 1024, 8);
+    g.textAlign = 'center';
+    g.font = 'bold 34px ' + HEAD;
+    g.fillText(done ? 'MATCH WINNER' : 'ROUND ' + this.match.round + ' WINNER', 512, 78);
+    g.fillStyle = '#f1f0ea';
+    g.font = 'bold 110px ' + HEAD;
+    g.fillText(mine ? 'YOU' : winner.name.toUpperCase(), 512, 190);
+    g.fillStyle = '#aab0b6';
+    g.font = '28px ' + MONO;
+    g.fillText('LAST ONE STANDING', 512, 244);
+    g.font = '30px ' + MONO;
+    g.textAlign = 'left';
+    ['PLAYER', 'WINS', 'KILLS'].forEach((t, i) => g.fillText(t, [230, 590, 720][i], 318));
+    this.standings().slice(0, 5).forEach((p, i) => {
+      g.fillStyle = p === winner ? '#f1f0ea' : '#aab0b6';
+      [p === this.me ? 'You' : p.name, String(p.wins), String(p.kills)].forEach((t, k) => g.fillText(t, [230, 590, 720][k], 362 + i * 42));
+    });
+    g.textAlign = 'center';
+    g.fillStyle = '#c4934a';
+    g.fillText(done ? 'Returning to the bunker' : 'Next round: back to your loadout', 512, 604);
+    this.resultCanvas.tex.needsUpdate = true;
+    this.resultBoard.visible = true;
+  },
+
+  // a body drops where it stood
+  fell: function (victim, killer, hit) {
+    const p = victim.el.object3D.position;
+    if (!hit) {
+      const from = killer === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : killer.el.object3D.position;
+      const dir = new THREE.Vector3(p.x - from.x, 0, p.z - from.z).normalize();
+      hit = { point: new THREE.Vector3(p.x, p.y + 1.3, p.z), dir: dir };
+    }
+    const world = this.woods ? { ground: WOODS.height, blocked: WOODS.blocked }
+      : { ground: () => 0, blocked: (x, z, r) => this.solids.some(o => Math.abs(x - o.x) < o.w - 0.25 + r && Math.abs(z - o.z) < o.d - 0.25 + r) };
+    RAGDOLL.spawn(this.el.object3D, victim, hit, world, victim.ai && victim.ai.vel);
+  },
+
   // ---------- spectating ----------
   ffaSpectate: function (first) {
+    FPBODY.cancel(this);
     this.letGo();
     this.spectating = true;
     this.inArena = false;
@@ -279,7 +343,7 @@ const FFA = {
       this.specLabel = m;
       this.specCanvas = cv;
     }
-    this.specLabel.visible = !this.menuOpen;
+    this.specLabel.visible = !this.menuOpen && this.phase !== 'over';
     const b = this.watching;
     const text = 'WATCHING ' + b.name.toUpperCase() + '  |  ' + this.alivePlayers().length + ' ALIVE';
     if (text === this.labelText) return;
@@ -299,124 +363,50 @@ const FFA = {
   },
 
   // ---------- the other fighters ----------
-  botShot: function (b, foe, distance) {
+  botShot: function (b, foe, distance, shot) {
     const from = new THREE.Vector3(b.el.object3D.position.x, b.el.object3D.position.y + 1.4, b.el.object3D.position.z);
-    const to = foe === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.25, 0))
-      : new THREE.Vector3().copy(foe.el.object3D.position).add(new THREE.Vector3(0, 1.2, 0));
-    const hit = Math.random() < Math.max(0.07, Math.min(0.5, 0.52 - distance / 130));
-    if (!hit) to.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(2.2));
+    const at = foe === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3().copy(foe.el.object3D.position).setY(foe.el.object3D.position.y + 1.66);
+    const drop = { head: 0, arm: 0.35, torso: 0.38, leg: 1.1 }[shot.part];
+    const to = at.clone().setY(at.y - drop);
+    if (!shot.hit) to.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(2.2));
+    const dir = to.clone().sub(from).normalize();
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from.clone().lerp(to, 0.08), to]), new THREE.LineBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.8 }));
     this.el.object3D.add(line);
-    this.botTracers.push({ line: line, life: 0.09 });
+    (this.botTracers = this.botTracers || []).push({ line: line, life: 0.09 });
     // the crack of it, quieter with distance, so you can tell how close the fight is
     const ears = this.el.camera.getWorldPosition(new THREE.Vector3()).distanceTo(from);
     if (this.save.sound && SFX.ctx && ears < 110) {
       const buffer = SFX.render('botshot', 0.5, (t, n, f) => n() * 0.8 * Math.exp(-t * 90) + f(700) * 2.4 * Math.exp(-t * 11) + Math.sin(6.28 * 70 * t) * 0.5 * Math.exp(-t * 14));
       SFX.play(this, buffer, Math.min(0.6, 5 / (6 + ears)), Math.max(0.6, 1.1 - ears / 220));
     }
-    if (!hit) return;
-    const head = Math.random() < 0.08;
-    if (foe !== this.me) { foe.foe = b; foe.seen = performance.now(); }
-    this.damage(foe, b, head ? 100 : 36, head);
-  },
-
-  botThink: function (b, now) {
-    const p = b.el.object3D.position, eye = { x: p.x, y: p.y + 1.55, z: p.z }, facing = b.el.object3D.rotation.y;
-    let best = null, bd = 62;
-    const look = (o, at) => {
-      const d = Math.hypot(at.x - p.x, at.z - p.z);
-      if (d >= bd) return;
-      let turn = Math.atan2(at.x - p.x, at.z - p.z) - facing;
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      if (Math.abs(turn) > 1.35 && d > 11 && b.foe !== o) return;       // not behind their own back
-      if (!WOODS.sees(eye, at)) return;
-      best = o; bd = d;
-    };
-    this.bots.forEach(o => { if (o !== b && o.alive) { const q = o.el.object3D.position; look(o, { x: q.x, y: q.y + 1.35, z: q.z }); } });
-    if (this.inArena && this.me.alive) {
-      const h = this.el.camera.getWorldPosition(new THREE.Vector3());
-      look(this.me, { x: h.x, y: h.y - 0.1, z: h.z });
+    if (!shot.hit) {                  // a near miss still tells them where it came from
+      if (foe !== this.me) BOTS.attacked(foe, from, performance.now());
+      return;
     }
-    if (best && best !== b.foe) b.next = now + 900 + Math.random() * 900 + bd * 8;     // a moment to react
-    b.foe = best;
+    this.damage(foe, b, shot.damage, shot.part === 'head', { point: to, dir: dir });
   },
 
-  ffaTick: function (time, delta) {
-    const dt = Math.min(delta, 50) / 1000, now = performance.now();
-    WOODS.tick(this, dt);
+  tracerTick: function (dt) {
     this.botTracers = (this.botTracers || []).filter(t => {
       t.life -= dt;
       if (t.life > 0) return true;
       this.el.object3D.remove(t.line);
       t.line.geometry.dispose();
+      t.line.material.dispose();
       return false;
     });
-    this.bots.forEach(b => {           // the fallen drop, then are cleared away
-      if (!b.fall) return;
-      b.fall += dt;
-      const o = b.el.object3D;
-      o.rotation.x = -Math.min(1.5, b.fall * 4);
-      if (b.fall > 3) { o.visible = false; o.rotation.x = 0; b.fall = 0; }
-    });
+  },
+
+  ffaTick: function (time, delta) {
+    const dt = Math.min(delta, 50) / 1000, now = performance.now();
+    WOODS.tick(this, dt);
     if (this.spectating) this.ffaCamera(dt);
     if (this.phase === 'over' && now > this.overUntil) {
       if (this.matchOver) { this.matchOver = false; const result = this.lastResult; this.leave(); this.lastResult = result; this.refresh(); }
       else this.ffaPrep(PREP_NEXT);
       return;
     }
-    if (!this.playing) return;
-    if (now > this.roundEnds) {
-      const left = this.alivePlayers(), all = [this.me].concat(this.bots);
-      const winner = all.sort((a, b) => b.score - a.score || left.includes(b) - left.includes(a) || a.deaths - b.deaths)[0];
-      this.ffaEnd(winner, 'most kills when time ran out');
-      return;
-    }
-    const late = now - this.roundStart > 100000;      // nobody hides for the whole round
-    let planned = 0;
-    this.bots.forEach(b => {
-      if (!this.playing || !b.alive) return;
-      const o = b.el.object3D, p = o.position;
-      if (now > b.think) { b.think = now + 350 + Math.random() * 200; this.botThink(b, now); }
-      const foe = b.foe && (b.foe === this.me ? this.inArena : b.foe.alive) ? b.foe : null;
-      let moving = false;
-      if (foe) {
-        const q = foe === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : foe.el.object3D.position;
-        const d = Math.hypot(q.x - p.x, q.z - p.z);
-        o.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-        if (now > b.next && WOODS.sees({ x: p.x, y: p.y + 1.55, z: p.z }, { x: q.x, y: q.y + (foe === this.me ? -0.1 : 1.35), z: q.z })) {
-          b.next = now + 1300 + Math.random() * 1500;
-          this.botShot(b, foe, d);
-        }
-      } else {
-        if (!b.path.length) {
-          if (planned) return;                        // one new route per frame is plenty
-          planned++;
-          let tx, tz;
-          const hunted = late && this.alivePlayers().filter(x => x !== b);
-          if (hunted && hunted.length && Math.random() < 0.7) {
-            const t = hunted[Math.floor(Math.random() * hunted.length)];
-            const q = t === this.me ? this.rig.object3D.position : t.el.object3D.position;
-            tx = q.x; tz = q.z;
-          } else {
-            const spot = [[0, 10], [24, 26], [-50, 46], [6, 58], [56, 18], [-60, 4], [40, -40], [-30, -36], [4, -60], [-20, 20], [40, 40], [-4, -24]];
-            const s = spot[Math.floor(Math.random() * spot.length)];
-            tx = s[0] + (Math.random() - 0.5) * 16; tz = s[1] + (Math.random() - 0.5) * 16;
-          }
-          b.path = WOODS.path(p.x, p.z, tx, tz);
-          if (!b.path.length) return;
-        }
-        const [tx, tz] = b.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), step = 2.5 * dt;
-        if (d <= step) { p.x = tx; p.z = tz; b.path.shift(); }
-        else { p.x += dx / d * step; p.z += dz / d * step; }
-        if (d > 0.01) {
-          let turn = Math.atan2(dx, dz) - o.rotation.y;
-          turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-          o.rotation.y += turn * Math.min(1, dt * 7);
-        }
-        moving = true;
-      }
-      p.y = WOODS.height(p.x, p.z) + (moving ? Math.abs(Math.sin(time / 130 + b.el.object3D.id)) * 0.04 : 0);
-    });
+    if (this.playing) BOTS.tick(this, this.field, dt);
   },
 
   // ---------- what the screens say ----------
@@ -424,8 +414,9 @@ const FFA = {
     return [this.me].concat(this.bots).sort((a, b) => b.wins - a.wins || b.score - a.score || b.kills - a.kills);
   },
 
+  // the countdown while you wait, then how long the round has run (there is no time limit)
   timeLeft: function () {
-    const s = this.phase === 'prep' ? this.prepLeft : this.playing ? Math.max(0, Math.ceil((this.roundEnds - performance.now()) / 1000)) : 0;
+    const s = this.phase === 'prep' ? this.prepLeft : this.playing ? Math.floor((performance.now() - this.roundStart) / 1000) : 0;
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 };

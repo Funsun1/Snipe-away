@@ -13,6 +13,10 @@ const SETTINGS = {
     game.menu = make(game.el, 'entity', { visible: false });
     make(game.menu, 'plane', { width: 1.75, height: 1.95, color: '#14171a', material: 'shader: flat', position: '0 -0.05 -0.01' });
     game.menuStats = game.button(game.menu, 0, 0.62, 0, 1.6, 0.46, '', null, true, 44);
+    const version = panel(0.6, 0.11, { clear: true, size: 17 });
+    version.mesh.position.set(0.55, -0.955, 0.002);
+    game.menu.object3D.add(version.mesh);
+    version.setAttribute('value', 'SNIPE AWAY - BETA v' + GAME_VERSION);
     const sv = game.save, onoff = v => v ? 'On' : 'Off';
     const pages = {
       GAME: [
@@ -86,8 +90,8 @@ const SETTINGS = {
     if (!body) return;
     (lefty ? game.handL : game.handR).group.add(body.watch);
     body.mags.position.set(0.198 * m, -0.6, 0.02);                      // magazines on your free-hand hip
-    body.med.position.set(-0.118 * m, -0.178, plateZ(0.118, 1.372) + 0.028);    // medicine on the chest, holster side
-    body.med.rotation.set(-0.1, -0.32 * m, 0, 'YXZ');
+    body.med.position.set(-0.19 * m, -0.5, 0.25);                       // medicine on the belt, holster side
+    body.med.rotation.set(-0.14, -0.3 * m, 0, 'YXZ');
     NADE.place(game, 1, lefty);
     body.heavy = body.gun = null;                                        // sew everything again, mirrored
   },

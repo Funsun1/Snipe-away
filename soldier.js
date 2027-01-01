@@ -521,11 +521,17 @@ function gloveHand(s, at, dir, back, side, curl) {
 }
 
 // a whole arm along shoulder, elbow, wrist, then the hand
-function arm(s, look, side, shoulder, elbow, wrist, dir, back, curl) {
+function arm(s, look, side, shoulder, elbow, wrist, dir, back, curl, lower) {
+  // lower: a second sculpt for the forearm and hand, when the arm has to come apart at the elbow
+  const upper = s, fore = lower || s;
   const mid = (a, b, t) => [0, 1, 2].map(i => mixed(a[i], b[i], t));
   s.cloth = 1;
   const start = [side * 0.1, 1.452, -0.008];
-  s.tube([start, shoulder, mid(shoulder, elbow, 0.5), elbow, mid(elbow, wrist, 0.5), mid(elbow, wrist, 0.96)], [0.05, 0.063, 0.057, 0.049, 0.047, 0.036], look.shirt, { zones: [[0.1, 0.05, 0.5], [0.36, 0.07, 1.4], [0.58, 0.07, 1]], fold: 0.009, seed: 29 + side, seg: 18, rows: 40, tight: 0.35 });
+  if (lower) {
+    fore.cloth = 1;
+    upper.tube([start, shoulder, mid(shoulder, elbow, 0.5), elbow], [0.05, 0.063, 0.057, 0.049], look.shirt, { zones: [[0.2, 0.05, 0.5]], fold: 0.009, seed: 29 + side, seg: 14, rows: 18, tight: 0.35 });
+    fore.tube([elbow, mid(elbow, wrist, 0.5), mid(elbow, wrist, 0.96)], [0.05, 0.047, 0.036], look.shirt, { zones: [[0.16, 0.07, 1]], fold: 0.009, seed: 31 + side, seg: 14, rows: 18, tight: 0.35 });
+  } else s.tube([start, shoulder, mid(shoulder, elbow, 0.5), elbow, mid(elbow, wrist, 0.5), mid(elbow, wrist, 0.96)], [0.05, 0.063, 0.057, 0.049, 0.047, 0.036], look.shirt, { zones: [[0.1, 0.05, 0.5], [0.36, 0.07, 1.4], [0.58, 0.07, 1]], fold: 0.009, seed: 29 + side, seg: 18, rows: 40, tight: 0.35 });
   // loop patch and team patch on the upper arm
   const u = new THREE.Vector3(...elbow).sub(new THREE.Vector3(...shoulder)).normalize(), tilt = Math.atan2(u.x, -u.y);
   const c = mid(shoulder, elbow, 0.3), d = mid(shoulder, elbow, 0.62);
@@ -534,9 +540,9 @@ function arm(s, look, side, shoulder, elbow, wrist, dir, back, curl) {
   s.slab(d[0] + side * 0.054, d[1], d[2], 0.012, 0.06, 0.066, KIT.velcro, 0, 0, tilt);
   // cuff strap
   const w = mid(elbow, wrist, 0.93), v = mid(elbow, wrist, 1.02);
-  s.tube([w, v], 0.037, KIT.webbing, { seg: 12, rows: 2 });
+  fore.tube([w, v], 0.037, KIT.webbing, { seg: 12, rows: 2 });
   s.cloth = 0;
-  gloveHand(s, [0, 1, 2].map(i => wrist[i] + dir[i] * 0.055), dir, back, side, curl);
+  gloveHand(fore, [0, 1, 2].map(i => wrist[i] + dir[i] * 0.055), dir, back, side, curl);
 }
 
 // head: balaclava, ballistic glasses, high-cut helmet with rails, mount and headset
@@ -625,13 +631,63 @@ function botPistol(s, x, y, z) {
 }
 
 // a complete soldier as one mesh. pose 'stand' = at ease with empty hands
-function makeSoldier(n, team, heavy, teamColor, pose) {
+function soldierLook(team, heavy, teamColor) {
   const blue = team === 'blue', red = team === 'red';
-  const look = {
+  return {
     shirt: red ? '#523a35' : blue ? '#343d48' : '#38383a', pants: red ? '#5b5344' : blue ? '#4b4f51' : '#55554a',
     vest: red ? '#4a4136' : blue ? '#3d4246' : '#413f36', pouch: red ? '#54493c' : blue ? '#454b50' : '#4a483d',
     helmet: red ? '#4b4038' : blue ? '#3a424b' : '#3b3b39', heavy: heavy, team: teamColor
   };
+}
+
+// the drop-leg rig on the right thigh and the magazines on the left hip
+function legRig(s) {
+  const shell = new Sculpt(null, s.detail);
+  holsterShell(shell, 0.14, 0.014, 0.03);
+  holsterRig(shell, 1, 0.014, 0.14);
+  shell.o = [-0.222, 0.88, 0];
+  s.join(shell);
+  s.cloth = 1;
+  [0.76, 0.83].forEach(y => s.band(y, y + 0.026, 0.007, KIT.webbing, null, 16, THIGH, -0.095));
+  s.cloth = 0;
+}
+function hipMags(s, look) {
+  s.cloth = 0.6;
+  [-1, 0, 1].forEach(k => s.frame(0.2 + 0.012 * -Math.abs(k), 0.97, 0.035 - k * 0.048, Math.PI / 2 - k * 0.12, 0, p => magPouch(p, look.pouch, 0.044, 0.11, true)));
+  s.cloth = 0;
+}
+
+// the same soldier in the pieces a falling body needs, each built where it sits on the standing model
+function soldierParts(n, team, heavy, teamColor) {
+  const look = soldierLook(team, heavy, teamColor), sniper = n % 2 === 0;
+  const make = () => new Sculpt(null, 0.5);
+  const s = {};
+  ['torso', 'head', 'upperR', 'foreR', 'upperL', 'foreL', 'rifle'].forEach(k => { s[k] = make(); });
+  dressTorso(s.torso, look);
+  frontPouches(s.torso, look);
+  medPouch(s.torso, -0.118, 1.372, plateZ(-0.118, 1.372) + 0.028, -0.32, -0.1);
+  hipMags(s.torso, look);
+  head(s.head, look);
+  arm(s.upperR, look, -1, [-0.208, 1.425, 0], [-0.265, 1.165, 0.015], [-0.115, 1.185, 0.085], [0.75, 0.2, 0.6], [-0.5, -0.3, 0.75], 1, s.foreR);
+  arm(s.upperL, look, 1, [0.205, 1.425, 0.005], [0.225, 1.17, 0.13], [0.0, 1.235, 0.315], [-0.75, 0.25, 0.55], [0.3, -0.9, 0.1], 1, s.foreL);
+  botRifle(s.rifle, sniper);
+  const out = {};
+  Object.keys(s).forEach(k => { out[k] = s[k].geometry(); });
+  // join() puts each leg piece back where it sits on the standing model
+  [['R', -1], ['L', 1]].forEach(([k, side]) => {
+    const leg = legParts(look, side, 0.5);
+    ['thigh', 'shin'].forEach(part => {
+      const whole = make();
+      whole.join(leg[part]);
+      if (part === 'thigh' && side === -1) { botPistol(whole, -0.222, 0.88, 0); legRig(whole); }
+      out[part + k] = whole.geometry();
+    });
+  });
+  return out;
+}
+
+function makeSoldier(n, team, heavy, teamColor, pose) {
+  const look = soldierLook(team, heavy, teamColor);
   const key = [team, !!heavy, n % 2, teamColor, pose].join();
   if (!makeSoldier.cache) makeSoldier.cache = {};
   let geometry = makeSoldier.cache[key];
@@ -651,20 +707,14 @@ function makeSoldier(n, team, heavy, teamColor, pose) {
       botPistol(s, -0.222, 0.88, 0.0);
     }
     // holster on the right thigh, magazines on the left hip
-    const shell = new Sculpt(null, s.detail);
-    holsterShell(shell, 0.14, 0.014, 0.03);
-    holsterRig(shell, 1, 0.014, 0.14);
-    shell.o = [-0.222, 0.88, 0];
-    s.join(shell);
-    s.cloth = 1;
-    [0.76, 0.83].forEach(y => s.band(y, y + 0.026, 0.007, KIT.webbing, null, 16, THIGH, -0.095));
-    s.cloth = 0.6;
-    [-1, 0, 1].forEach(k => s.frame(0.2 + 0.012 * -Math.abs(k), 0.97, 0.035 - k * 0.048, Math.PI / 2 - k * 0.12, 0, p => magPouch(p, look.pouch, 0.044, 0.11, true)));
-    s.cloth = 0;
+    legRig(s);
+    hipMags(s, look);
     [-1, 1].forEach(side => { const leg = legParts(look, side, s.detail); s.join(leg.thigh); s.join(leg.shin); });
     geometry = makeSoldier.cache[key] = s.geometry();
   }
-  return new THREE.Mesh(geometry, FABRIC.shared || (FABRIC.shared = FABRIC.material()));
+  const mesh = new THREE.Mesh(geometry, FABRIC.shared || (FABRIC.shared = FABRIC.material()));
+  mesh.userData.soldier = [n, team, !!heavy, teamColor];
+  return mesh;
 }
 
 // ---------- your own arms and hands ----------
@@ -776,6 +826,8 @@ function magazineOf(game, i) {
   holder.userData.size = [size.z, size.y, size.x];
   return holder;
 }
+
+const STIMS = 3, STIM_HEAL = 15;
 
 const FPBODY = {
   setup: function (game) {
@@ -911,39 +963,114 @@ const FPBODY = {
     return NADE.handAt(game, hand || 'off').distanceTo(at) < distance;
   },
 
-  // grip on the medical pouch takes a stim; let go at your chest or arm to use it
+  // Stims: grip one out of the pouch, hold its tip to a thigh or your other arm, pull that hand's trigger.
+  // Three a round, 15 health each. Letting go puts it back in the pouch, so it can never be left behind.
   grabStim: function (game, hand) {
     const me = game.body;
-    if (game.medUsed && game.inArena) return false;
+    if (FPBODY.spent(game) >= STIMS) return false;
     if (me.held) return false;
     me.held = FPBODY.syringe('#d94c3d');
     me.held.rotation.x = -1.2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0035, 8, 20), new THREE.MeshBasicMaterial({ color: '#57e08a', toneMapped: false, fog: false }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.05;
+    ring.visible = false;
+    me.held.add(ring);
+    me.ring = ring;
     me.heldBy = hand;
+    me.inject = null;
+    me.ready = false;
     NADE.hands(game)[hand].object3D.add(me.held);
-    me.stims[0].visible = false;
     game.click(900);
+    NADE.buzz(game, hand, 0.35, 40);
     return true;
+  },
+
+  spent: game => (game.inArena ? game.stimsUsed || 0 : 0),
+
+  cancel: function (game) {
+    const me = game.body;
+    if (!me || !me.held) return;
+    me.held.parent.remove(me.held);
+    me.held = null;
+    me.inject = null;
   },
 
   release: function (game, by) {
     const me = game.body;
     if (!me || !me.held || (by && me.heldBy !== by)) return false;
-    const hand = me.held.getWorldPosition(new THREE.Vector3());
-    me.held.parent.remove(me.held);
-    me.held = null;
-    const chest = me.torso.localToWorld(new THREE.Vector3(0, -0.27, 0.15));
-    const arm = NADE.handAt(game, NADE.other(me.heldBy));
-    const used = hand.distanceTo(chest) < 0.25 || hand.distanceTo(arm) < 0.22;
-    if (used && game.inArena && !game.medUsed && game.me.hp < 100) {
-      game.medUsed = true;
-      game.me.hp = Math.min(100, game.me.hp + 50);
-      game.click(400);
-      NADE.buzz(game, me.heldBy, 0.5, 120);
-      game.wrist();
-    } else {
-      me.stims[0].visible = true;
+    FPBODY.cancel(game);
+    return true;
+  },
+
+  // how far the needle is from somewhere it can go: the front of either thigh, or the other arm
+  reach: function (game) {
+    const me = game.body;
+    me.held.updateWorldMatrix(true, false);
+    const tip = me.held.localToWorld(new THREE.Vector3(0, -0.062, 0));
+    const near = (a, b) => new THREE.Line3(a, b).closestPointToPoint(tip, true, new THREE.Vector3()).distanceTo(tip);
+    let best = Infinity;
+    me.legs.forEach(leg => {
+      leg.hip.updateWorldMatrix(true, false);
+      best = Math.min(best, near(leg.hip.localToWorld(new THREE.Vector3(0, -0.17, 0.05)), leg.hip.localToWorld(new THREE.Vector3(0, -0.4, 0.05))) - 0.05);
+    });
+    // the forearm that belongs to your other hand
+    const other = NADE.hands(game)[NADE.other(me.heldBy)].object3D;
+    const owns = a => { let o = a.hand.group; while (o && o !== other) o = o.parent; return !!o; };
+    const arm = (game.arms.find(owns) || game.arms[0]).fore;
+    const at = arm.getWorldPosition(new THREE.Vector3());
+    const along = new THREE.Vector3(0, arm.scale.y / 2, 0).applyQuaternion(arm.getWorldQuaternion(new THREE.Quaternion()));
+    return Math.min(best, near(at.clone().add(along), at.clone().sub(along)));
+  },
+
+  // the trigger of the hand holding a stim; it does nothing else while it is there
+  trigger: function (game, hand) {
+    const me = game.body;
+    if (!me || !me.held || me.heldBy !== hand) return false;
+    if (me.inject !== null) return true;
+    if (!me.ready || (game.inArena && game.me.hp >= 100)) {       // not in place, or nothing to heal
+      game.click(220);
+      NADE.buzz(game, hand, 0.2, 60);
+      return true;
+    }
+    me.inject = 0;
+    NADE.buzz(game, hand, 0.8, 70);
+    SFX.init();
+    if (game.save.sound && SFX.ctx) {
+      const hiss = SFX.render('stim', 0.8, (t, n, f) => n() * 0.35 * Math.min(1, t * 40) * Math.exp(-t * 3.5) + Math.sin(6.28 * 160 * t) * 0.5 * Math.exp(-t * 60));
+      SFX.play(game, hiss, 0.6, 1);
     }
     return true;
+  },
+
+  stimTick: function (game, dt) {
+    const me = game.body;
+    if (!me.held) return;
+    const d = FPBODY.reach(game);
+    const ready = d < 0.11;
+    if (ready && !me.ready) NADE.buzz(game, me.heldBy, 0.25, 30);
+    me.ready = ready;
+    me.ring.visible = ready || me.inject !== null;
+    if (me.inject === null) return;
+    if (d > 0.2) {                       // pulled away too soon: nothing used, try again
+      me.inject = null;
+      me.held.scale.y = 1;
+      game.click(220);
+      return;
+    }
+    me.inject += dt;
+    me.held.scale.y = 1 - 0.22 * Math.min(1, me.inject / 0.8);
+    me.ring.scale.setScalar(1 + 0.9 * Math.min(1, me.inject / 0.8));
+    if (me.inject < 0.85) return;
+    NADE.buzz(game, me.heldBy, 0.6, 180);
+    if (game.inArena) {
+      game.stimsUsed = (game.stimsUsed || 0) + 1;
+      game.medUsed = game.stimsUsed >= STIMS;
+      game.me.hp = Math.min(100, game.me.hp + STIM_HEAL);
+      game.wrist();
+    }
+    game.click(1500);
+    FPBODY.cancel(game);
   },
 
   tick: function (game, time, delta) {
@@ -1010,7 +1137,9 @@ const FPBODY = {
 
     // three spares on your hip; one is missing while you hold it
     if (me.spares) me.spares.forEach(s => { s.mesh.visible = !(s.first && game.holding && game.holding.gun === s.gun); });
-    if (!me.held) me.stims[0].visible = !(game.medUsed && game.inArena);
+    const gone = FPBODY.spent(game) + (me.held ? 1 : 0);
+    me.stims.forEach((s, k) => { s.visible = k >= gone; });
+    FPBODY.stimTick(game, dt);
     const shown = !game.menuOpen;
     me.root.visible = shown;
     me.pads.forEach((pad, k) => {
