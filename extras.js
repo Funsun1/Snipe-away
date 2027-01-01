@@ -4,8 +4,8 @@ const GLOVES = [{ name: 'Bare hands' }, { name: 'Black gloves', color: '#1b1c1e'
   { name: 'Olive gloves', color: '#4d5534' }, { name: 'Tan gloves', color: '#9a805a' }];
 
 // places you can walk in the bunker: [x0, x1, z0, z1]
-const WALK = [[-5.4, 5.4, -4.3, 4.2], [1.15, 1.85, 3.9, 5.9], [-3.55, 3.55, 5.55, 12.55], [-4.7, -3.3, 8.35, 9.25],
-  [-10.6, -4.45, 5.55, 12.55], [3.3, 4.7, 8.35, 9.25], [4.45, 11.2, 5.55, 12.55], [-0.45, 0.45, 12.2, 13.8], [-3.35, 3.35, 13.45, 20.4]];
+const WALK = [[-5.4, 5.4, -4.3, 4.2], [1.02, 1.98, 3.9, 5.9], [-3.55, 3.55, 5.55, 12.55], [-4.7, -3.3, 8.14, 9.46],
+  [-10.6, -4.45, 5.55, 12.55], [3.3, 4.7, 8.14, 9.46], [4.45, 11.2, 5.55, 12.55], [-0.68, 0.68, 12.2, 13.8], [-3.35, 3.35, 13.45, 20.4]];
 const FURNITURE = [[-1.3, 1.3, 9.6, 11.3]];     // the planning table
 
 const EXTRAS = {
@@ -15,6 +15,10 @@ const EXTRAS = {
     const inside = (x, z, list) => list.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
     const ok = (x, z) => inside(x, z, WALK) && !inside(x, z, FURNITURE);
     if (ok(p.x, p.z)) return;
+    if (!ok(oldX, oldZ)) {          // you stepped into a wall in real life: let the stick bring you back out
+      const far = (x, z) => Math.min(...WALK.map(r => Math.hypot(Math.max(r[0] - x, 0, x - r[1]), Math.max(r[2] - z, 0, z - r[3]))));
+      if (far(p.x, p.z) < far(oldX, oldZ)) return;
+    }
     if (ok(p.x, oldZ)) p.z = oldZ;
     else if (ok(oldX, p.z)) p.x = oldX;
     else { p.x = oldX; p.z = oldZ; }
@@ -151,7 +155,7 @@ const EXTRAS = {
     RIFLES.forEach(r => {
       const side = r.pistol ? 1 : -1;
       const n = r.pistol ? right++ : left++;
-      const z = 15 + n * (r.pistol ? 1.8 : 1.6);
+      const z = 15 + n * (r.pistol ? 1.8 : 1.28);
       const y = r.pistol ? 1.7 : 1.15 + (n % 2) * 0.85;
       box(metal, side * 3.88, y, z, 0.05, 0.55, 1.4, '#30343a');
       [-0.3, 0.2].forEach(o => box(flat, side * 3.82, y - 0.13, z + o, 0.1, 0.025, 0.04, '#8a6a41'));
@@ -170,7 +174,7 @@ const EXTRAS = {
 
     ATTACH.bench(game, wing, sign);
     button(-11.83, 2.75, 8.2, Math.PI / 2, 1.5, 0.4, 'Finish', () => game.cycle('skin', SKINS.length));
-    button(-11.83, 2.75, 10, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); SFX.ratchet(game); });
+    button(-11.83, 2.75, 10, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); game.remag(); SFX.ratchet(game); });
     sign(-8, 3.0, 12.89, Math.PI, 3, 0.55, 'Free hand: put a part on your gun,\nthen tighten it with a tool');
   },
 

@@ -472,6 +472,8 @@ const FPBODY = {
     for (let k = 0; k < 3; k++) {
       const x = (k - 1) * gap * (pistol ? 1 : 0.35), z = pistol ? 0 : (k - 1) * -(d + 0.016) * 0.9;
       const mag = k ? magazineOf(game, i) : first;
+      const ext = ATTACH.on(game, 'mag');
+      if (ext) mag.scale.y = ext.stretch;
       mag.position.set(x, -h / 2 + 0.07, z);
       me.mags.add(mag);
       ROUNDS.show(ROUNDS.add(mag.children[0].children[0], i), RIFLES[i].mag);
@@ -484,15 +486,6 @@ const FPBODY = {
     pouches.box(0, -0.005, pistol ? -depth / 2 - 0.006 : 0, pistol ? gap * 3 : 0.05, 0.03, pistol ? 0.008 : 0.012, KIT.webbing);
     me.mags.add(pouches.mesh());
 
-    // the magazine in your hand is the same one
-    const hand = document.getElementById('handmag').object3D;
-    const held = hand.getObjectByName('held');
-    if (held) hand.remove(held);
-    const mine = magazineOf(game, i);
-    mine.name = 'held';
-    mine.position.set(0, -0.01, 0);
-    ROUNDS.show(ROUNDS.add(mine.children[0].children[0], i), RIFLES[i].mag);
-    hand.add(mine);
     me.gun = i;
   },
 

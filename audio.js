@@ -9,7 +9,8 @@ const SHOT_VOICES = [
   { pitch: 95, crack: 0.8, body: 0.24, echo: 1.2, gain: 0.75 },   // Scout
   { pitch: 150, crack: 0.9, body: 0.13, echo: 0.6, gain: 0.6 },   // Glock
   { pitch: 130, crack: 0.8, body: 0.15, echo: 0.7, gain: 0.62 },  // Luger
-  { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 }      // Desert Eagle
+  { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 },     // Desert Eagle
+  { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 }   // M4A1
 ];
 
 const SFX = {

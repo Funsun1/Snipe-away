@@ -191,7 +191,7 @@ const NADE = {
 
   // grip: take one from the vest, or swap it from your other hand. Returns true if it did.
   grip: function (game, hand) {
-    if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.carried || game.tool))) return false;
+    if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.carried || game.tool || game.holding || game.boltBy))) return false;
     const at = NADE.handAt(game, hand), from = NADE.other(hand), held = game.held[from];
     if (held && held.mesh.getWorldPosition(new THREE.Vector3()).distanceTo(at) < 0.14) {
       NADE.clear(game, from);
@@ -204,7 +204,7 @@ const NADE = {
   },
 
   take: function (game, hand, type) {
-    if (game.held[hand] || game.menuOpen || (hand === 'off' && game.twoHand)) return false;
+    if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
     if (game.inArena && game.stock[type] <= 0) { game.say('No ' + (type === 'frag' ? 'frags' : 'flashbangs') + ' left this round'); return false; }
     if (game.inArena) game.stock[type]--;
     NADE.put(game, hand, { type: type, mesh: NADE.model(type), armed: false });

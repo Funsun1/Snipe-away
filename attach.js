@@ -15,7 +15,11 @@ const PARTS = [
   { id: 'glaser', slot: 'side', name: 'Green laser', laser: '#3dff5a' },
   { id: 'light', slot: 'side', name: 'Flashlight', light: true },
   { id: 'foregrip', slot: 'grip', name: 'Foregrip', kick: 0.85 },
-  { id: 'wrap', slot: 'stock', name: 'Cheek wrap' }
+  { id: 'wrap', slot: 'stock', name: 'Cheek wrap' },
+  { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
+  { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
+  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: 7 },
+  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: 7 }
 ];
 const partOf = id => PARTS.find(p => p.id === id);
 
@@ -24,9 +28,13 @@ const RIFLE_MOUNTS = [
   { grip: [0, -0.017, -0.37], side: [0.038, 0.014, -0.4], stock: [0, 0.07, 0.19], optic: [0, 0.064, -0.07] },
   { grip: [0, -0.01, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.066, 0.19], optic: [0, 0.062, -0.07] },
   { grip: [0, 0.013, -0.37], side: [0.036, 0.014, -0.4], stock: [0, 0.069, 0.19], optic: [0, 0.064, -0.07] },
-  { grip: [0, -0.011, -0.33], side: [0.035, 0.012, -0.32], stock: [0, 0.07, 0.17], optic: [0, 0.064, -0.07] }
+  { grip: [0, -0.011, -0.33], side: [0.035, 0.012, -0.32], stock: [0, 0.07, 0.17], optic: [0, 0.064, -0.07] },
+  null, null, null,                              // the pistols
+  { grip: [0, 0.012, -0.34], side: [0.036, 0.035, -0.36], stock: [0, 0.055, 0.2], optic: [0, 0.064, -0.05],
+    mag: [0, -0.09, -0.14], buttstock: [0, 0.035, 0.2] }
 ];
-const PISTOL_OPTIC = [[0, 0.058, 0.012], [0, 0.052, 0.012], [0, 0.063, 0.012]];   // Glock, Luger, Eagle
+const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
+const PISTOL_OPTIC = [[0, 0.069, 0.012], [0, 0.068, 0.012], [0, 0.072, 0.012]];   // Glock, Luger, Eagle
 const SIGHT_HEIGHT = { holo: 0.032, kobra: 0.038, okp: 0.042, dot: 0.03, reflex: 0.019 };   // lens centre above the mount
 
 const ATTACH = {
@@ -134,13 +142,30 @@ const ATTACH = {
       tube(0.0135, 0.07, black, 0, 0, 0.005);
       tube(0.018, 0.026, black, 0, 0, -0.04);
       [-0.005, 0.005, 0.015, 0.025].forEach(z => tube(0.0145, 0.004, dark, 0, 0, z));
-      add(new THREE.CircleGeometry(0.0145, 20), new THREE.MeshBasicMaterial({ color: '#fff6d8' }), 0, 0, -0.0535, Math.PI);
+      const lamp = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
+      lamp.userData.lamp = true;
+      add(new THREE.CircleGeometry(0.0145, 20), lamp, 0, 0, -0.0535, Math.PI);
       tube(0.008, 0.008, steel, 0, 0, 0.044);
       box(0.012, 0.012, 0.03, dark, -0.012, 0, 0.005);
     } else if (id === 'foregrip') {
       box(0.028, 0.012, 0.05, steel, 0, -0.006, 0);
       add(new THREE.CylinderGeometry(0.015, 0.013, 0.078, 12), black, 0, -0.05, 0);
       [-0.03, -0.045, -0.06, -0.075].forEach(y => add(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 12), steel, 0, y, 0));
+    } else if (id === 'mag40' || id === 'mag20') {
+      const len = id === 'mag40' ? 0.13 : 0.07;
+      box(0.022, len, 0.058, black, 0, 0, 0, -0.16);
+      box(0.028, 0.012, 0.066, dark, 0, -len / 2 - 0.004, len * 0.08, -0.16);
+      [-1, 1].forEach(k => box(0.002, len * 0.8, 0.01, dark, k * 0.012, 0, 0, -0.16));
+    } else if (id === 'stockp') {                 // solid, with an adjustable cheek riser
+      box(0.034, 0.05, 0.13, black, 0, -0.005, 0.005);
+      box(0.03, 0.018, 0.08, dark, 0, 0.029, -0.005);
+      box(0.026, 0.055, 0.05, black, 0, -0.05, 0.045);
+      box(0.044, 0.125, 0.016, dark, 0, -0.02, 0.077);
+      knob(0.019, 0.012, -0.02, 1);
+    } else if (id === 'stockw') {                 // two rods and a butt plate
+      [0.012, -0.03].forEach(y => tube(0.005, 0.13, dark, 0, y, 0.01));
+      box(0.028, 0.06, 0.012, black, 0, -0.01, -0.05);
+      box(0.03, 0.11, 0.014, black, 0, -0.025, 0.08);
     } else {
       box(0.046, 0.012, 0.1, M.tan, 0, 0, 0);
       [-0.04, -0.013, 0.013, 0.04].forEach(z => box(0.048, 0.014, 0.004, black, 0, 0, z));
@@ -153,13 +178,13 @@ const ATTACH = {
   mount: function (i, slot) {
     const r = RIFLES[i];
     if (slot === 'muzzle') return r.muzzle.slice();
-    if (!r.pistol) return RIFLE_MOUNTS[i][slot];
+    if (!r.pistol) return RIFLE_MOUNTS[i][slot] || null;
     if (slot === 'optic') return PISTOL_OPTIC[i - 4];
     return slot === 'side' && r.rail ? r.rail : null;
   },
 
   allowed: function (i, part) {
-    if (!ATTACH.mount(i, part.slot)) return false;
+    if (!ATTACH.mount(i, part.slot) || (part.only !== undefined && part.only !== i)) return false;
     return !(RIFLES[i].pistol && part.slot === 'optic' && part.id !== 'reflex');   // pistols take the mini reflex
   },
 
@@ -175,7 +200,7 @@ const ATTACH = {
     while (game.mods.children.length) game.mods.remove(game.mods.children[0]);
     Object.keys(chosen).forEach(slot => {
       const part = partOf(chosen[slot]);
-      if (!part || !ATTACH.allowed(i, part)) return;
+      if (!part || !ATTACH.allowed(i, part) || slot === 'mag') return;     // a magazine is the gun's own, reshaped
       const mesh = ATTACH.build(part.id);
       mesh.position.fromArray(ATTACH.mount(i, slot));
       if (r.pistol) mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
@@ -188,9 +213,16 @@ const ATTACH = {
     const optic = sight && ATTACH.allowed(i, sight) ? sight : null;
     game.optic = optic;
     const model = game.models[i] && game.models[i].getObject3D('mesh');
-    if (model) { const scope = model.getObjectByName('scope'); if (scope) scope.visible = !optic; }
+    if (model) {
+      // on the M4 the 'scope' part is the fold-down iron sights
+      const scope = model.getObjectByName('scope'), stock = model.getObjectByName('stock'), mag = model.getObjectByName('magazine');
+      const butt = ATTACH.on(game, 'buttstock'), ext = ATTACH.on(game, 'mag');
+      if (scope) scope.visible = !optic;
+      if (stock) stock.visible = !(butt && ATTACH.allowed(i, butt));
+      if (mag) mag.scale.y = ext && ATTACH.allowed(i, ext) ? ext.stretch : 1;
+    }
     const eye = document.getElementById('scope').object3D;
-    eye.visible = !r.pistol && !optic;
+    eye.visible = !r.pistol && !r.irons && !optic;
     if (optic) {
       const at = ATTACH.mount(i, 'optic'), k = r.pistol ? 0.85 : 1;
       eye.position.set(0, at[1] + SIGHT_HEIGHT[optic.id] * k, at[2]);
@@ -213,12 +245,12 @@ const ATTACH = {
     const cv = canvasTexture(256, 256), g = cv.g, c = 128;
     g.strokeStyle = g.fillStyle = '#ffffff';
     g.lineCap = 'round';
-    const line = (x0, y0, x1, y1, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+    const line = (x0, y0, x1, y1, w) => { g.lineWidth = w * 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
     const dot = r => { g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); };
     if (id === 'holo') {
-      g.lineWidth = 7; g.beginPath(); g.arc(c, c, 82, 0, 7); g.stroke();
+      g.lineWidth = 11; g.beginPath(); g.arc(c, c, 66, 0, 7); g.stroke();
       [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([x, y]) => line(c + x * 72, c + y * 72, c + x * 96, c + y * 96, 7));
-      dot(7);
+      dot(11);
     } else if (id === 'kobra') {               // T with side bars
       dot(8);
       line(c, c + 30, c, c + 100, 7);
@@ -264,12 +296,12 @@ const ATTACH = {
     const Y = LOBBY.y;
     game.bench = PARTS.map((part, k) => {
       const mesh = ATTACH.build(part.id);
-      const z = 7.05 + k * 0.34;
+      const z = 7.02 + k * 0.275;
       mesh.position.set(-11.15, Y + (part.id === 'foregrip' ? 1.075 : part.slot === 'optic' ? 0.978 : 1.0), z);
       if (part.slot === 'muzzle') { mesh.rotation.y = Math.PI / 2; mesh.position.x -= 0.07; }
       mesh.scale.setScalar(1.5);        // shown a bit large so they are easy to pick out
       wing.add(mesh);
-      sign(-10.955, 0.83, z, Math.PI / 2, 0.31, 0.1, part.name);
+      sign(-10.955, k % 2 ? 0.72 : 0.83, z, Math.PI / 2, 0.31, 0.1, part.name);
       return { part: part, mesh: mesh };
     });
     // a drill and a screwdriver lying on the bench
@@ -328,7 +360,7 @@ const ATTACH = {
     const viz = document.getElementById('viz').object3D;
     game.mods = new THREE.Group();
     viz.add(game.mods);
-    game.reticle = new THREE.Mesh(new THREE.PlaneGeometry(0.017, 0.017),
+    game.reticle = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022),
       new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     game.reticle.renderOrder = 20;
     game.reticle.visible = false;
@@ -351,6 +383,7 @@ const ATTACH = {
   toggle: function (game) {
     const side = ATTACH.on(game, 'side');
     if (!side) { game.say('No laser or light fitted'); return; }
+    NADE.buzz(game, 'off', 0.4, 30);
     game.devicesOn = !game.devicesOn;
     SFX.click(game, 700);
     game.say(side.name + (game.devicesOn ? ' on' : ' off'));
@@ -380,6 +413,7 @@ const ATTACH = {
         delete game.save.mods[game.save.rifle][on.userData.slot];
         game.store();
         ATTACH.fit(game);
+        if (partOf(id).slot === 'mag') game.remag();
         SFX.ratchet(game);
         game.say(partOf(id).name + ' removed');
       }
@@ -422,7 +456,7 @@ const ATTACH = {
     document.getElementById('viz').object3D.add(mesh);
     SFX.click(game, 500);
     // muzzle devices twist on by themselves; everything else needs its screws tightened
-    if (part.slot === 'muzzle') {
+    if (SNAPS.includes(part.slot)) {
       game.pending = { part: part, mesh: mesh, gun: i, progress: 0, turning: true };
       SFX.ratchet(game);
     } else {
@@ -463,6 +497,7 @@ const ATTACH = {
           game.store();
           ATTACH.drop(game);
           ATTACH.fit(game);
+          if (p.part.slot === 'mag') game.remag();
           SFX.click(game, 900, 0.8);
           NADE.buzz(game, 'main', 0.7, 120);
           game.say(p.part.name + ' fitted');
@@ -485,7 +520,7 @@ const ATTACH = {
     if (eye.z < centre.z + 0.03) return;                           // looking from in front
     const dx = eye.x - centre.x, dy = eye.y - centre.y;
     const half = game.optic.id === 'reflex' ? 0.012 : 0.017;
-    if (Math.abs(dx) > half || Math.abs(dy) > half) return;        // eye is not behind the window
+    if (Math.abs(dx) > half * 1.6 || Math.abs(dy) > half * 1.6) return;   // forgiving eye box        // eye is not behind the window
     ret.position.set(centre.x + dx, centre.y + dy, centre.z - 0.031);
     ret.visible = true;
   },
@@ -496,6 +531,8 @@ const ATTACH = {
     fx.beam.visible = fx.dot.visible = !!(live && side.laser);
     fx.spot.visible = fx.cone.visible = !!(live && side.light);
     LOOK.flash.flOn.value = live && side.light ? 1 : 0;
+    // the lamp face itself shows whether it is switched on
+    game.mods.children.forEach(m => m.traverse(c => { if (c.material && c.material.userData.lamp) c.material.color.set(live ? '#fffbe8' : '#35342f'); }));
     if (!live) return;
     const viz = document.getElementById('viz').object3D;
     viz.updateWorldMatrix(true, false);

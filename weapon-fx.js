@@ -13,7 +13,8 @@ const WEAPON_FX = [
   { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 0.8,  kick: 0.03 },   // Scout
   { flash: 0.45, smoke: 2, heat: 0.06, cool: 0.08, casing: 0.5,  kick: 0.09 },   // Glock
   { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5,  kick: 0.11 },   // Luger
-  { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.8,  kick: 0.22 }    // Desert Eagle
+  { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.8,  kick: 0.22 },   // Desert Eagle
+  { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.75, kick: 0.018 }   // M4A1
 ];
 
 function softTexture(inner, outer) {
@@ -122,8 +123,8 @@ WeaponFX.prototype.shot = function (semiAuto) {
   this.cancelInspect();
   this.emit('shot');
   this.heat[this.rifle] = Math.min(1, this.heat[this.rifle] + cfg.heat);
-  const muzzle = ATTACH.on(this.game, 'muzzle'), grip = ATTACH.on(this.game, 'grip');
-  this.kick = cfg.kick * (muzzle ? muzzle.kick : 1) * (grip && grip.kick ? grip.kick : 1);
+  const muzzle = ATTACH.on(this.game, 'muzzle'), grip = ATTACH.on(this.game, 'grip'), butt = ATTACH.on(this.game, 'buttstock');
+  this.kick = cfg.kick * (muzzle ? muzzle.kick : 1) * (grip && grip.kick ? grip.kick : 1) * (butt && butt.kick ? butt.kick : 1);
   const quiet = !!(muzzle && muzzle.quiet);
   this.flash.scale.setScalar(cfg.flash * (muzzle ? muzzle.flash : 1));
   if (FX_ON.flash) {
@@ -173,6 +174,14 @@ WeaponFX.prototype.eject = function () {
 WeaponFX.prototype.chamber = function () {
   this.emit('bolt');
   if (this.spent) { this.spent = false; this.eject(); }
+};
+
+// pulled or dropped out: the game shows the loose one instead
+WeaponFX.prototype.magOut = function () {
+  this.emit('magout');
+  this.magTime = -1;
+  const m = this.models[this.rifle];
+  if (m && m.mag) m.mag.visible = false;
 };
 
 WeaponFX.prototype.magazine = function (goingIn) {
