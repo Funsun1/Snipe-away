@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sniper Dodgeball VR</title>
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+<script>
+// Add or tune rifles here
+const RIFLES = [
+  { name: 'Bolt Action', zoom: 8,  reload: 1.5, color: '#4b5320' },
+  { name: 'Semi Auto',   zoom: 4,  reload: 0.5, color: '#444444' },
+  { name: 'Heavy',       zoom: 12, reload: 2.5, color: '#8a6d3b' }
+];
+
+AFRAME.registerComponent('game', {
+  init: function () {
+    this.rifle = 0;
+    this.ready = 0;
+    this.ray = new THREE.Raycaster();
+    this.bots = [];
+    this.target = new THREE.WebGLRenderTarget(512, 512);
+    this.target.texture.colorSpace = THREE.SRGBColorSpace;
+    this.scopeCam = new THREE.PerspectiveCamera(8, 1, 0.1, 500);
+    this.el.addEventListener('loaded', () => this.setup());
+  },
+
+  setup: function () {
+    const $ = id => document.getElementById(id);
+    this.rig = $('rig');
+    this.gun = $('gun');
+    this.hud = $('hud');
+    this.lens = $('lens').getObject3D('mesh');
+    this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
+
+    // cover walls
+    this.walls = [];
+    [-18, 18].forEach(z => [-8, 0, 8].forEach(x => {
+      const w = document.createElement('a-box');
+      w.setAttribute('position', `${x} 0.6 ${z}`);
+      w.setAttribute('width', 3);
+      w.setAttribute('height', 1.2);
+      w.setAttribute('depth', 0.5);
+      w.setAttribute('color', '#8d8d8d');
+      this.el.appendChild(w);
+      this.walls.push(w);
+    }));
+
+    // 3 blue teammates, 4 red enemies
+    [-8, 0, 8].forEach(x => this.addBot('blue', x, 19));
+    [-9, -3, 3, 9].forEach(x => this.addBot('red', x, -19));
+
+    $('right').addEventListener('triggerdown', () => this.fire());
+    $('right').addEventListener('abuttondown', () => {
+      this.rifle = (this.rifle + 1) % RIFLES.length;
+      this.equip();
+    });
+    this.start();
+  },
+
+  addBot: function (team, x, z) {
+    const bot = document.createElement('a-entity');
+    const color = team === 'blue' ? '#2f7bff' : '#ff3b3b';
+    bot.innerHTML =
+      `<a-cylinder position="0 0.9 0" radius="0.35" height="1.4" color="${color}"></a-cylinder>
+       <a-sphere position="0 1.85 0" radius="0.28" color="#f1c9a5"></a-sphere>`;
+    bot.setAttribute('position', `${x} 0 ${z}`);
+    this.el.appendChild(bot);
+    this.bots.push({ el: bot, team: team, x: x, alive: true, next: 0 });
+  },
+
+  equip: function () {
+    const r = RIFLES[this.rifle];
+    this.scopeCam.fov = 60 / r.zoom;
+    this.scopeCam.updateProjectionMatrix();
+    document.getElementById('barrel').setAttribute('color', r.color);
+    this.say(r.name + '  ' + r.zoom + 'x\nA = switch rifle');
+  },
+
+  say: function (msg) { this.hud.setAttribute('value', msg); },
+
+  start: function () {
+    const now = performance.now();
+    this.over = false;
+    this.out = false;
+    this.rig.setAttribute('position', '0 0 20');
+    this.gun.object3D.visible = true;
+    this.bots.forEach(b => {
+      b.alive = true;
+      b.el.object3D.visible = true;
+      b.next = now + 6000 + Math.random() * 4000;
+    });
+    this.equip();
+  },
+
+  eliminate: function (bot) {
+    bot.alive = false;
+    bot.el.object3D.visible = false;
+  },
+
+  playerOut: function () {
+    this.out = true;
+    this.gun.object3D.visible = false;
+    this.rig.setAttribute('position', '22 6 0');
+    this.rig.setAttribute('rotation', '0 90 0');
+    this.say("You're OUT!\nWatch your team");
+  },
+
+  fire: function () {
+    const now = performance.now();
+    if (this.over || this.out || now < this.ready) return;
+    this.ready = now + RIFLES[this.rifle].reload * 1000;
+
+    const m = this.scopeCam.matrixWorld;
+    this.ray.ray.origin.setFromMatrixPosition(m);
+    this.ray.ray.direction.set(0, 0, -1).transformDirection(m);
+
+    const things = this.walls.map(w => w.object3D)
+      .concat(this.bots.filter(b => b.alive).map(b => b.el.object3D));
+    const hit = this.ray.intersectObjects(things, true)[0];
+    if (!hit) return;
+    const bot = this.bots.find(b => {
+      let o = hit.object;
+      while (o) { if (o === b.el.object3D) return true; o = o.parent; }
+      return false;
+    });
+    if (bot && bot.team === 'red') this.eliminate(bot);
+  },
+
+  checkWin: function () {
+    const red = this.bots.some(b => b.team === 'red' && b.alive);
+    const blue = !this.out || this.bots.some(b => b.team === 'blue' && b.alive);
+    if (red && blue) return;
+    this.over = true;
+    this.say((blue ? 'BLUE' : 'RED') + ' TEAM WINS!\nNew round soon');
+    setTimeout(() => {
+      this.rig.setAttribute('rotation', '0 0 0');
+      this.start();
+    }, 5000);
+  },
+
+  tick: function (time) {
+    if (!this.lens) return;
+    const now = performance.now();
+
+    if (!this.over) {
+      this.bots.forEach(b => {
+        if (!b.alive) return;
+        b.el.object3D.position.x = b.x + Math.sin(time / 1500 + b.x) * 2;
+        if (now < b.next) return;
+        b.next = now + 3000 + Math.random() * 4000;
+        const foes = this.bots.filter(o => o.alive && o.team !== b.team);
+        if (b.team === 'red' && !this.out) foes.push('player');
+        if (!foes.length || Math.random() > 0.15) return;
+        const foe = foes[Math.floor(Math.random() * foes.length)];
+        if (foe === 'player') this.playerOut(); else this.eliminate(foe);
+      });
+      this.checkWin();
+    }
+
+    // draw the zoomed view onto the scope lens
+    if (this.out) return;
+    const renderer = this.el.renderer;
+    const scope = document.getElementById('scope').object3D;
+    scope.updateWorldMatrix(true, false);
+    scope.getWorldPosition(this.scopeCam.position);
+    scope.getWorldQuaternion(this.scopeCam.quaternion);
+    this.scopeCam.updateMatrixWorld();
+
+    const xr = renderer.xr.enabled;
+    const previous = renderer.getRenderTarget();
+    this.gun.object3D.visible = false;
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.el.object3D, this.scopeCam);
+    renderer.setRenderTarget(previous);
+    renderer.xr.enabled = xr;
+    this.gun.object3D.visible = true;
+  }
+});
+</script>
+</head>
+<body>
+<a-scene game>
+  <a-sky color="#87c5ff"></a-sky>
+  <a-plane rotation="-90 0 0" width="60" height="60" color="#5a7d43"></a-plane>
+
+  <a-entity id="rig" position="0 0 20">
+    <a-camera position="0 1.6 0">
+      <a-text id="hud" position="0 -0.35 -1.2" align="center" width="1.2" color="#000"></a-text>
+    </a-camera>
+
+    <a-entity id="right" meta-touch-controls="hand: right; model: false">
+      <a-entity id="gun" rotation="-40 0 0">
+        <a-box id="barrel" position="0 0 -0.35" width="0.05" height="0.07" depth="0.8"></a-box>
+        <a-box position="0 -0.07 0" width="0.04" height="0.12" depth="0.06" color="#222"></a-box>
+        <a-entity id="scope" position="0 0.1 -0.1">
+          <a-circle id="lens" radius="0.06"></a-circle>
+          <a-ring radius-inner="0.06" radius-outer="0.07" color="#111"></a-ring>
+          <a-plane width="0.12" height="0.0015" position="0 0 0.001" color="#000"></a-plane>
+          <a-plane width="0.0015" height="0.12" position="0 0 0.001" color="#000"></a-plane>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-entity>
+</a-scene>
+</body>
+</html>
