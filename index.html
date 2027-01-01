@@ -32,28 +32,28 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=17"></script>
-<script src="weapon-fx.js?v=17"></script>
-<script src="ammo.js?v=17"></script>
-<script src="grenade.js?v=17"></script>
-<script src="optics.js?v=17"></script>
-<script src="attach.js?v=17"></script>
-<script src="settings.js?v=17"></script>
-<script src="handling.js?v=17"></script>
-<script src="pose.js?v=17"></script>
-<script src="holsters.js?v=17"></script>
-<script src="match.js?v=17"></script>
-<script src="extras.js?v=17"></script>
-<script src="soldier.js?v=17"></script>
-<script src="screens.js?v=17"></script>
-<script src="decor.js?v=17"></script>
-<script src="woodland.js?v=17"></script>
-<script src="ffa.js?v=17"></script>
-<script src="version.js?v=17"></script>
-<script src="rig.js?v=17"></script>
-<script src="killcam.js?v=17"></script>
-<script src="ragdoll.js?v=17"></script>
-<script src="bots.js?v=17"></script>
+<script src="audio.js?v=18"></script>
+<script src="weapon-fx.js?v=18"></script>
+<script src="ammo.js?v=18"></script>
+<script src="grenade.js?v=18"></script>
+<script src="optics.js?v=18"></script>
+<script src="attach.js?v=18"></script>
+<script src="settings.js?v=18"></script>
+<script src="handling.js?v=18"></script>
+<script src="pose.js?v=18"></script>
+<script src="holsters.js?v=18"></script>
+<script src="match.js?v=18"></script>
+<script src="extras.js?v=18"></script>
+<script src="soldier.js?v=18"></script>
+<script src="screens.js?v=18"></script>
+<script src="decor.js?v=18"></script>
+<script src="woodland.js?v=18"></script>
+<script src="ffa.js?v=18"></script>
+<script src="version.js?v=18"></script>
+<script src="rig.js?v=18"></script>
+<script src="killcam.js?v=18"></script>
+<script src="ragdoll.js?v=18"></script>
+<script src="bots.js?v=18"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -63,12 +63,13 @@ const ARMOR = { price: 200, level: 3, blocks: 0.4 };   // stops 40% of body dama
 // Positions are in the gun's own space (metres): x right, y up, -z forward. They are measured on the models
 // built by make_rifles.py. muzzle = tip of the barrel, device = length of the factory muzzle device,
 // eye = the line of sight, hold = middle of the grip (sits in your palm), half = half the grip's width,
+// speed = muzzle velocity (m/s, reference figures; the Luger's is an estimate as it varies with the load),
 // butt = back of the stock, knob = what you pull, well = the magazine, lean = how far it tips back.
 const RIFLES = [
   { name: 'AWM', price: 0,   zoom: 8,  reload: 0.6, mag: 5,  bolt: true,  level: 1, damage: 70,  speed: 420, drop: 2.5, boom: 1800, file: 'AWM.glb', furniture: true,
     hold: [0, -0.055, 0.028], half: 0.019, butt: [0, -0.025, 0.314], support: [0.003, -0.039, -0.3], muzzle: [0, 0.035, -0.9185], device: 0.0725, eye: [0, 0.096, 0.014],
     knob: [0.058, 0.014, 0.038], well: [0, -0.045, -0.152], chamber: [0.0055, 0.0405, -0.108] },
-  { name: 'SVD Dragunov', price: 100, zoom: 4,  reload: 1.3, mag: 10, bolt: false, level: 2, damage: 50,  speed: 360, drop: 3.0, boom: 2600, file: 'SVD.glb', furniture: true, sight: 1,
+  { name: 'SVD Dragunov', round: '7.62x54R', price: 100, zoom: 4,  reload: 1.3, mag: 10, bolt: false, level: 2, damage: 50,  speed: 830, drop: 9.81, boom: 2600, file: 'SVD.glb', furniture: true, sight: 1,
     hold: [0, -0.043, 0.03], half: 0.0145, butt: [0, -0.05, 0.275], support: [0.003, -0.033, -0.3], muzzle: [0, 0.035, -0.95], device: 0.094, eye: [0, 0.096, 0.014],
     knob: [0.036, 0.041, -0.113], well: [0, -0.045, -0.15], lean: -0.12, chamber: [0.0045, 0.0485, -0.09] },
   { name: 'TAC-50', price: 300, zoom: 12, reload: 1.5, mag: 3,  bolt: true,  level: 4, damage: 100, speed: 520, drop: 1.5, boom: 900, file: 'Heavy50.glb', furniture: true,
@@ -77,16 +78,16 @@ const RIFLES = [
   { name: 'Steyr Scout', price: 150, zoom: 3,  reload: 0.8, mag: 8,  bolt: true,  level: 3, damage: 55,  speed: 400, drop: 2.5, boom: 3400, file: 'Scout.glb', furniture: true,
     hold: [0, -0.05, 0.028], half: 0.016, butt: [0, -0.028, 0.293], support: [0.003, -0.029, -0.28], muzzle: [0, 0.035, -0.692], device: 0.002, eye: [0, 0.096, 0.014],
     knob: [0.058, 0.016, 0.029], well: [0, -0.035, -0.143], chamber: [0.0055, 0.0415, -0.1] },
-  { name: 'Glock 19', pistol: true, price: 60, zoom: 1, reload: 0.18, mag: 15, bolt: false, level: 1, damage: 34, speed: 240, drop: 3.5, boom: 2600, file: 'Glock.glb', furniture: true,
+  { name: 'Glock 19', round: '9x19mm', pistol: true, price: 60, zoom: 1, reload: 0.18, mag: 15, bolt: false, level: 1, damage: 34, speed: 360, drop: 9.81, boom: 2600, file: 'Glock.glb', furniture: true,
     hold: [0, -0.026, 0.03], half: 0.0147, support: [-0.03, -0.03, 0.04], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.04, -0.123], eye: [0, 0.0612, 0.04],
     knob: [0, 0.042, 0.035], rack: [-0.026, 0.022, -0.03], well: [0, -0.07, 0.04], lean: 0.44, rail: [0, -0.002, -0.096], chamber: [0.0042, 0.047, 0.014] },
-  { name: 'Luger P08', pistol: true, price: 90, zoom: 1, reload: 0.25, mag: 8, bolt: false, level: 2, damage: 38, speed: 220, drop: 4.0, boom: 2200, file: 'Luger.glb', furniture: true,
+  { name: 'Luger P08', round: '9x19mm', pistol: true, price: 90, zoom: 1, reload: 0.25, mag: 8, bolt: false, level: 2, damage: 38, speed: 350, drop: 9.81, boom: 2200, file: 'Luger.glb', furniture: true,
     hold: [0, -0.016, 0.0225], half: 0.0159, support: [-0.031, -0.02, 0.034], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.04, -0.1383], eye: [0, 0.0585, 0.065],
     knob: [0, 0.046, 0.044], rack: [-0.026, 0.02, -0.03], well: [0, -0.08, 0.062], lean: 0.5, chamber: [0, 0.046, -0.012], openTop: true },
-  { name: 'Desert Eagle', pistol: true, price: 220, zoom: 1, reload: 0.6, mag: 7, bolt: false, level: 3, damage: 60, speed: 270, drop: 3.0, boom: 1200, file: 'Deagle.glb', furniture: true,
+  { name: 'Desert Eagle', round: '.50 AE', pistol: true, price: 220, zoom: 1, reload: 0.6, mag: 7, bolt: false, level: 3, damage: 60, speed: 450, drop: 9.81, boom: 1200, file: 'Deagle.glb', furniture: true,
     hold: [0, -0.033, 0.015], half: 0.0166, support: [-0.032, -0.037, 0.026], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.0409, -0.1983], eye: [0, 0.0609, 0.022],
     knob: [0, 0.042, 0.026], rack: [-0.029, 0.022, -0.03], well: [0, -0.09, 0.014], lean: 0.05, rail: [0, -0.0135, -0.15], chamber: [0.0025, 0.0475, -0.012] },
-  { name: 'M4A1', irons: true, auto: true, price: 250, zoom: 1, reload: 0.075, mag: 30, bolt: false, level: 2, damage: 34, speed: 420, drop: 2.6, boom: 2400, file: 'M4A1.glb', furniture: true,
+  { name: 'M4A1', round: '5.56x45mm', irons: true, auto: true, price: 250, zoom: 1, reload: 0.075, mag: 30, bolt: false, level: 2, damage: 34, speed: 905, drop: 9.81, boom: 2400, file: 'M4A1.glb', furniture: true,
     hold: [0, -0.056, 0.004], half: 0.0153, butt: [0, -0.009, 0.273], support: [0.003, -0.008, -0.3], muzzle: [0, 0.035, -0.592], device: 0.04, eye: [0, 0.1015, 0.012],
     knob: [0, 0.052, 0.037], rack: [-0.04, 0.004, 0.012], well: [0, -0.06, -0.125], lean: 0.1, chamber: [0.0048, 0.0375, -0.12] }
 ];
@@ -112,7 +113,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=17)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=18)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -713,7 +714,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
     const shots = this.ammo;
     this.fire();
-    this.autoHeld = !!RIFLES[this.save.rifle].auto && this.ammo < shots;   // hold for full auto
+    this.autoHeld = !!RIFLES[this.save.rifle].auto && !this.save.semi && this.ammo < shots;   // hold for full auto
   },
 
   // the gun hand's resting place on the grip (mirrored when you are left-handed)
@@ -811,15 +812,16 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       }
       arm.hand.group.updateWorldMatrix(true, false);
       const wrist = arm.hand.group.localToWorld(new THREE.Vector3(0, -0.01, 0.16));
-      // two-bone bend: elbows point down and outward
-      const reach = wrist.clone().sub(shoulder);
-      const dist = Math.max(0.05, Math.min(reach.length(), 0.57));
-      reach.normalize();
-      const along = (0.3 * 0.3 - 0.28 * 0.28 + dist * dist) / (2 * dist);
-      const out = Math.sqrt(Math.max(0, 0.3 * 0.3 - along * along));
-      const pole = side.clone().multiplyScalar(arm.side * 0.7).addScaledVector(up, -1);
-      pole.addScaledVector(reach, -pole.dot(reach)).normalize();
-      const elbow = shoulder.clone().addScaledVector(reach, along).addScaledVector(pole, out);
+      // the forearm carries straight on from the hand, bending no more than a wrist comfortably does
+      const along = new THREE.Vector3(0, 0, 1).applyQuaternion(arm.hand.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      // where the elbow would like to hang: down by your side, a little outwards
+      const want = shoulder.clone().addScaledVector(up, -0.24).addScaledVector(side, arm.side * 0.07).sub(wrist).normalize();
+      const angle = along.angleTo(want);
+      const bend = new THREE.Quaternion().setFromUnitVectors(along, want);
+      const dir = along.clone().applyQuaternion(new THREE.Quaternion().slerp(bend, angle > 0.6 ? 0.6 / angle : 1));
+      const elbow = wrist.clone().addScaledVector(dir, 0.27);
+      const upperLength = elbow.distanceTo(shoulder);
+      if (upperLength > 0.42) elbow.sub(shoulder).multiplyScalar(0.42 / upperLength).add(shoulder);
       place(arm.upper, shoulder, elbow);
       place(arm.fore, elbow, wrist);
     });
@@ -841,7 +843,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     g.fillText('HP ' + Math.max(0, Math.round(me.hp)) + (this.save.armor ? '  + ARMOR' : ''), 12, 30);
     g.fillText('WIN STREAK ' + this.save.winStreak, 12, 112);
     g.fillText('LV ' + this.level() + '  XP ' + this.save.xp % 100 + '/100', 12, 188);
-    g.fillText(AMMO[this.save.ammoType].name, 12, 218);
+    g.fillText(AMMO[this.save.ammoType].name + (RIFLES[this.save.rifle].auto ? (this.save.semi ? '  SEMI' : '  AUTO') : ''), 12, 218);
     const secs = this.phase === 'prep' ? this.prepLeft : this.inArena ? Math.floor((performance.now() - this.roundStart) / 1000) : 0;
     const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
     const f = this.el.camera ? this.el.camera.getWorldDirection(new THREE.Vector3()) : { x: 0, z: -1 };
@@ -1386,6 +1388,20 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     return true;
   },
 
+  // are you standing by a wall screen or button? (looked up a few times a second)
+  nearScreen: function (time) {
+    if (time - (this.nearAt || 0) < 150) return this.isNear;
+    this.nearAt = time;
+    const head = this.el.camera.getWorldPosition(new THREE.Vector3()), at = new THREE.Vector3();
+    const here = EXTRAS.room(head.x, head.z);
+    this.isNear = this.buttons.some(b => {
+      if (b.inMenu || !b.mesh.visible) return false;
+      b.mesh.getWorldPosition(at);
+      return at.distanceTo(head) < 2.8 && (!this.inLobby || EXTRAS.room(at.x, at.z) === here);
+    });
+    return this.isNear;
+  },
+
   // a control dips and glows for a moment when you press it
   pressed: function (mesh) {
     if (mesh.userData.down || !mesh.visible) return;
@@ -1409,7 +1425,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (now < this.ready) return;
     if (!this.chambered || this.pull > 0.005 || this.boltBy) { if (!repeat) this.gunSound('dry', 0.5, 700); this.autoHeld = false; this.status(); return; }
     const r = RIFLES[this.save.rifle];
-    this.ready = now + r.reload * 1000;
+    // automatic fire keeps its own beat, so the rate does not sag with the headset's frame rate
+    this.ready = (repeat && now - this.ready < 30 ? this.ready : now) + r.reload * 1000;
     this.ammo--;
     this.chambered = !r.bolt && this.magIn && this.ammo > 0;
     if (!r.bolt && this.magIn && this.ammo <= 0) { this.locked = true; this.extracted = true; }
@@ -1422,7 +1439,6 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       BOTS.noise(at.x + off.x, at.z + off.z, muzzle && muzzle.quiet ? 20 : 95, this.me);
     }
     SFX.shot(this, this.save.rifle, muzzle && muzzle.quiet);
-    this.pulse('main', 1, 90);
     this.recoil();
     this.fx.cancelInspect();          // aim from the rifle's real position
     this.status();
@@ -1476,9 +1492,47 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     });
   },
 
+  // a few specks kicked up where a round strikes. Eight sets, reused, so it costs next to nothing
+  puff: function (at) {
+    if (!this.puffs) {
+      this.puffs = Array.from({ length: 8 }, () => {
+        const g = new THREE.BufferGeometry(), v = [], p = new Float32Array(14 * 3);
+        for (let i = 0; i < 14; i++) v.push(new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(2.4));
+        g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+        const points = new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfd5da', size: 0.05, transparent: true, depthWrite: false }));
+        points.visible = false;
+        points.frustumCulled = false;
+        this.el.object3D.add(points);
+        return { points: points, v: v, age: 1 };
+      });
+    }
+    const puff = this.puffs[this.puffNext = ((this.puffNext || 0) + 1) % 8];
+    puff.age = 0;
+    puff.points.position.copy(at);
+    puff.points.visible = true;
+    const far = this.el.camera.getWorldPosition(new THREE.Vector3()).distanceTo(at);
+    if (this.save.sound && SFX.ctx && far < 60) {
+      SFX.play(this, SFX.render('impact', 0.16, (t, n, f) => f(1800) * 2.5 * Math.exp(-t * 40) + n() * 0.25 * Math.exp(-t * 120)), Math.min(0.5, 3 / (4 + far)), 0.85 + Math.random() * 0.3);
+    }
+  },
+
+  puffTick: function (dt) {
+    if (!this.puffs) return;
+    this.puffs.forEach(puff => {
+      if (!puff.points.visible) return;
+      puff.age += dt;
+      const p = puff.points.geometry.attributes.position, t = puff.age;
+      puff.v.forEach((v, i) => p.setXYZ(i, v.x * t * 0.5, v.y * t * 0.5 - 2.2 * t * t, v.z * t * 0.5));
+      p.needsUpdate = true;
+      puff.points.material.opacity = Math.max(0, 1 - t / 0.45);
+      if (t > 0.45) puff.points.visible = false;
+    });
+  },
+
   impact: function (bl, hit) {
     const inside = (o, root) => { while (o) { if (o === root) return true; o = o.parent; } return false; };
     if (bl.practice) {
+      this.puff(hit.point);
       const t = this.targets.find(x => inside(hit.object, x));
       if (t) {
         const d = hit.point.distanceTo(t.position);
@@ -1488,6 +1542,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
     if (!this.playing) return;
     const bot = this.bots.find(b => b.alive && inside(hit.object, b.el.object3D));
+    if (!bot) this.puff(hit.point);
     if (!bot || bot.team === 'blue') return;
     const head = hit.part === 'head';
     const armor = bot.armored && !head && !bl.pierce ? 0.6 : 1;
@@ -1576,7 +1631,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.poseTick(delta);
     this.reloadTick(delta);
     if (this.autoHeld && performance.now() >= this.ready) this.fire(true);
-    document.getElementById('pointer').object3D.visible = (this.menuOpen || !this.inArena) && !this.aiming;
+    document.getElementById('pointer').object3D.visible = !this.aiming && (this.menuOpen || (!this.inArena && this.nearScreen(time)));
 
     if (this.woods) this.ffaTick(time, delta);
     else if (this.playing) BOTS.tick(this, this.field, Math.min(delta, 50) / 1000);
@@ -1585,6 +1640,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.tracerTick(Math.min(delta, 50) / 1000);
 
     this.bulletTick(delta);
+    this.puffTick(Math.min(delta, 50) / 1000);
     this.fx.tick(delta);
     EXTRAS.tick(this);
     SETTINGS.tick(this, time, delta);
@@ -1622,7 +1678,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=17"></script>
+<script src="graphics.js?v=18"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
@@ -1653,7 +1709,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
         </a-entity>
         <a-entity id="magwell" position="0 -0.04 -0.14"></a-entity>
         <a-box id="gunmag" position="0 -0.05 -0.14" width="0.03" height="0.09" depth="0.06" color="#111"></a-box>
-        <a-box id="pointer" position="0 0.035 -3.5" width="0.004" height="0.004" depth="5" color="#6ff" material="shader: flat"></a-box>
+        <a-box id="pointer" position="0 0.035 -1.65" width="0.004" height="0.004" depth="3" color="#6ff" material="shader: flat"></a-box>
       </a-entity>
     </a-entity>
   </a-entity>

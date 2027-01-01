@@ -111,6 +111,22 @@ const SFX = {
     SFX.play(game, buffer, suppressed ? 0.5 : v.gain, 0.97 + Math.random() * 0.06);
   },
 
+  // somebody else firing: the recording of their gun, quieter and duller with distance
+  distant: function (game, i, metres) {
+    const a = SFX.init(), clip = GUN_CLIPS[i + 'shot'];
+    if (!SFX.guns || !clip) return false;
+    if (!game.save.sound) return true;
+    const src = a.createBufferSource(), air = a.createBiquadFilter(), gain = a.createGain();
+    src.buffer = SFX.guns;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    air.type = 'lowpass';
+    air.frequency.value = Math.max(700, 14000 - metres * 150);
+    gain.gain.value = Math.min(0.7, 6 / (7 + metres)) * GUN_LEVEL[i][0];
+    src.connect(air).connect(gain).connect(SFX.ears);
+    src.start(a.currentTime + Math.min(0.35, metres / 343), clip[0], clip[1]);       // sound takes a moment to arrive
+    return true;
+  },
+
   // metal on metal: a few quick ticks
   click: function (game, pitch, level) {
     if (!game.save.sound) return;

@@ -358,7 +358,7 @@ const HANDLING = {
   holdForend: function () {
     const r = RIFLES[this.save.rifle];
     const at = new THREE.Vector3().fromArray(r.support || [0.003, -0.03, -0.3]);
-    let turn = r.supportRot || [0, -1.2, Math.PI];
+    let turn = r.supportRot || [0.45, -0.65, Math.PI];      // wrist low and back, palm under the forend
     if (!r.pistol && ATTACH.on(this, 'grip')) {      // hold the foregrip instead
       const mount = ATTACH.mount(this.save.rifle, 'grip');
       at.set(-0.032, mount[1] - 0.05, mount[2] + 0.015);

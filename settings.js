@@ -6,7 +6,7 @@ const tipBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 
 
 const SETTINGS = {
   defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, tapGrip: false, stick: 1, snap: 30,
-    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0 },
+    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0, haptics: 2, semi: false },
 
   // ---------- menu ----------
   build: function (game) {
@@ -25,6 +25,7 @@ const SETTINGS = {
         [() => 'Stick feel: ' + STICK[sv.stick].name, () => { sv.stick = (sv.stick + 1) % STICK.length; }],
         [() => 'Snap angle: ' + sv.snap, () => { sv.snap = sv.snap === 45 ? 15 : sv.snap + 15; }],
         [() => 'Sound: ' + onoff(sv.sound), () => { sv.sound = !sv.sound; }],
+        [() => 'Gun vibration: ' + ['Off', 'Soft', 'Full'][sv.haptics], () => { sv.haptics = (sv.haptics + 1) % 3; }],
         [() => 'Back to bunker', () => { game.toggleMenu(); game.leave(); }]
       ],
       HANDS: [
@@ -67,7 +68,7 @@ const SETTINGS = {
       b.page = name;
       return b;
     });
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 7; k++) {
       slots.push(game.button(game.menu, k % 2 ? 0.42 : -0.42, -0.08 - 0.26 * Math.floor(k / 2), 0, 0.8, 0.22, '', () => {
         const item = pages[game.menuPage][k];
         if (!item) return;

@@ -365,7 +365,8 @@ const FFA = {
     (this.botTracers = this.botTracers || []).push({ line: line, life: 0.09 });
     // the crack of it, quieter with distance, so you can tell how close the fight is
     const ears = this.el.camera.getWorldPosition(new THREE.Vector3()).distanceTo(from);
-    if (this.save.sound && SFX.ctx && ears < 110) {
+    const theirs = b.el.object3D.children[0].userData.soldier[0] % 2 ? 7 : 1;       // carbine or long rifle, as they are holding
+    if (this.save.sound && SFX.ctx && ears < 140 && !SFX.distant(this, theirs, ears)) {
       const buffer = SFX.render('botshot', 0.5, (t, n, f) => n() * 0.8 * Math.exp(-t * 90) + f(700) * 2.4 * Math.exp(-t * 11) + Math.sin(6.28 * 70 * t) * 0.5 * Math.exp(-t * 14));
       SFX.play(this, buffer, Math.min(0.6, 5 / (6 + ears)), Math.max(0.6, 1.1 - ears / 220));
     }

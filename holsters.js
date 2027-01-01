@@ -37,8 +37,19 @@ const HOLSTERS = {
         if ((side === 'left') === !!this.save.lefty) this.turn(e.detail.x);
         else this.stick = { x: e.detail.x, y: e.detail.y };
       });
-      pads[side].addEventListener('thumbstickdown', () => { if ((side === 'left') === !!this.save.lefty) ATTACH.toggle(this); else SETTINGS.cycleStance(this); });
+      pads[side].addEventListener('thumbstickdown', () => { if ((side === 'left') !== !!this.save.lefty) SETTINGS.cycleStance(this); else if (this.gunOut && RIFLES[this.save.rifle].auto) this.selectFire(); else ATTACH.toggle(this); });
     });
+  },
+
+  // the fire selector: one buzz for single shots, two for automatic
+  selectFire: function () {
+    this.save.semi = !this.save.semi;
+    this.autoHeld = false;
+    this.store();
+    this.click(this.save.semi ? 700 : 1100);
+    this.pulse('main', 0.5, 35);
+    if (!this.save.semi) setTimeout(() => this.pulse('main', 0.5, 35), 90);
+    this.wrist();
   },
 
   roleEl: function (side) { return side === this.gunHand ? this.rightEl : this.leftEl; },

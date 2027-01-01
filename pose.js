@@ -5,16 +5,16 @@
 
 // one line per gun, in the same order as RIFLES.
 // back: kick toward you (m). rise: muzzle climb (radians). side, twist: random jump. snap: how fast it
-// comes back (higher is quicker). lag: how long it takes to catch your hand when held in one hand (s).
+// comes back (higher is quicker). buzz: controller strength and length (ms). lag: how long it takes to catch your hand when held in one hand (s).
 const FEEL = [
-  { back: 0.055, rise: 0.105, side: 0.012, twist: 0.020, snap: 11, lag: 0.060 },   // AWM, 6.5 kg
-  { back: 0.034, rise: 0.062, side: 0.016, twist: 0.022, snap: 15, lag: 0.040 },   // SVD, 4.3 kg
-  { back: 0.090, rise: 0.150, side: 0.022, twist: 0.040, snap: 8,  lag: 0.095 },   // .50, 13 kg
-  { back: 0.038, rise: 0.078, side: 0.012, twist: 0.018, snap: 16, lag: 0.025 },   // Scout, 3 kg
-  { back: 0.022, rise: 0.115, side: 0.018, twist: 0.028, snap: 24, lag: 0.006 },   // Glock 19, quick and snappy
-  { back: 0.018, rise: 0.150, side: 0.010, twist: 0.016, snap: 18, lag: 0.007 },   // Luger, light toggle flick
-  { back: 0.052, rise: 0.300, side: 0.040, twist: 0.075, snap: 13, lag: 0.022 },   // Desert Eagle, a big heave
-  { back: 0.016, rise: 0.030, side: 0.013, twist: 0.012, snap: 30, lag: 0.022 }    // M4A1, short fast taps
+  { back: 0.055, rise: 0.105, side: 0.012, twist: 0.020, snap: 11, buzz: [1.0, 110], lag: 0.060 },   // AWM, 6.5 kg
+  { back: 0.034, rise: 0.062, side: 0.016, twist: 0.022, snap: 15, buzz: [0.85, 85], lag: 0.040 },   // SVD, 4.3 kg
+  { back: 0.090, rise: 0.150, side: 0.022, twist: 0.040, snap: 8,  buzz: [1.0, 160], lag: 0.095 },   // .50, 13 kg
+  { back: 0.038, rise: 0.078, side: 0.012, twist: 0.018, snap: 16, buzz: [0.75, 80], lag: 0.025 },   // Scout, 3 kg
+  { back: 0.022, rise: 0.115, side: 0.018, twist: 0.028, snap: 24, buzz: [0.6, 45], lag: 0.006 },   // Glock 19, quick and snappy
+  { back: 0.018, rise: 0.150, side: 0.010, twist: 0.016, snap: 18, buzz: [0.5, 60], lag: 0.007 },   // Luger, light toggle flick
+  { back: 0.052, rise: 0.300, side: 0.040, twist: 0.075, snap: 13, buzz: [1.0, 130], lag: 0.022 },   // Desert Eagle, a big heave
+  { back: 0.016, rise: 0.030, side: 0.013, twist: 0.012, snap: 30, buzz: [0.55, 35], lag: 0.022 }    // M4A1, short fast taps
 ];
 
 // the virtual stock: where your shoulder is below and beside your eyes, and how firmly the gun seats
@@ -205,6 +205,11 @@ const POSE = {
     k *= this.stockOn > 0.5 ? 0.45 : this.twoHand ? 0.65 : 1;
     const jolt = (name, peak) => { this.springs[name][1] += peak * feel.snap * 2.4; };
     const any = () => Math.random() * 2 - 1;
+    const strength = [0, 0.5, 1][this.save.haptics] * feel.buzz[0];
+    if (strength) {
+      this.pulse('main', strength, feel.buzz[1]);
+      if (this.twoHand) this.pulse('off', strength * 0.6, feel.buzz[1]);     // your front hand feels it too
+    }
     jolt('back', feel.back * k);
     jolt('rise', feel.rise * k * (0.9 + Math.random() * 0.2));
     jolt('side', feel.side * k * any());
