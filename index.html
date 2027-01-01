@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Snipe Away</title>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+<script src="weapon-fx.js"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -13,11 +14,11 @@ const ARMOR = { price: 200, level: 3, blocks: 0.4 };   // stops 40% of body dama
 // pos/scale fit each model into your hand. muzzle = tip of the barrel.
 const RIFLES = [
   { name: 'Bolt Action', price: 0,   zoom: 8,  reload: 0.6, mag: 5,  bolt: true,  level: 1, damage: 70,  speed: 180, boom: 1800,
-    file: 'Sniper1.glb', scale: 0.159, pos: [0, -0.024, 0.016], muzzle: [0, 0.06, -0.86], eye: [0, 0.084, 0.012] },
+    file: 'AWM.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.85], eye: [0, 0.096, 0.014], knob: [0.07, 0.027, 0.028], furniture: true },
   { name: 'Semi Auto',   price: 100, zoom: 4,  reload: 1.3, mag: 10, bolt: false, level: 2, damage: 50,  speed: 150, boom: 2600,
-    file: 'Sniper2.glb', scale: 0.166, pos: [0, 0.002, 0.066], muzzle: [0, 0.036, -0.79], eye: [0, 0.083, 0.07] },
-  { name: 'Heavy',       price: 300, zoom: 12, reload: 1.5, mag: 3,  bolt: true,  level: 4, damage: 100, speed: 260, boom: 900, tint: '#9b7b4a',
-    file: 'Sniper1.glb', scale: 0.18, pos: [0, -0.022, 0.018], muzzle: [0, 0.075, -0.97], eye: [0, 0.1, 0.013] },
+    file: 'SVD.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.84], eye: [0, 0.096, 0.014], knob: [0.044, 0.034, -0.03], furniture: true },
+  { name: 'Heavy',       price: 300, zoom: 12, reload: 1.5, mag: 3,  bolt: true,  level: 4, damage: 100, speed: 260, boom: 900,
+    file: 'Heavy50.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.965], eye: [0, 0.096, 0.014], knob: [0.07, 0.027, 0.028], furniture: true },
   { name: 'Scout',       price: 150, zoom: 3,  reload: 0.8, mag: 8,  bolt: true,  level: 3, damage: 55,  speed: 200, boom: 3400, tint: '#6b7a4a',
     file: 'Sniper2.glb', scale: 0.15, pos: [0, 0, 0.055], muzzle: [0, 0.032, -0.69], eye: [0, 0.074, 0.055] }
 ];
@@ -469,9 +470,10 @@ AFRAME.registerComponent('game', {
     this.rightEl = $('right');
     this.lens = $('lens').getObject3D('mesh');
     this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
+    this.fx = new WeaponFX(this, $('viz').object3D, this.el.object3D);
     this.models = RIFLES.map((r, i) => {
       const m = gunModel($('models'), r, r.pos.join(' '), '0 90 0');
-      m.addEventListener('model-loaded', e => this.paintGun(e.detail.model, i));
+      m.addEventListener('model-loaded', e => { this.paintGun(e.detail.model, i); this.fx.setModel(i, e.detail.model); });
       return m;
     });
 
@@ -488,6 +490,7 @@ AFRAME.registerComponent('game', {
     this.leftEl.addEventListener('ybuttondown', () => this.toggleMenu());
     this.rightEl.addEventListener('bbuttondown', () => this.eject());
     this.rightEl.addEventListener('triggerdown', () => this.fire());
+    this.rightEl.addEventListener('thumbstickdown', () => this.fx.inspect());
     this.rightEl.addEventListener('abuttondown', () => {
       if (this.inArena) { this.say('Switch guns in the lobby'); return; }
       const owned = this.save.owned;
@@ -706,6 +709,7 @@ AFRAME.registerComponent('game', {
     const tint = SKINS[this.save.skin].color || RIFLES[i].tint;
     model.traverse(o => {
       if (!o.isMesh || o.material.name === 'Black' || o.material.name === 'Glass') return;
+      if (RIFLES[i].furniture && !['Polymer', 'Wood', 'Tan'].includes(o.material.name)) return;
       if (!o.userData.base) o.userData.base = o.material.color.clone();
       if (tint) o.material.color.set(tint); else o.material.color.copy(o.userData.base);
     });
@@ -724,7 +728,7 @@ AFRAME.registerComponent('game', {
     const el = make(this.el, 'entity', { position: `${x} 0 ${z}`, rotation: `0 ${team === 'blue' ? 180 : 0} 0` });
     const body = make(el, 'entity', { 'gltf-model': 'url(Guy.glb)', scale: '0.085 0.085 0.085' });
     body.addEventListener('model-loaded', e => paintGuy(e.detail.model, TEAM_SHIRT[team]));
-    gunModel(el, RIFLES[1], '0.28 1.05 0.15', '0 -90 0');
+    gunModel(el, { file: 'Sniper2.glb', scale: 0.166 }, '0.28 1.05 0.15', '0 -90 0');
     const armored = name === 'Rex' || name === 'Kane';
     if (armored) make(el, 'box', { position: '0 1.3 0.02', width: 0.52, height: 0.55, depth: 0.36, color: '#2f3a26' });
     this.bots.push({ el: el, name: name, team: team, x: x, alive: true, next: 0, kills: 0, deaths: 0, armored: armored });
@@ -939,7 +943,10 @@ AFRAME.registerComponent('game', {
     this.store();
     const r = RIFLES[i];
     this.models.forEach((m, k) => { m.object3D.visible = k === i; });
-    document.getElementById('flash').object3D.position.fromArray(r.muzzle);
+    this.fx.equip(i, r.muzzle);
+    this.knob = r.knob || [0.04, 0.045, 0.02];
+    document.getElementById('bolt').object3D.position.fromArray(this.knob);
+    document.getElementById('boltball').object3D.visible = !r.knob;
     document.getElementById('scope').object3D.position.fromArray(r.eye);
     this.scopeCam.fov = 60 / r.zoom;
     this.scopeCam.updateProjectionMatrix();
@@ -955,7 +962,7 @@ AFRAME.registerComponent('game', {
 
   status: function () {
     const r = RIFLES[this.save.rifle];
-    document.getElementById('gunmag').object3D.visible = this.magIn;
+    document.getElementById('gunmag').object3D.visible = this.magIn && !r.furniture;
     let tip = '';
     if (!this.magIn) tip = 'Left grip at your hip for a mag';
     else if (!this.ammo) tip = 'Empty! B = drop mag';
@@ -1011,26 +1018,31 @@ AFRAME.registerComponent('game', {
     this.magIn = false;
     this.ammo = 0;
     this.chambered = false;
+    this.fx.magazine(false);
     this.click(300);
     this.status();
   },
 
   reloadTick: function () {
     const bolt = document.getElementById('bolt').object3D;
-    bolt.position.z = 0.02;
+    bolt.position.z = this.knob[2];
+    this.fx.pull = 0;
     if (this.holding && this.near('magwell', 0.15)) {
       this.letGo();
       this.magIn = true;
       this.ammo = RIFLES[this.save.rifle].mag;
+      this.fx.magazine(true);
       this.click(500);
       this.status();
     }
     if (this.pull !== null) {
       const moved = this.gun.object3D.worldToLocal(this.handPos()).z - this.pull;
-      bolt.position.z = 0.02 + Math.max(0, Math.min(moved, 0.08));
+      this.fx.pull = Math.max(0, Math.min(moved, 0.08));
+      bolt.position.z = this.knob[2] + this.fx.pull;
       if (moved > 0.06) {
         this.pull = null;
         this.chambered = true;
+        this.fx.chamber();
         this.click(900);
         this.status();
       }
@@ -1101,9 +1113,7 @@ AFRAME.registerComponent('game', {
       this.rightEl.components['tracked-controls'].controller.gamepad.hapticActuators[0].pulse(1, 90);
     } catch (e) {}
     this.gun.object3D.position.z = this.twoHand ? 0.03 : 0.08;   // two hands = less kick
-    const flash = document.getElementById('flash').object3D;
-    flash.visible = true;
-    setTimeout(() => { flash.visible = false; }, 60);
+    this.fx.cancelInspect();          // aim from the rifle's real position
     this.status();
 
     const scope = document.getElementById('scope').object3D;
@@ -1113,6 +1123,7 @@ AFRAME.registerComponent('game', {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffd27a' }));
     this.el.object3D.add(mesh);
     this.bullets.push({ pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena });
+    this.fx.shot(!r.bolt);
   },
 
   // bullets take time to arrive and drop with gravity
@@ -1215,6 +1226,7 @@ AFRAME.registerComponent('game', {
     }
 
     this.bulletTick(delta);
+    this.fx.tick(delta);
     if (time - (this.lastWrist || 0) > 500) {
       this.lastWrist = time;
       this.wrist();
@@ -1227,8 +1239,9 @@ AFRAME.registerComponent('game', {
     const scope = document.getElementById('scope').object3D;
     scope.updateWorldMatrix(true, false);
     const eye = this.el.camera.getWorldPosition(new THREE.Vector3());
-    const close = eye.distanceTo(scope.getWorldPosition(new THREE.Vector3())) < 0.28;
-    this.lens.material.color.set(close ? '#ffffff' : '#050505');
+    const seen = THREE.MathUtils.clamp((0.36 - eye.distanceTo(scope.getWorldPosition(new THREE.Vector3()))) / 0.1, 0, 1);
+    const close = seen > 0;           // the picture fades in as you raise the rifle
+    this.lens.material.color.setScalar(0.002 + seen * 0.998);
     if (!close || this.menuOpen) return;
     scope.getWorldPosition(this.scopeCam.position);
     scope.getWorldQuaternion(this.scopeCam.quaternion);
@@ -1264,6 +1277,7 @@ AFRAME.registerComponent('game', {
 
     <a-entity id="right" meta-touch-controls="hand: right; model: false">
       <a-entity id="gun" rotation="-40 0 0">
+        <a-entity id="viz">
         <a-entity id="models"></a-entity>
         <a-entity id="scope" position="0 0.084 0.012">
           <a-entity position="0 0 0.004">
@@ -1273,12 +1287,12 @@ AFRAME.registerComponent('game', {
             <a-plane width="0.0005" height="0.042" position="0 0 0.0005" color="#000" material="shader: flat"></a-plane>
           </a-entity>
         </a-entity>
+        </a-entity>
         <a-entity id="bolt" position="0.04 0.045 0.02">
-          <a-sphere position="0.02 0 0" radius="0.016" color="#ccc"></a-sphere>
+          <a-sphere id="boltball" position="0.02 0 0" radius="0.016" color="#ccc"></a-sphere>
         </a-entity>
         <a-entity id="magwell" position="0 -0.04 -0.14"></a-entity>
         <a-box id="gunmag" position="0 -0.05 -0.14" width="0.03" height="0.09" depth="0.06" color="#111"></a-box>
-        <a-sphere id="flash" radius="0.05" color="#ffcf4d" material="shader: flat" visible="false"></a-sphere>
         <a-box id="pointer" position="0 0.06 -3.5" width="0.004" height="0.004" depth="5" color="#6ff" material="shader: flat"></a-box>
       </a-entity>
     </a-entity>
