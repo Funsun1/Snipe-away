@@ -808,12 +808,16 @@ AFRAME.registerComponent('game', {
     } else if (!this.magIn && this.handPos().distanceTo(hip) < 0.45) {
       this.holding = true;
       document.getElementById('handmag').object3D.visible = true;
+    } else if (this.handPos().distanceTo(this.gun.object3D.localToWorld(new THREE.Vector3(0, 0.02, -0.36))) < 0.18) {
+      this.twoHand = true;   // steadying the front of the rifle
     }
   },
 
   letGo: function () {
     this.holding = false;
     this.pull = null;
+    this.twoHand = false;
+    if (this.gun) this.gun.object3D.rotation.set(-0.698, 0, 0);
     const mag = document.getElementById('handmag');
     if (mag) mag.object3D.visible = false;
   },
@@ -847,6 +851,18 @@ AFRAME.registerComponent('game', {
         this.status();
       }
     }
+  },
+
+  // with both hands on it, the rifle points from your right hand to your left
+  aimTick: function () {
+    if (!this.twoHand) return;
+    const gun = this.gun.object3D, parent = this.rightEl.object3D;
+    const from = gun.getWorldPosition(new THREE.Vector3());
+    const turn = parent.getWorldQuaternion(new THREE.Quaternion());
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+    const look = new THREE.Matrix4().lookAt(from, this.handPos(), up);
+    gun.quaternion.setFromRotationMatrix(look).premultiply(turn.invert());
+    gun.updateWorldMatrix(false, true);
   },
 
   noise: function (seconds, freq, volume) {
@@ -896,7 +912,7 @@ AFRAME.registerComponent('game', {
     try {
       this.rightEl.components['tracked-controls'].controller.gamepad.hapticActuators[0].pulse(1, 90);
     } catch (e) {}
-    this.gun.object3D.position.z = 0.07;
+    this.gun.object3D.position.z = this.twoHand ? 0.03 : 0.08;   // two hands = less kick
     const flash = document.getElementById('flash').object3D;
     flash.visible = true;
     setTimeout(() => { flash.visible = false; }, 60);
@@ -989,6 +1005,7 @@ AFRAME.registerComponent('game', {
     if (!this.lens) return;
     this.move(delta);
     this.reloadTick();
+    this.aimTick();
     this.gun.object3D.position.z *= 0.85;
     document.getElementById('pointer').object3D.visible = this.menuOpen || !this.inArena;
 
