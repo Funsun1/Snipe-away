@@ -43,11 +43,13 @@ function gunModel(parent, rifle, position, rotation) {
 }
 
 // gives the plain Guy.glb hair, skin, shirt, pants and shoes
+// returns where his right hand is, so the rifle can be put in it
 function paintGuy(model, shirt) {
   model.updateMatrixWorld(true);
   const toModel = model.matrixWorld.clone().invert();
   const colors = [SKIN, HAIR, PANTS, SHOES, shirt].map(c => new THREE.Color(c));
   const [skin, hair, pants, shoes, top] = colors;
+  const handPoints = [];
   model.traverse(o => {
     if (!o.isMesh) return;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -61,6 +63,7 @@ function paintGuy(model, shirt) {
       c.divideScalar(3);
       const h = c.y / 21.6;                       // 0 = feet, 1 = top of head
       const arm = Math.abs(c.x) > (h < 0.5 ? 2.45 : 2.05) && h > 0.38 && h < 0.86;
+      if (arm && c.x < 0) handPoints.push(c.clone());
       let col = skin;
       if (arm) col = h > 0.68 ? top : skin;
       else if (h < 0.05) col = shoes;
@@ -73,19 +76,23 @@ function paintGuy(model, shirt) {
     o.geometry = g;
     o.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   });
+  if (!handPoints.length) return null;
+  const lowest = Math.min(...handPoints.map(p => p.y));
+  const hand = handPoints.filter(p => p.y < lowest + 0.9);
+  return hand.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(hand.length);
 }
 
 // ---------- Rooftop map builder ----------
 // Everything static is merged into a few meshes so the Quest stays fast.
 function Batch() { this.pos = []; this.nor = []; this.col = []; }
 Batch.prototype.add = function (geo, x, y, z, color, ry, rx, rz) {
-  const g = geo.toNonIndexed();
+  const g = geo.index ? geo.toNonIndexed() : geo;
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')),
     new THREE.Vector3(1, 1, 1)));
   const p = g.attributes.position.array, n = g.attributes.normal.array;
   const c = new THREE.Color(color);
-  const shade = 0.93 + Math.random() * 0.12;   // slight weathering
+  const shade = 0.97 + Math.random() * 0.05;
   for (let i = 0; i < p.length; i += 3) {
     this.pos.push(p[i], p[i + 1], p[i + 2]);
     this.nor.push(n[i], n[i + 1], n[i + 2]);
@@ -103,9 +110,17 @@ Batch.prototype.mesh = function (material) {
 function buildMap(scene, game) {
   const lit = new Batch(), glow = new Batch();
   const box = (x, y, z, w, h, d, c, ry, rx, rz) => lit.add(new THREE.BoxGeometry(w, h, d), x, y, z, c, ry, rx, rz);
-  const cyl = (x, y, z, r, h, c, rx, rz, seg) => lit.add(new THREE.CylinderGeometry(r, r, h, seg || 8), x, y, z, c, 0, rx, rz);
-  const cone = (x, y, z, r, h, c) => lit.add(new THREE.ConeGeometry(r, h, 8), x, y, z, c);
+  const cyl = (x, y, z, r, h, c, rx, rz, seg) => lit.add(new THREE.CylinderGeometry(r, r, h, seg || 10), x, y, z, c, 0, rx, rz);
+  const cone = (x, y, z, r, h, c) => lit.add(new THREE.ConeGeometry(r, h, 12), x, y, z, c);
   const lamp = (x, y, z, w, h, d, c) => glow.add(new THREE.BoxGeometry(w, h, d), x, y, z, c);
+  // flat two-sided triangle (a, b, c are [x, y, z])
+  const tri = (a, b, c, color) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, b].flat(), 3));
+    g.setIndex([0, 1, 2, 3, 4, 5]);
+    g.computeVertexNormals();
+    lit.add(g, 0, 0, 0, color);
+  };
   // solid = blocks bullets and walking
   const solid = (x, z, w, h, d) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
@@ -136,186 +151,289 @@ function buildMap(scene, game) {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
-  // ----- props (x, z = where it stands) -----
+  // ----- props (x, z = where it stands). Everything starts at the floor. -----
   const hvac = (x, z) => {
-    box(x, 0.1, z, 2.8, 0.15, 1.3, '#4a4a48');
-    box(x, 0.67, z, 2.6, 1.0, 1.1, '#9a9a92');
+    box(x, 0.1, z, 2.8, 0.2, 1.3, '#3f4143');
+    box(x, 0.68, z, 2.6, 0.98, 1.1, '#b4b7b5');
+    box(x, 1.19, z, 2.68, 0.06, 1.18, '#8d9193');
     [-0.65, 0.65].forEach(o => {
-      cyl(x + o, 1.2, z, 0.4, 0.08, '#55585a', 0, 0, 10);
-      box(x + o, 1.25, z, 0.72, 0.03, 0.08, '#222426');
-      box(x + o, 1.25, z, 0.08, 0.03, 0.72, '#222426');
+      cyl(x + o, 1.27, z, 0.44, 0.1, '#6b7073', 0, 0, 16);
+      cyl(x + o, 1.325, z, 0.36, 0.02, '#1e2022', 0, 0, 16);
+      [0, 0.785, 1.57, 2.355].forEach(a => box(x + o, 1.34, z, 0.74, 0.015, 0.03, '#9a9fa2', a));
+      cyl(x + o, 1.35, z, 0.08, 0.03, '#9a9fa2');
     });
-    for (let i = 0; i < 5; i++) [-0.56, 0.56].forEach(s => box(x, 0.4 + i * 0.13, z + s, 1.8, 0.05, 0.03, '#5f615e'));
-    box(x + 1.1, 0.5, z + 0.57, 0.25, 0.5, 0.04, '#8a4b2a');   // rust
-    solid(x, z, 2.8, 1.25, 1.3);
+    [-1, 1].forEach(s => {
+      for (let i = 0; i < 5; i++) box(x - 0.45, 0.42 + i * 0.13, z + s * 0.56, 1.4, 0.05, 0.025, '#5d6163');
+      box(x + 0.8, 0.68, z + s * 0.56, 0.7, 0.72, 0.025, '#a2a6a5');
+      box(x + 0.55, 0.68, z + s * 0.58, 0.04, 0.16, 0.02, '#333638');
+    });
+    solid(x, z, 2.8, 1.36, 1.3);
   };
   const condenser = (x, z) => {
-    box(x, 0.45, z, 0.9, 0.8, 0.7, '#b5b2a8');
-    cyl(x, 0.87, z, 0.28, 0.05, '#333638', 0, 0, 10);
-    cyl(x + 0.55, 0.25, z, 0.04, 0.5, '#7a4a32');
-    solid(x, z, 0.9, 0.9, 0.7);
+    [-0.32, 0.32].forEach(o => box(x + o, 0.06, z, 0.12, 0.12, 0.74, '#3f4143'));
+    box(x, 0.49, z, 0.9, 0.76, 0.7, '#c4c2b9');
+    cyl(x, 0.89, z, 0.3, 0.05, '#33363a', 0, 0, 16);
+    [0, 1.57].forEach(a => box(x, 0.92, z, 0.6, 0.015, 0.03, '#8f9395', a));
+    for (let i = 0; i < 6; i++) [-0.355, 0.355].forEach(s => box(x, 0.22 + i * 0.11, z + s, 0.74, 0.035, 0.015, '#6f7375'));
+    box(x + 0.515, 0.5, z, 0.16, 0.07, 0.07, '#9a5f3c');     // pipe out of the side...
+    box(x + 0.56, 0.27, z, 0.07, 0.53, 0.07, '#9a5f3c');     // ...and down into the roof
+    solid(x, z, 0.9, 0.95, 0.7);
   };
-  const duct = (x, z, len) => {   // runs along z
-    box(x, 0.6, z, 0.6, 0.45, len, '#8f969a');
-    for (let o = -len / 2; o <= len / 2; o += 1.5) {
-      box(x, 0.6, z + o, 0.68, 0.53, 0.07, '#6d7478');
-      box(x, 0.2, z + o, 0.1, 0.4, 0.1, '#444');
+  const duct = (x, z, len) => {   // runs along z, both ends drop into the roof
+    box(x, 0.62, z, 0.6, 0.45, len, '#a4abaf');
+    [-1, 1].forEach(e => {
+      box(x, 0.43, z + e * (len / 2 + 0.22), 0.66, 0.86, 0.46, '#a4abaf');
+      box(x, 0.06, z + e * (len / 2 + 0.22), 0.8, 0.12, 0.6, '#5b5f62');
+    });
+    for (let o = -len / 2 + 0.5; o < len / 2; o += 1.5) {
+      box(x, 0.62, z + o, 0.68, 0.53, 0.07, '#747b7f');
+      box(x, 0.2, z + o, 0.12, 0.4, 0.07, '#45484a');
+      box(x, 0.04, z + o, 0.5, 0.08, 0.16, '#45484a');
     }
-    box(x, 0.4, z + len / 2 + 0.2, 0.6, 0.85, 0.5, '#8f969a');
-    solid(x, z, 0.7, 0.85, len + 0.4);
+    solid(x, z, 0.7, 0.9, len + 0.9);
   };
-  const fan = (x, z) => { cyl(x, 0.25, z, 0.22, 0.5, '#7d8286'); cyl(x, 0.56, z, 0.34, 0.14, '#a2a6a8'); cone(x, 0.7, z, 0.34, 0.16, '#8a8e90'); };
-  const pipe = (x, z, h) => { cyl(x, h / 2, z, 0.09, h, '#5d6265'); cone(x, h + 0.08, z, 0.18, 0.14, '#44484a'); };
+  const fan = (x, z) => {
+    box(x, 0.05, z, 0.65, 0.1, 0.65, '#5b5f62');
+    cyl(x, 0.33, z, 0.22, 0.48, '#8b9194');
+    cyl(x, 0.63, z, 0.34, 0.14, '#b3b8ba', 0, 0, 14);
+    cone(x, 0.78, z, 0.36, 0.16, '#969b9e');
+  };
+  const pipe = (x, z, h) => {
+    cyl(x, 0.05, z, 0.18, 0.1, '#3f4143');
+    cyl(x, h / 2, z, 0.09, h, '#6d7376');
+    cone(x, h + 0.06, z, 0.19, 0.14, '#4a4f52');
+  };
   const chimney = (x, z) => {
-    box(x, 0.8, z, 0.9, 1.6, 0.9, '#7d4536');
-    box(x, 1.64, z, 1.05, 0.12, 1.05, '#8d8880');
-    cyl(x - 0.2, 1.9, z, 0.13, 0.45, '#2f2f30');
-    cyl(x + 0.2, 1.85, z, 0.13, 0.35, '#2f2f30');
+    box(x, 0.8, z, 0.9, 1.6, 0.9, '#8a4c3c');
+    for (let y = 0.2; y < 1.6; y += 0.2) box(x, y, z, 0.91, 0.025, 0.91, '#a88a7c');
+    box(x, 1.66, z, 1.06, 0.12, 1.06, '#a8a299');
+    [-0.2, 0.2].forEach(o => {
+      cyl(x + o, 1.9, z, 0.13, 0.4, '#a85c40');
+      cyl(x + o, 2.12, z, 0.155, 0.06, '#2f2f30');
+    });
     solid(x, z, 0.9, 1.7, 0.9);
   };
   const tank = (x, z) => {
-    [-1, 1].forEach(a => [-1, 1].forEach(b => { box(x + a * 1.1, 1.5, z + b * 1.1, 0.18, 3, 0.18, '#3d302a'); }));
+    [-1, 1].forEach(a => [-1, 1].forEach(b => {
+      box(x + a * 1.1, 1.5, z + b * 1.1, 0.18, 3, 0.18, '#43342d');
+      box(x + a * 1.1, 0.05, z + b * 1.1, 0.42, 0.1, 0.42, '#3f4143');
+    }));
     [-1, 1].forEach(a => {
-      box(x + a * 1.1, 1.5, z, 0.07, 0.07, 3.4, '#3d302a', 0, 0.87);
-      box(x, 1.5, z + a * 1.1, 3.4, 0.07, 0.07, '#3d302a', 0, 0, 0.87);
+      [-0.87, 0.87].forEach(t => {
+        box(x + a * 1.1, 1.5, z, 0.07, 0.07, 3.35, '#43342d', 0, t);
+        box(x, 1.5, z + a * 1.1, 3.35, 0.07, 0.07, '#43342d', 0, 0, t);
+      });
     });
-    cyl(x, 4.4, z, 1.6, 2.8, '#7b5a42', 0, 0, 12);
-    [3.4, 4.4, 5.4].forEach(y => cyl(x, y, z, 1.63, 0.08, '#3a3430', 0, 0, 12));
-    cone(x, 6.3, z, 1.75, 1.0, '#4c4540');
+    box(x, 3.02, z, 2.7, 0.14, 2.7, '#43342d');
+    cyl(x, 4.45, z, 1.6, 2.75, '#8a6548', 0, 0, 20);
+    [3.4, 4.1, 4.8, 5.5].forEach(y => cyl(x, y, z, 1.625, 0.08, '#37302b', 0, 0, 20));
+    lit.add(new THREE.ConeGeometry(1.78, 1.0, 20), x, 6.32, z, '#55504c');
+    [-0.25, 0.25].forEach(o => {                      // ladder, floor to top
+      box(x + 1.65, 2.9, z + o, 0.07, 5.8, 0.05, '#2e3032');
+      [0.05, 3.02, 5.5].forEach(y => box(x + 1.5, y, z + o, 0.34, 0.05, 0.05, '#2e3032'));
+    });
+    for (let y = 0.35; y < 5.8; y += 0.35) box(x + 1.65, y, z, 0.035, 0.035, 0.5, '#2e3032');
     solid(x, z, 2.5, 3, 2.5);
   };
   const stairs = (x, z, s, number) => {   // access door faces the other team
-    const f = z - s * 1.56;
-    box(x, 1.4, z, 3, 2.8, 3, '#80594a');
-    box(x, 2.86, z, 3.25, 0.14, 3.25, '#8d8880');
-    box(x - 0.4, 1.05, f + s * 0.03, 1.0, 2.1, 0.08, '#3f5c47');
-    box(x - 0.08, 1.05, f, 0.06, 0.25, 0.06, '#c9c3b0');
-    lamp(x - 0.4, 2.65, f, 0.25, 0.12, 0.12, '#ffd28a');
+    const wall = z - s * 1.5;             // front face of the little building
+    box(x, 1.4, z, 3, 2.8, 3, '#8a5f50');
+    box(x, 0.1, z, 3.12, 0.2, 3.12, '#6d6962');
+    box(x, 2.87, z, 3.3, 0.16, 3.3, '#a8a299');
+    box(x - 0.4, 1.12, wall - s * 0.015, 1.16, 2.24, 0.03, '#b7b2a6');   // frame
+    box(x - 0.4, 1.06, wall - s * 0.035, 1.0, 2.1, 0.03, '#46684f');     // door
+    box(x - 0.08, 1.05, wall - s * 0.065, 0.06, 0.25, 0.04, '#d6d0bd');  // handle
+    box(x - 0.4, 2.65, wall - s * 0.04, 0.34, 0.18, 0.08, '#2e3032');
+    lamp(x - 0.4, 2.65, wall - s * 0.09, 0.26, 0.11, 0.02, '#ffd28a');
     const ry = s > 0 ? Math.PI : 0;
-    sign('EXIT', '#14602f', '#e8ffe8', x - 0.4, 2.35, f - s * 0.01, 0.65, 0.24, ry);
-    sign(number, '#26282b', '#d8d2c0', x + 0.85, 2.0, f - s * 0.01, 0.8, 0.6, ry);
-    solid(x, z, 3, 2.9, 3);
+    sign('EXIT', '#14602f', '#e8ffe8', x - 0.4, 2.4, wall - s * 0.006, 0.65, 0.24, ry);
+    sign(number, '#26282b', '#d8d2c0', x + 0.85, 2.0, wall - s * 0.006, 0.8, 0.6, ry);
+    solid(x, z, 3.1, 2.95, 3.1);
   };
   const elevator = (x, z) => {
-    box(x, 1.7, z, 3.4, 3.4, 4, '#8a857c');
-    box(x, 3.46, z, 3.65, 0.14, 4.25, '#5b5853');
-    for (let i = 0; i < 6; i++) box(x - 1.72, 1.6 + i * 0.18, z, 0.04, 0.08, 1.2, '#3a3a3a');
-    box(x - 1.72, 0.9, z + 1.3, 0.03, 1.4, 0.35, '#7a4a32');
-    cyl(x, 3.8, z, 0.5, 0.55, '#6d7478');
-    solid(x, z, 3.4, 3.4, 4);
+    box(x, 1.7, z, 3.4, 3.4, 4, '#99948a');
+    box(x, 0.1, z, 3.52, 0.2, 4.12, '#6d6962');
+    box(x, 3.47, z, 3.65, 0.14, 4.25, '#66625c');
+    box(x - 1.71, 1.9, z - 0.4, 0.03, 1.2, 1.3, '#565a5c');
+    for (let i = 0; i < 6; i++) box(x - 1.735, 1.45 + i * 0.18, z - 0.4, 0.03, 0.08, 1.15, '#2f3133');
+    box(x - 1.715, 1.1, z + 1.2, 0.03, 2.2, 0.9, '#5d6b73');
+    box(x - 1.745, 1.1, z + 0.9, 0.04, 0.2, 0.06, '#d6d0bd');
+    cyl(x, 3.66, z, 0.6, 0.26, '#7d8488', 0, 0, 16);
+    cone(x, 3.9, z, 0.7, 0.24, '#969b9e');
+    solid(x, z, 3.5, 3.45, 4.1);
   };
   const skylight = (x, z) => {
-    box(x, 0.2, z, 2.4, 0.4, 1.8, '#77736b');
-    box(x, 0.58, z - 0.4, 2.2, 0.06, 0.95, '#4d6b78', 0, -0.42);
-    box(x, 0.58, z + 0.4, 2.2, 0.06, 0.95, '#4d6b78', 0, 0.42);
-    [-1.1, -0.37, 0.37, 1.1].forEach(o => { box(x + o, 0.62, z - 0.4, 0.06, 0.07, 0.97, '#b8b5aa', 0, -0.42); box(x + o, 0.62, z + 0.4, 0.06, 0.07, 0.97, '#b8b5aa', 0, 0.42); });
-    solid(x, z, 2.4, 0.75, 1.8);
+    box(x, 0.2, z, 2.4, 0.4, 1.8, '#8a867d');
+    [-1, 1].forEach(a => {
+      box(x, 0.59, z + a * 0.43, 2.3, 0.05, 0.96, '#5a8090', 0, a * 0.42);
+      [-1.14, -0.38, 0.38, 1.14].forEach(o => box(x + o, 0.61, z + a * 0.43, 0.06, 0.07, 0.98, '#c7c4b9', 0, a * 0.42));
+      tri([x + a * 1.14, 0.39, z - 0.86], [x + a * 1.14, 0.39, z + 0.86], [x + a * 1.14, 0.78, z], '#4d6b78');
+    });
+    box(x, 0.8, z, 2.34, 0.07, 0.1, '#c7c4b9');
+    solid(x, z, 2.4, 0.83, 1.8);
   };
   const solar = (x, z, s) => {
-    box(x, 0.62, z, 2.2, 0.06, 1.3, '#1d2f55', 0, s * 0.45);
-    box(x, 0.66, z, 2.24, 0.01, 0.04, '#aab4c0', 0, s * 0.45);
-    [-0.55, 0, 0.55].forEach(o => box(x + o, 0.66, z, 0.03, 0.01, 1.3, '#aab4c0', 0, s * 0.45));
-    [-0.9, 0.9].forEach(o => { box(x + o, 0.45, z + s * 0.4, 0.07, 0.9, 0.07, '#666'); box(x + o, 0.18, z - s * 0.4, 0.07, 0.36, 0.07, '#666'); });
+    const tilt = -s * 0.4;
+    box(x, 0.62, z, 2.2, 0.06, 1.3, '#b8c0ca', 0, tilt);
+    box(x, 0.65, z, 2.1, 0.02, 1.22, '#1d3261', 0, tilt);
+    [-0.53, 0, 0.53].forEach(o => box(x + o, 0.662, z, 0.02, 0.008, 1.22, '#8493ab', 0, tilt));
+    [-0.9, 0.9].forEach(o => {
+      box(x + o, 0.39, z + s * 0.41, 0.07, 0.78, 0.07, '#5b5f62');
+      box(x + o, 0.22, z - s * 0.41, 0.07, 0.44, 0.07, '#5b5f62');
+      box(x + o, 0.03, z, 0.14, 0.06, 1.1, '#45484a');
+    });
     solid(x, z, 2.2, 0.9, 1.3);
   };
   const dish = (x, z, s) => {
-    cyl(x, 0.6, z, 0.06, 1.2, '#55585a');
-    lit.add(new THREE.SphereGeometry(0.7, 10, 4, 0, Math.PI * 2, 0, 0.9), x, 1.8, z, '#cfcbc0', 0, Math.PI + s * -0.8);
-    box(x, 1.5, z - s * 0.5, 0.05, 0.05, 0.7, '#333');
+    const rx = -s * 1.1;                  // points at the other team, tipped up
+    const ay = Math.cos(1.1), az = -s * Math.sin(1.1);
+    const at = d => [x, 1.5 + ay * d, z + az * d];
+    box(x, 0.05, z, 0.6, 0.1, 0.6, '#45484a');
+    cyl(x, 0.78, z, 0.06, 1.46, '#6a6e70');
+    box(x, 1.5, z, 0.18, 0.18, 0.18, '#45484a');
+    cyl(...at(0.12), 0.65, 0.07, '#d8d5cb', rx, 0, 20);
+    cyl(...at(0.4), 0.018, 0.52, '#45484a', rx);
+    cyl(...at(0.68), 0.07, 0.1, '#2e3032', rx);
   };
   const antenna = (x, z) => {
-    cyl(x, 2.5, z, 0.07, 5, '#6a6e70', 0, 0, 5);
-    [2.8, 3.6, 4.4].forEach((y, i) => box(x, y, z, 1.4 - i * 0.35, 0.05, 0.05, '#6a6e70'));
-    lamp(x, 5.05, z, 0.12, 0.12, 0.12, '#ff3b30');
+    box(x, 0.08, z, 0.6, 0.16, 0.6, '#5b5f62');
+    cyl(x, 2.55, z, 0.07, 4.9, '#7b8083');
+    [2.8, 3.6, 4.4].forEach((y, i) => box(x, y, z, 1.4 - i * 0.35, 0.05, 0.05, '#7b8083'));
+    lamp(x, 5.06, z, 0.12, 0.12, 0.12, '#ff3b30');
   };
   const cabinet = (x, z) => {
-    box(x, 0.75, z, 1.0, 1.5, 0.5, '#6f7a6a');
-    box(x, 0.75, z, 0.03, 1.4, 0.54, '#3f463c');
-    box(x - 0.1, 0.8, z, 0.05, 0.18, 0.56, '#222');
-    cyl(x + 0.6, 0.5, z, 0.04, 1, '#333');
-    sign('DANGER HIGH VOLTAGE', '#e0b316', '#111111', x, 1.25, z + (z > 0 ? -0.26 : 0.26), 0.85, 0.22, z > 0 ? Math.PI : 0);
-    solid(x, z, 1.0, 1.5, 0.5);
+    const f = z > 0 ? -1 : 1;             // which way the front faces
+    box(x, 0.06, z, 1.1, 0.12, 0.6, '#45484a');
+    box(x, 0.8, z, 1.0, 1.4, 0.5, '#7b8874');
+    box(x, 1.53, z, 1.08, 0.06, 0.58, '#5c6657');
+    box(x, 0.8, z + f * 0.252, 0.03, 1.3, 0.01, '#3f463c');
+    [-0.1, 0.1].forEach(o => box(x + o, 0.8, z + f * 0.27, 0.04, 0.18, 0.04, '#222426'));
+    sign('HIGH VOLTAGE', '#e0b316', '#111111', x, 1.27, z + f * 0.262, 0.8, 0.2, z > 0 ? Math.PI : 0);
+    solid(x, z, 1.1, 1.56, 0.6);
   };
   const generator = (x, z) => {
-    box(x, 0.12, z, 2.2, 0.2, 1.1, '#2b2b2b');
-    box(x - 0.3, 0.72, z, 1.5, 1.0, 1.0, '#b08a2e');
-    box(x + 0.75, 0.6, z, 0.5, 0.75, 0.9, '#4a4d4f');
-    cyl(x - 0.7, 1.45, z, 0.08, 0.5, '#222');
-    box(x + 0.1, 0.75, z, 0.4, 0.35, 1.03, '#2e3032');
-    solid(x, z, 2.2, 1.25, 1.1);
+    box(x, 0.12, z, 2.2, 0.24, 1.1, '#2b2d2f');
+    box(x - 0.3, 0.74, z, 1.5, 1.0, 1.0, '#c29a32');
+    box(x - 0.3, 1.27, z, 1.56, 0.06, 1.06, '#8f7227');
+    box(x + 0.72, 0.62, z, 0.56, 0.76, 0.9, '#55595b');
+    for (let i = 0; i < 5; i++) box(x - 0.55, 0.5 + i * 0.12, z, 0.7, 0.05, 1.02, '#2e3032');
+    cyl(x - 0.75, 1.52, z, 0.08, 0.46, '#2b2d2f');
+    cyl(x - 0.75, 1.76, z, 0.11, 0.05, '#2b2d2f');
+    solid(x, z, 2.2, 1.3, 1.1);
   };
-  const barrel = (x, z, c) => { cyl(x, 0.5, z, 0.35, 1, c, 0, 0, 10); [0.2, 0.8].forEach(y => cyl(x, y, z, 0.37, 0.07, '#3a3a3a', 0, 0, 10)); solid(x, z, 0.7, 1, 0.7); };
-  const crate = (x, z, size, y) => {
-    const h = y || 0;
-    box(x, h + size / 2, z, size, size, size, '#8a6a41');
-    [0.08, size - 0.08].forEach(e => box(x, h + e, z, size + 0.04, 0.1, size + 0.04, '#5e4529'));
-    if (!h) solid(x, z, size, size, size);
+  const barrel = (x, z, c) => {
+    cyl(x, 0.5, z, 0.35, 1, c, 0, 0, 16);
+    [0.04, 0.34, 0.66, 0.98].forEach(y => cyl(x, y, z, 0.37, 0.05, '#3a3c3e', 0, 0, 16));
+    cyl(x + 0.16, 1.015, z, 0.06, 0.03, '#b8b5aa');
+    solid(x, z, 0.74, 1.03, 0.74);
   };
-  const pallet = (x, z, ry) => { [0.04, 0.2].forEach(y => [-0.45, -0.15, 0.15, 0.45].forEach(o => box(x + o * Math.cos(ry), y, z - o * Math.sin(ry), 0.22, 0.05, 1.0, '#9a7a50', ry))); box(x, 0.12, z, 1.1, 0.1, 0.12, '#6b5336', ry); };
-  const carton = (x, z) => { box(x, 0.22, z, 0.6, 0.44, 0.45, '#a9845a', 0.3); box(x, 0.445, z, 0.1, 0.01, 0.46, '#d0b98a', 0.3); box(x + 0.1, 0.58, z, 0.4, 0.28, 0.35, '#b08c62', -0.4); };
-  const bin = (x, z) => { box(x, 0.55, z, 0.7, 1.05, 0.7, '#2f4a3a'); box(x, 1.12, z, 0.78, 0.1, 0.78, '#1f3127'); solid(x, z, 0.7, 1.15, 0.7); };
-  const toolbox = (x, z) => { box(x, 0.15, z, 0.6, 0.28, 0.3, '#a3322a'); box(x, 0.37, z, 0.3, 0.04, 0.06, '#222'); box(x + 0.6, 0.04, z + 0.2, 0.5, 0.05, 0.08, '#999', 0.7); cyl(x - 0.6, 0.18, z, 0.18, 0.35, '#3d5f8a'); };
-  const camera = (x, z, s) => { cyl(x, 1.3, z, 0.04, 2.6, '#444'); box(x, 2.65, z - s * 0.12, 0.18, 0.16, 0.38, '#d5d2c8', 0, s * -0.25); lamp(x, 2.61, z - s * 0.33, 0.05, 0.05, 0.03, '#ff3030'); };
-  const utilityLight = (x, z) => { cyl(x, 1.4, z, 0.05, 2.8, '#3a3a3a'); box(x, 2.85, z, 0.4, 0.12, 0.25, '#2a2a2a'); lamp(x, 2.77, z, 0.32, 0.04, 0.2, '#ffd9a0'); };
+  const crate = (x, z, size) => {
+    const half = size / 2, edge = half - 0.04, brace = (size - 0.16) * 1.38;
+    box(x, half, z, size, size, size, '#a17c4c');
+    [-1, 1].forEach(a => [-1, 1].forEach(b => {
+      box(x + a * edge, half, z + b * edge, 0.1, size + 0.02, 0.1, '#6b4f2e');
+      [0.05, size - 0.04].forEach(y => {
+        box(x, y, z + b * edge, size, 0.1, 0.1, '#6b4f2e');
+        box(x + a * edge, y, z, 0.1, 0.1, size, '#6b4f2e');
+      });
+    }));
+    [-1, 1].forEach(a => {
+      box(x, half, z + a * (half + 0.01), brace, 0.08, 0.02, '#7d5d37', 0, 0, a * 0.785);
+      box(x + a * (half + 0.01), half, z, 0.02, 0.08, brace, '#7d5d37', 0, a * 0.785);
+    });
+    solid(x, z, size, size, size);
+  };
+  const pallet = (x, z) => {
+    [-0.45, 0, 0.45].forEach(o => {
+      box(x, 0.035, z + o, 1.1, 0.03, 0.14, '#9a7a50');
+      [-0.48, 0, 0.48].forEach(a => box(x + a, 0.1, z + o, 0.14, 0.1, 0.14, '#6b5336'));
+    });
+    [-0.48, -0.24, 0, 0.24, 0.48].forEach(a => box(x + a, 0.17, z, 0.18, 0.04, 1.04, '#ad8c5e'));
+  };
+  const carton = (x, z) => {
+    const one = (y, w, h, d) => {
+      box(x, y + h / 2, z, w, h, d, '#b08b5f');
+      box(x, y + h + 0.002, z, 0.09, 0.006, d + 0.005, '#d9c394');
+    };
+    one(0.02, 0.62, 0.42, 0.48);
+    one(0.445, 0.4, 0.28, 0.36);
+    solid(x, z, 0.62, 0.73, 0.48);
+  };
+  const bin = (x, z) => {
+    box(x, 0.55, z, 0.7, 1.05, 0.7, '#37574a');
+    box(x, 1.12, z, 0.78, 0.1, 0.78, '#233a30');
+    box(x, 1.19, z, 0.3, 0.05, 0.07, '#16241e');
+    solid(x, z, 0.7, 1.2, 0.7);
+  };
+  const toolbox = (x, z) => {
+    box(x, 0.16, z, 0.6, 0.28, 0.3, '#b23a30');
+    box(x, 0.31, z, 0.62, 0.03, 0.32, '#7d2620');
+    [-0.14, 0.14].forEach(o => box(x + o, 0.36, z, 0.03, 0.08, 0.04, '#222426'));
+    box(x, 0.41, z, 0.31, 0.03, 0.04, '#222426');
+  };
+  const camera = (x, z, s) => {
+    box(x, 0.06, z, 0.4, 0.12, 0.4, '#45484a');
+    cyl(x, 1.34, z, 0.045, 2.56, '#55595b');
+    box(x, 2.66, z - s * 0.1, 0.18, 0.16, 0.4, '#dedbd1');
+    box(x, 2.75, z - s * 0.13, 0.22, 0.03, 0.46, '#9a978e');
+    lamp(x, 2.66, z - s * 0.305, 0.08, 0.08, 0.012, '#ff3030');
+  };
+  const utilityLight = (x, z) => {
+    box(x, 0.06, z, 0.4, 0.12, 0.4, '#45484a');
+    cyl(x, 1.45, z, 0.05, 2.8, '#45484a');
+    box(x, 2.89, z, 0.44, 0.14, 0.28, '#2e3032');
+    lamp(x, 2.81, z, 0.34, 0.025, 0.2, '#ffd9a0');
+  };
 
   // ----- the two roofs: s = 1 is your side, -1 is the enemy side -----
   [1, -1].forEach(s => {
     const Z = d => s * d;
     // building under the roof, with windows
     box(0, -15.02, Z(27), 30, 30, 50, s > 0 ? '#7a5546' : '#6f625a');
-    box(0, 0.005, Z(27), 30, 0.03, 50, '#57534e');
+    box(0, 0.005, Z(27), 30, 0.03, 50, '#6a665f');    // roof surface (top = 0.02)
     for (let y = -2.5; y > -26; y -= 3) {
       for (let x = -13; x <= 13; x += 3.25) {
         [2, 52].forEach(d => {
-          const out = (d === 2 ? -s : s) * 0.03;
+          const out = (d === 2 ? -s : s) * 0.02;
           (Math.random() < 0.25 ? lamp : box)(x, y, Z(d) + out, 1.3, 1.7, 0.04, Math.random() < 0.5 ? '#e8b866' : '#2a333d');
+          box(x, y - 0.92, Z(d) + out * 4, 1.5, 0.12, 0.16, '#a79d8f');   // sill
         });
       }
-      for (let d = 5; d < 51; d += 4) [-15.03, 15.03].forEach(x => box(x, y, Z(d), 0.04, 1.7, 1.3, '#2a333d'));
-      box(0, y + 1.5, Z(2) - s * 0.08, 30.2, 0.15, 0.15, '#8d8478');
+      for (let d = 5; d < 51; d += 4) [-15.02, 15.02].forEach(x => box(x, y, Z(d), 0.04, 1.7, 1.3, '#2a333d'));
     }
     // parapet, cap stones and railings
-    [2.15, 51.85].forEach(d => { box(0, 0.3, Z(d), 30, 0.6, 0.3, '#8b8074'); box(0, 0.63, Z(d), 30.1, 0.08, 0.4, '#a79d8f'); });
+    [2.15, 51.85].forEach(d => { box(0, 0.3, Z(d), 30, 0.6, 0.3, '#958a7e'); box(0, 0.64, Z(d), 30.1, 0.08, 0.4, '#b6ac9d'); });
     [-14.85, 14.85].forEach(x => {
-      box(x, 0.3, Z(27), 0.3, 0.6, 50, '#8b8074');
-      box(x, 0.63, Z(27), 0.4, 0.08, 50.1, '#a79d8f');
-      box(x, 1.15, Z(27), 0.06, 0.06, 49.6, '#2e3032');
-      for (let d = 2.5; d < 52; d += 2.5) box(x, 0.9, Z(d), 0.06, 0.55, 0.06, '#2e3032');
+      box(x, 0.3, Z(27), 0.3, 0.6, 50, '#958a7e');
+      box(x, 0.64, Z(27), 0.4, 0.08, 50.1, '#b6ac9d');
+      box(x, 1.15, Z(27), 0.07, 0.07, 49.6, '#2e3032');
+      for (let d = 2.3; d < 52; d += 2.45) box(x, 0.915, Z(d), 0.07, 0.47, 0.07, '#2e3032');
     });
 
-    // floor detail: seams, gravel, stains, cracks, drains, faded paint
-    for (let d = 6; d < 52; d += 4) box(0, 0.022, Z(d), 29.4, 0.004, 0.05, '#46433f');
-    [[-12, 10], [12, 14], [-12, 46], [12, 45]].forEach(([x, d]) => {
-      box(x, 0.026, Z(d), 4, 0.008, 6, '#6a655c');
-      for (let i = 0; i < 60; i++) box(x + rnd(-1.9, 1.9), 0.05, Z(d + rnd(-2.9, 2.9)), 0.09, 0.05, 0.09, pick(['#8b857a', '#55514a', '#a09888']), rnd(0, 3));
+    // clean floor: slab lines, gravel beds with borders, drains, safety line
+    for (let d = 6; d < 52; d += 4) box(0, 0.022, Z(d), 29.4, 0.006, 0.05, '#57534d');
+    for (let x = -10; x <= 10; x += 5) box(x, 0.022, Z(27), 0.05, 0.006, 49.4, '#57534d');
+    [[-12, 10], [12, 14], [-12, 46], [12, 44]].forEach(([x, d]) => {
+      box(x, 0.028, Z(d), 4, 0.016, 6, '#7c766a');
+      [-2.05, 2.05].forEach(o => box(x + o, 0.06, Z(d), 0.1, 0.08, 6.2, '#4a4742'));
+      [-3.05, 3.05].forEach(o => box(x, 0.06, Z(d + o), 4.2, 0.08, 0.1, '#4a4742'));
+      for (let i = 0; i < 50; i++) box(x + rnd(-1.85, 1.85), 0.05, Z(d + rnd(-2.85, 2.85)), 0.09, 0.045, 0.09, pick(['#8b857a', '#655f55', '#a09888']), rnd(0, 3));
     });
-    for (let i = 0; i < 18; i++) {
-      lit.add(new THREE.CircleGeometry(rnd(0.3, 1.1), 7), rnd(-13, 13), 0.03 + i * 0.0003, Z(rnd(4, 40)), pick(['#47433f', '#4c4843', '#6b4a35', '#5f5a53']), 0, -Math.PI / 2);
-    }
-    for (let i = 0; i < 12; i++) {
-      let x = rnd(-12, 12), d = rnd(4, 36), a = rnd(0, 6);
-      for (let k = 0; k < 4; k++) {
-        a += rnd(-0.7, 0.7);
-        box(x + Math.cos(a) * 0.25, 0.04, Z(d - Math.sin(a) * 0.25 * s), 0.52, 0.004, 0.025, '#2c2a28', a);
-        x += Math.cos(a) * 0.5;
-        d -= Math.sin(a) * 0.5 * s;
-      }
-    }
     [[-7, 4], [7, 4], [-7, 30], [7, 30]].forEach(([x, d]) => {
-      box(x, 0.04, Z(d), 0.7, 0.02, 0.7, '#33353a');
-      for (let i = -2; i <= 2; i++) box(x + i * 0.13, 0.055, Z(d), 0.05, 0.01, 0.6, '#8a8c8e');
+      box(x, 0.028, Z(d), 0.7, 0.016, 0.7, '#33353a');
+      for (let i = -2; i <= 2; i++) box(x + i * 0.13, 0.038, Z(d), 0.05, 0.008, 0.6, '#8a8c8e');
     });
-    for (let x = -12; x <= 12; x += 1.6) box(x, 0.033, Z(3.6), 0.9, 0.004, 0.18, '#a8923f');
+    for (let x = -12; x <= 12; x += 1.6) box(x, 0.023, Z(3.6), 0.9, 0.007, 0.18, '#c2a845');
 
     // cover in front of each team
     [-8, 0, 8].forEach(x => hvac(x, Z(17.3)));
-    crate(-5, Z(8), 1.2); crate(-3.9, Z(8.2), 0.8); barrel(-6.1, Z(7.8), '#3d5f8a');
+    crate(-5, Z(8), 1.2); crate(-3.8, Z(8), 0.8); barrel(-6.2, Z(7.9), '#3d6a9a');
     generator(6, Z(9));
     skylight(1, Z(12.5));
     duct(-10.5, Z(12), 6);
     condenser(9.5, Z(13)); condenser(10.8, Z(13));
-    barrel(12.5, Z(7), '#8a3b2a'); barrel(12.9, Z(7.8), '#59664a');
-    pallet(9, Z(6), 0.4); pallet(-9, Z(22), -0.2);
+    barrel(12.4, Z(7), '#9a4430'); barrel(12.9, Z(7.9), '#62744f');
+    pallet(9, Z(6)); pallet(-9, Z(22));
 
     // bigger structures
     stairs(10.5, Z(25), s, s > 0 ? '12' : '47');
@@ -323,23 +441,23 @@ function buildMap(scene, game) {
     elevator(11, Z(35));
     chimney(-13, Z(18)); chimney(13, Z(19));
 
-    // rooftop equipment and clutter, kept to the edges
+    // rooftop equipment, kept to the edges
     [[-13, 5], [13, 11], [-13, 23], [7, 31]].forEach(([x, d]) => fan(x, Z(d)));
     pipe(-13.5, Z(14), 1.4); pipe(-13.5, Z(15), 1.0); pipe(13.5, Z(30), 1.6);
-    cabinet(13, Z(22)); cabinet(11.8, Z(22));
+    cabinet(13, Z(22)); cabinet(11.7, Z(22));
     bin(8.3, Z(27)); bin(7.4, Z(27));
     carton(-12.6, Z(22)); carton(12.8, Z(28)); toolbox(-8.8, Z(11)); toolbox(6, Z(36));
     [34, 37].forEach(d => [-10.5, -7.5].forEach(x => solar(x, Z(d), s)));
     dish(-13, Z(42), s); dish(12.5, Z(42), s); antenna(-13.2, Z(49)); antenna(13, Z(39));
     utilityLight(-13.8, Z(4)); utilityLight(13.8, Z(4)); utilityLight(-13.8, Z(32));
     camera(13.9, Z(16), s); camera(-6.5, Z(49), s);
-    fan(-9, Z(47)); condenser(9, Z(47)); condenser(10.2, Z(47)); duct(13, Z(47), 4);
+    fan(-9, Z(47)); condenser(9, Z(47)); condenser(10.4, Z(47)); duct(13, Z(47), 4);
   });
 
   // ----- street and distant city -----
   box(0, -30.5, 0, 500, 1, 500, '#2b2c30');
-  for (let x = -140; x <= 140; x += 7) box(x, -29.98, 0, 3, 0.02, 0.2, '#a8923f');
-  for (let x = -60; x <= 60; x += 12) [-1.6, 1.6].forEach(z => { box(x, -27, z, 0.15, 6, 0.15, '#222'); lamp(x, -24, z, 0.5, 0.2, 0.5, '#ffcf80'); });
+  for (let x = -140; x <= 140; x += 7) box(x, -29.99, 0, 3, 0.02, 0.2, '#a8923f');
+  for (let x = -60; x <= 60; x += 12) [-1.6, 1.6].forEach(z => { box(x, -27, z, 0.15, 6, 0.15, '#222'); lamp(x, -23.9, z, 0.5, 0.2, 0.5, '#ffcf80'); });
   const tones = ['#57534f', '#6b5a4e', '#4b5058', '#746a5e', '#5c4a44'];
   for (let i = 0; i < 90; i++) {
     const a = i / 90 * Math.PI * 2 + rnd(-0.03, 0.03), r = rnd(75, 170);
@@ -349,7 +467,7 @@ function buildMap(scene, game) {
     box(x, top - h / 2, z, w, h, w, c);
     box(x, top + 0.8, z, w * 0.5, 1.6, w * 0.5, c);
     const alongX = Math.abs(x) > Math.abs(z);   // windows on the side facing you
-    const face = (alongX ? -Math.sign(x) : -Math.sign(z)) * (w / 2 + 0.06);
+    const face = (alongX ? -Math.sign(x) : -Math.sign(z)) * (w / 2 + 0.02);
     for (let y = top - 2; y > -20; y -= 3.5) {
       for (let o = -w / 2 + 1.5; o < w / 2 - 0.5; o += 2.4) {
         if (Math.random() > 0.28) continue;
@@ -362,9 +480,8 @@ function buildMap(scene, game) {
   [[-34, -20, Math.PI / 2], [34, 20, -Math.PI / 2]].forEach(([x, z, ry]) => {
     box(x, -12, z, 12, 36, 18, '#5c4a44');
     [-5, 5].forEach(o => box(x, 7.5, z + o, 0.3, 3, 0.3, '#2e3032'));
-    const front = x - Math.sign(x) * 0.4;
     box(x, 10.5, z, 0.4, 4.4, 12.4, '#2e3032');
-    sign('SNIPE AWAY', '#8f2d22', '#f3e7c9', front, 10.5, z, 12, 4, ry);
+    sign('SNIPE AWAY', '#8f2d22', '#f3e7c9', x - Math.sign(x) * 0.21, 10.5, z, 12, 4, ry);
   });
 
   scene.add(lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
@@ -398,6 +515,7 @@ AFRAME.registerComponent('game', {
     this.pull = null;
     this.bots = [];
     this.buttons = [];
+    this.mounts = [];
     this.ray = new THREE.Raycaster();
     this.target = new THREE.WebGLRenderTarget(512, 512);
     this.target.texture.colorSpace = THREE.SRGBColorSpace;
@@ -418,7 +536,11 @@ AFRAME.registerComponent('game', {
     this.rightEl = $('right');
     this.lens = $('lens').getObject3D('mesh');
     this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
-    this.models = RIFLES.map(r => gunModel($('models'), r, r.pos.join(' '), '0 90 0'));
+    this.models = RIFLES.map((r, i) => {
+      const model = gunModel($('models'), r, r.pos.join(' '), '0 90 0');
+      model.addEventListener('model-loaded', () => this.measure(i, model));
+      return model;
+    });
 
     this.buildArena();
     this.buildRoom();
@@ -440,6 +562,38 @@ AFRAME.registerComponent('game', {
     this.goRoom('Welcome to Snipe Away!\nY = menu');
   },
 
+  // ---------- Scope mounting ----------
+  // finds the top of each rifle so the scope sits on it
+  measure: function (i, model) {
+    const gun = this.gun.object3D;
+    gun.updateWorldMatrix(true, true);
+    const down = new THREE.Vector3(0, -1, 0).transformDirection(gun.matrixWorld);
+    const ray = new THREE.Raycaster();
+    const topAt = z => {
+      ray.set(gun.localToWorld(new THREE.Vector3(0, 0.4, z)), down);
+      const hit = ray.intersectObject(model.object3D, true)[0];
+      return hit ? gun.worldToLocal(hit.point.clone()).y : null;
+    };
+    const heights = [-0.12, -0.09, -0.05, -0.02, 0.01, 0.045, 0.07, 0.09].map(topAt).filter(y => y !== null);
+    const highest = heights.length ? Math.max(...heights) : 0.035;
+    const y = THREE.MathUtils.clamp(highest + 0.055, 0.075, 0.14);
+    const feet = [0.045, -0.05].map(z => { const t = topAt(z); return t === null ? 0.035 : t; });
+    this.mounts[i] = { y: y, feet: feet };
+    if (i === this.save.rifle) this.mountScope(i);
+  },
+
+  mountScope: function (i) {
+    const m = this.mounts[i];
+    if (!m) return;
+    document.getElementById('scope').object3D.position.y = m.y;
+    ['mountRear', 'mountFront'].forEach((id, k) => {
+      const post = document.getElementById(id).object3D;
+      const bottom = Math.min(m.feet[k] - m.y - 0.006, -0.03), top = -0.018;
+      post.scale.y = top - bottom;
+      post.position.y = (top + bottom) / 2;
+    });
+  },
+
   // ---------- World ----------
   buildArena: function () {
     this.walls = [];
@@ -452,8 +606,11 @@ AFRAME.registerComponent('game', {
   addBot: function (name, team, x, z) {
     const el = make(this.el, 'entity', { position: `${x} 0 ${z}`, rotation: `0 ${team === 'blue' ? 180 : 0} 0` });
     const body = make(el, 'entity', { 'gltf-model': 'url(Guy.glb)', scale: '0.085 0.085 0.085' });
-    body.addEventListener('model-loaded', e => paintGuy(e.detail.model, TEAM_SHIRT[team]));
-    gunModel(el, RIFLES[1], '0.28 1.05 0.15', '0 -90 0');
+    const gun = gunModel(el, RIFLES[1], '-0.24 0.85 0.05', '0 -90 0');
+    body.addEventListener('model-loaded', e => {
+      const hand = paintGuy(e.detail.model, TEAM_SHIRT[team]);
+      if (hand) gun.object3D.position.copy(hand.multiplyScalar(0.085));
+    });
     this.bots.push({ el: el, name: name, team: team, x: x, alive: true, next: 0, kills: 0, deaths: 0 });
   },
 
@@ -467,15 +624,21 @@ AFRAME.registerComponent('game', {
   buildRoom: function () {
     const shell = (z, turn, trim) => {
       const room = make(this.el, 'entity', { position: `0 ${ROOM.y} ${z}`, rotation: `0 ${turn} 0` });
-      const box = (pos, w, h, d, color) => make(room, 'box', { position: pos, width: w, height: h, depth: d, color: color });
-    box('0 -0.1 0', 10, 0.2, 8, '#4b4f57');     // floor
-    box('0 3.6 0', 10, 0.2, 8, '#33363d');      // roof
-    box('-5.1 1.75 0', 0.2, 3.5, 8, '#626874');
-    box('5.1 1.75 0', 0.2, 3.5, 8, '#626874');
-    box('0 1.75 4.1', 10.4, 3.5, 0.2, '#575d68');
-    box('0 0.45 -4.05', 10, 0.9, 0.1, '#575d68'); // low wall: watch the match over it
-    [-5, 0, 5].forEach(x => box(`${x} 1.75 -4.05`, 0.12, 3.5, 0.12, '#33363d'));
-    [-1.7, 1.7].forEach(x => box(`${x * 2.7} -2.6 0`, 0.5, 5, 6, '#3c3f46'));
+      const box = (pos, w, h, d, color, rot) => make(room, 'box', { position: pos, width: w, height: h, depth: d, color: color, rotation: rot || '0 0 0' });
+      box('0 -0.1 0', 10, 0.2, 8, '#4b4f57');     // floor
+      box('0 3.6 0', 10.4, 0.2, 8.4, '#33363d');  // roof
+      box('-5.1 1.65 0', 0.2, 3.7, 8, '#626874');
+      box('5.1 1.65 0', 0.2, 3.7, 8, '#626874');
+      box('0 1.65 4.1', 10.4, 3.7, 0.2, '#575d68');
+      box('0 0.45 -4.05', 10, 0.9, 0.1, '#575d68'); // low wall: watch the match over it
+      [-5, 0, 5].forEach(x => box(`${x} 1.75 -4.05`, 0.12, 3.5, 0.12, '#33363d'));
+      [-4.7, 4.7].forEach(x => {                  // steel legs down to the roof
+        [-3.6, 3.6].forEach(d => {
+          box(`${x} -2.6 ${d}`, 0.35, 5, 0.35, '#3c3f46');
+          box(`${x} -4.92 ${d}`, 0.7, 0.16, 0.7, '#2e3032');
+        });
+        [-35, 35].forEach(a => box(`${x} -2.5 0`, 0.14, 0.14, 8.6, '#3c3f46', `${a} 0 0`));
+      });
       box('0 3.25 -4.08', 10.2, 0.35, 0.12, trim);
       box('0 0.93 -4.08', 10.2, 0.08, 0.16, trim);
       return room;
@@ -488,7 +651,15 @@ AFRAME.registerComponent('game', {
     this.button(shop, 0, 2.9, 0, 3, 0.4, 'SNIPER SHOP');
     this.shopText = RIFLES.map((r, i) => {
       const x = (i - 1) * 1.6;
-      gunModel(shop, r, `${x - 0.3} 1.9 0.1`, '0 0 0');
+      make(shop, 'box', { position: `${x} 1.95 -0.03`, width: 1.45, height: 0.6, depth: 0.04, color: '#3a3f4a' });
+      const display = gunModel(shop, r, `${x - 0.3} 1.9 0.07`, '0 0 0');
+      // a shelf placed right under the rifle, so it rests on something
+      display.addEventListener('model-loaded', () => {
+        display.object3D.updateWorldMatrix(true, true);
+        const bounds = new THREE.Box3().setFromObject(display.object3D);
+        const y = bounds.min.y - ROOM.y - 0.015;
+        make(shop, 'box', { position: `${x} ${y} 0.05`, width: 1.3, height: 0.03, depth: 0.14, color: '#8a6a41' });
+      });
       return this.button(shop, x, 1.35, 0.02, 1.4, 0.5, '', () => this.buy(i));
     });
 
@@ -618,6 +789,7 @@ AFRAME.registerComponent('game', {
     this.store();
     const r = RIFLES[i];
     this.models.forEach((m, k) => { m.object3D.visible = k === i; });
+    this.mountScope(i);
     document.getElementById('flash').object3D.position.fromArray(r.muzzle);
     this.scopeCam.fov = 60 / r.zoom;
     this.scopeCam.updateProjectionMatrix();
@@ -856,13 +1028,42 @@ AFRAME.registerComponent('game', {
     <a-entity id="right" meta-touch-controls="hand: right; model: false">
       <a-entity id="gun" rotation="-40 0 0">
         <a-entity id="models"></a-entity>
-        <a-entity id="scope" position="0 0.09 0.09">
-          <a-circle id="lens" radius="0.045"></a-circle>
-          <a-ring radius-inner="0.045" radius-outer="0.052" color="#111"></a-ring>
-          <a-plane width="0.09" height="0.0012" position="0 0 0.001" color="#000"></a-plane>
-          <a-plane width="0.0012" height="0.09" position="0 0 0.001" color="#000"></a-plane>
+
+        <!-- scope: the lens is the back end, the tube runs forward from it -->
+        <a-entity id="scope" position="0 0.1 0.09">
+          <!-- picture and crosshair -->
+          <a-circle id="lens" radius="0.045" segments="48"></a-circle>
+          <a-ring radius-inner="0.041" radius-outer="0.046" position="0 0 0.0012" color="#000" material="shader: flat; opacity: 0.85"></a-ring>
+          <a-plane width="0.082" height="0.0006" position="0 0 0.0008" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.0006" height="0.082" position="0 0 0.0008" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.022" height="0.0022" position="-0.031 0 0.001" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.022" height="0.0022" position="0.031 0 0.001" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.0022" height="0.022" position="0 -0.031 0.001" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.006" height="0.0006" position="0 -0.007 0.001" color="#000" material="shader: flat"></a-plane>
+          <a-plane width="0.004" height="0.0006" position="0 -0.014 0.001" color="#000" material="shader: flat"></a-plane>
+          <a-circle radius="0.0009" position="0 0 0.0015" color="#ff2a1f" material="shader: flat"></a-circle>
+
+          <!-- eyepiece -->
+          <a-torus radius="0.049" radius-tubular="0.0045" segments-tubular="48" color="#16181a"></a-torus>
+          <a-cylinder radius="0.049" height="0.02" open-ended="true" position="0 0 0.01" rotation="90 0 0" material="color: #202326; side: double"></a-cylinder>
+          <a-cone radius-bottom="0.05" radius-top="0.022" height="0.035" open-ended="true" position="0 0 -0.0185" rotation="-90 0 0" material="color: #26292c; side: double"></a-cone>
+          <!-- main tube and front bell -->
+          <a-cylinder radius="0.022" height="0.15" position="0 0 -0.108" rotation="90 0 0" color="#2c2f33"></a-cylinder>
+          <a-cone radius-bottom="0.022" radius-top="0.038" height="0.035" open-ended="true" position="0 0 -0.2" rotation="-90 0 0" material="color: #26292c; side: double"></a-cone>
+          <a-cylinder radius="0.038" height="0.035" open-ended="true" position="0 0 -0.235" rotation="90 0 0" material="color: #202326; side: double"></a-cylinder>
+          <a-circle radius="0.036" position="0 0 -0.248" rotation="0 180 0" color="#274b6d" material="metalness: 0.6; roughness: 0.15"></a-circle>
+          <!-- adjustment knobs -->
+          <a-cylinder radius="0.012" height="0.022" position="0 0.028 -0.095" color="#16181a"></a-cylinder>
+          <a-cylinder radius="0.012" height="0.022" position="0.028 0 -0.095" rotation="0 0 90" color="#16181a"></a-cylinder>
+          <!-- mounts: clamp rings plus posts that reach down to the rifle -->
+          <a-torus radius="0.0235" radius-tubular="0.004" position="0 0 -0.045" color="#111"></a-torus>
+          <a-torus radius="0.0235" radius-tubular="0.004" position="0 0 -0.14" color="#111"></a-torus>
+          <a-box id="mountRear" position="0 -0.035 -0.045" width="0.016" height="1" depth="0.018" scale="1 0.035 1" color="#16181a"></a-box>
+          <a-box id="mountFront" position="0 -0.035 -0.14" width="0.016" height="1" depth="0.018" scale="1 0.035 1" color="#16181a"></a-box>
         </a-entity>
+
         <a-entity id="bolt" position="0.04 0.045 0.02">
+          <a-box position="-0.008 0 0" width="0.056" height="0.008" depth="0.008" color="#999"></a-box>
           <a-sphere position="0.02 0 0" radius="0.016" color="#ccc"></a-sphere>
         </a-entity>
         <a-entity id="magwell" position="0 -0.04 -0.14"></a-entity>
