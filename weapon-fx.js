@@ -10,7 +10,10 @@ const WEAPON_FX = [
   { flash: 1.0, smoke: 5,  heat: 0.16, cool: 0.05, casing: 1.0,  kick: 0.05 },   // Bolt Action (AWM)
   { flash: 0.8, smoke: 4,  heat: 0.11, cool: 0.06, casing: 0.85, kick: 0.035 },  // Semi Auto (SVD)
   { flash: 1.7, smoke: 10, heat: 0.28, cool: 0.04, casing: 1.6,  kick: 0.09 },   // Heavy (.50)
-  { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 0.8,  kick: 0.03 }    // Scout
+  { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 0.8,  kick: 0.03 },   // Scout
+  { flash: 0.45, smoke: 2, heat: 0.06, cool: 0.08, casing: 0.5,  kick: 0.09 },   // Glock
+  { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5,  kick: 0.11 },   // Luger
+  { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.8,  kick: 0.22 }    // Desert Eagle
 ];
 
 function softTexture(inner, outer) {
@@ -31,8 +34,8 @@ function WeaponFX(game, viz, scene) {
   this.game = game;
   this.viz = viz;                    // holds the models and scope, so recoil moves them together
   this.models = [];
-  this.heat = [0, 0, 0, 0];
-  this.glow = [0, 0, 0, 0];          // what you see; follows heat smoothly
+  this.heat = WEAPON_FX.map(() => 0);
+  this.glow = WEAPON_FX.map(() => 0);          // what you see; follows heat smoothly
   this.rifle = 0;
   this.kick = 0;
   this.inspectTime = -1;

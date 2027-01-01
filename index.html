@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Share+Tech+Mono&display=swap">
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 <script src="weapon-fx.js"></script>
+<script src="extras.js"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -19,9 +20,18 @@ const RIFLES = [
   { name: 'Semi Auto',   price: 100, zoom: 4,  reload: 1.3, mag: 10, bolt: false, level: 2, damage: 50,  speed: 150, boom: 2600,
     file: 'SVD.glb', support: [0.003, -0.028, -0.3], scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.84], eye: [0, 0.096, 0.014], knob: [0.044, 0.034, -0.03], furniture: true },
   { name: 'Heavy',       price: 300, zoom: 12, reload: 1.5, mag: 3,  bolt: true,  level: 4, damage: 100, speed: 260, boom: 900,
-    file: 'Heavy50.glb', support: [0.003, -0.004, -0.3], scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.965], eye: [0, 0.096, 0.014], knob: [0.07, 0.027, 0.028], furniture: true },
+    file: 'Heavy50.glb', support: [0.003, -0.022, -0.3], scale: 1, pos: [0, 0, 0], muzzle: [0, 0.035, -0.965], eye: [0, 0.096, 0.014], knob: [0.07, 0.027, 0.028], furniture: true },
   { name: 'Scout',       price: 150, zoom: 3,  reload: 0.8, mag: 8,  bolt: true,  level: 3, damage: 55,  speed: 200, boom: 3400, tint: '#6b7a4a',
-    file: 'Sniper2.glb', scale: 0.15, pos: [0, 0, 0.055], muzzle: [0, 0.032, -0.69], eye: [0, 0.074, 0.055] }
+    file: 'Sniper2.glb', scale: 0.15, pos: [0, 0, 0.055], muzzle: [0, 0.032, -0.69], eye: [0, 0.074, 0.055] },
+  { name: 'Glock', pistol: true, price: 60, zoom: 1, reload: 0.18, mag: 15, bolt: false, level: 1, damage: 34, speed: 110, boom: 2600,
+    file: 'Glock.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.04, -0.148], eye: [0, 0.071, 0.056], knob: [0, 0.045, 0.05], well: [0, -0.13, 0.04],
+    support: [-0.032, -0.085, 0.035], supportRot: [0, -0.25, 1.57], furniture: true, rail: [0, -0.016, -0.125] },
+  { name: 'Luger', pistol: true, price: 90, zoom: 1, reload: 0.25, mag: 8, bolt: false, level: 2, damage: 38, speed: 100, boom: 2200,
+    file: 'Luger.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.04, -0.206], eye: [0, 0.071, 0.056], knob: [0, 0.045, 0.05], well: [0, -0.13, 0.04],
+    support: [-0.032, -0.085, 0.035], supportRot: [0, -0.25, 1.57], furniture: true },
+  { name: 'Desert Eagle', pistol: true, price: 220, zoom: 1, reload: 0.6, mag: 7, bolt: false, level: 3, damage: 60, speed: 130, boom: 1200,
+    file: 'Deagle.glb', scale: 1, pos: [0, 0, 0], muzzle: [0, 0.042, -0.201], eye: [0, 0.073, 0.056], knob: [0, 0.045, 0.05], well: [0, -0.13, 0.04],
+    support: [-0.032, -0.085, 0.035], supportRot: [0, -0.25, 1.57], furniture: true, rail: [0, -0.018, -0.14] }
 ];
 const ROOM = { y: 5, z: 44 };              // knocked-out boxes on the map
 const LOBBY = { y: -200 };                  // your hidden bunker
@@ -204,19 +214,32 @@ Batch.prototype.mesh = function (material) {
 
 // a hand with jointed fingers and a forearm
 function buildHand(side) {
-  const skin = new THREE.MeshLambertMaterial({ color: SKIN });
-  const sleeve = new THREE.MeshLambertMaterial({ color: TEAM_SHIRT.blue });
-  const dark = new THREE.MeshLambertMaterial({ color: '#222222' });
+  const mat = color => new THREE.MeshLambertMaterial({ color: color });
+  const skin = mat(SKIN), base = mat(SKIN), tip = mat(SKIN), sleeve = mat(TEAM_SHIRT.blue);
+  const nail = mat('#d9a78f'), pad = mat('#2a2b2e'), stitch = mat('#8d8f88'), dark = mat('#222222');
   const group = new THREE.Group();
-  const part = (parent, w, h, d, x, y, z, mat) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    parent.add(m);
-    return m;
+  const add = (parent, geo, x, y, z, m) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
   };
-  part(group, 0.08, 0.028, 0.08, 0, 0, 0, skin);                     // palm
-  part(group, 0.062, 0.042, 0.04, 0, -0.004, 0.06, dark);            // wrist strap
-  part(group, 0.058, 0.046, 0.09, 0, -0.01, 0.12, skin);             // wrist
+  const box = (parent, w, h, d, x, y, z, m) => add(parent, new THREE.BoxGeometry(w, h, d), x, y, z, m);
+  // a rounded bone running forwards (-z)
+  const bone = (parent, r, len, x, y, z, m, flat) => {
+    const mesh = add(parent, new THREE.CapsuleGeometry(r, len, 3, 10).rotateX(Math.PI / 2), x, y, z, m);
+    mesh.scale.y = flat || 1;
+    return mesh;
+  };
+  [-0.027, -0.009, 0.009, 0.027].forEach(x => bone(group, 0.012, 0.056, x, 0, 0, base, 1.15));   // palm
+  bone(group, 0.021, 0.05, 0, -0.002, 0.005, base, 0.65);
+  bone(group, 0.027, 0.085, 0, -0.01, 0.115, skin, 0.85);                                      // wrist
+  box(group, 0.064, 0.044, 0.028, 0, -0.005, 0.062, dark);                                    // strap
+  box(group, 0.022, 0.006, 0.02, side * 0.012, 0.018, 0.062, pad);
+  [-0.028, -0.009, 0.01, 0.029].forEach(x => {                                                // knuckle pads
+    add(group, new THREE.SphereGeometry(0.0085, 8, 6), x, 0.011, -0.03, pad);
+    box(group, 0.0012, 0.001, 0.045, x + 0.008, 0.0145, 0.004, stitch);                       // stitching
+  });
   const joint = (parent, x, y, z) => {
     const j = new THREE.Group();
     j.position.set(x, y, z);
@@ -224,19 +247,31 @@ function buildHand(side) {
     return j;
   };
   const fingers = [0, 1, 2, 3].map(i => {      // 0 = index finger
-    const x = side * (-0.03 + i * 0.02);
+    const x = side * (-0.03 + i * 0.02), k = i === 3 ? 0.85 : i === 0 || i === 2 ? 0.97 : 1.05;
     const a = joint(group, x, 0, -0.04);
-    part(a, 0.017, 0.02, 0.042, 0, 0, -0.021, skin);
-    const b = joint(a, 0, 0, -0.042);
-    part(b, 0.016, 0.018, 0.034, 0, 0, -0.017, skin);
+    bone(a, 0.0092, 0.034 * k, 0, 0, -0.02 * k, base);
+    const b = joint(a, 0, 0, -0.042 * k);
+    bone(b, 0.0085, 0.024 * k, 0, 0, -0.015 * k, tip);
+    box(b, 0.01, 0.002, 0.013, 0, 0.0083, -0.024 * k, nail);
     return [a, b];
   });
   const thumb = joint(group, -side * 0.044, -0.004, 0.012);
   thumb.rotation.y = side * 0.6;
-  part(thumb, 0.02, 0.022, 0.056, 0, 0, -0.028, skin);
+  bone(thumb, 0.0115, 0.028, 0, 0, -0.018, base);
+  bone(thumb, 0.0105, 0.014, 0, 0, -0.046, tip);
+  box(thumb, 0.012, 0.002, 0.014, 0, 0.0103, -0.052, nail);
   const curl = (i, amount) => { fingers[i][0].rotation.x = -amount; fingers[i][1].rotation.x = -amount * 1.1; };
   const thumbCurl = amount => { thumb.rotation.x = -amount; };
-  return { group: group, curl: curl, thumb: thumbCurl, skin: skin, sleeve: sleeve };
+  const setLook = (tone, glove, fingerless) => {
+    const gloved = !!glove;
+    skin.color.set(tone);
+    base.color.set(glove || tone);
+    const bareTips = !gloved || fingerless;
+    tip.color.set(bareTips ? tone : glove);
+    nail.visible = bareTips;
+    pad.visible = stitch.visible = dark.visible = gloved;
+  };
+  return { group: group, curl: curl, thumb: thumbCurl, sleeve: sleeve, setLook: setLook };
 }
 
 function buildMap(scene, game) {
@@ -525,7 +560,7 @@ function buildMap(scene, game) {
 
 AFRAME.registerComponent('game', {
   init: function () {
-    this.save = { offhand: 1, skin: 0, ammoType: 0, tone: 0, sleeve: 0, totalKills: 0, wins: 0, xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
+    this.save = { glove: 0, fingerless: false, mods: {}, offhand: 1, skin: 0, ammoType: 0, tone: 0, sleeve: 0, totalKills: 0, wins: 0, xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
     try { Object.assign(this.save, JSON.parse(localStorage.getItem('snipeAway'))); } catch (e) {}
     this.me = { name: 'YOU', team: 'blue', kills: 0, deaths: 0, hp: 100, streak: 0 };
     this.bullets = [];
@@ -584,14 +619,18 @@ AFRAME.registerComponent('game', {
     this.leftEl.addEventListener('ybuttondown', () => this.toggleMenu());
     this.rightEl.addEventListener('bbuttondown', () => this.eject());
     this.rightEl.addEventListener('triggerdown', () => this.fire());
-    this.rightEl.addEventListener('thumbstickdown', () => { if (!this.twoHand) this.fx.inspect(); });
+    this.rightEl.addEventListener('thumbstickdown', () => {
+      if (this.twoHand) return;
+      this.fx.inspect();
+      this.say(this.chambered && this.ammo ? 'Chamber: round loaded' : 'Chamber: empty');
+    });
     this.rightEl.addEventListener('abuttondown', () => {
       if (this.inArena) { this.say('Switch guns in the lobby'); return; }
       const owned = this.save.owned;
       this.equip(owned[(owned.indexOf(this.save.rifle) + 1) % owned.length]);
     });
 
-    this.applyLook();
+    EXTRAS.setup(this);
     this.equip(this.save.rifle);
     this.goLobby('Welcome to Snipe Away!\nY = menu');
   },
@@ -627,11 +666,11 @@ AFRAME.registerComponent('game', {
     // upper arms and forearms, placed every frame
     this.arms = [left, right].map((hand, i) => {
       const limb = (top, bottom, mat) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(bottom, top, 1, 8), mat);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(bottom, top, 1, 12), mat);
         this.el.object3D.add(m);
         return m;
       };
-      return { hand: hand, side: i ? 1 : -1, upper: limb(0.06, 0.045, hand.sleeve), fore: limb(0.043, 0.031, hand.sleeve) };
+      return { hand: hand, side: i ? 1 : -1, upper: limb(0.068, 0.052, hand.sleeve), fore: limb(0.052, 0.033, hand.sleeve) };
     });
 
     // screen on your left forearm
@@ -652,7 +691,14 @@ AFRAME.registerComponent('game', {
     const hand = this.myHands[1];
     this.gun.object3D.add(hand.group);
     hand.group.position.fromArray(RIFLES[this.save.rifle].support || [0.003, -0.03, -0.3]);
-    hand.group.rotation.set(0, -1.2, Math.PI, 'YXZ');     // palm up, fingers wrapping the far side
+    let turn = RIFLES[this.save.rifle].supportRot || [0, -1.2, Math.PI];
+    const fitted = this.save.mods[this.save.rifle];
+    if (!RIFLES[this.save.rifle].pistol && fitted && fitted.grip) {      // hold the foregrip instead
+      const at = EXTRAS.mount(this.save.rifle, 'grip');
+      hand.group.position.set(-0.032, at[1] - 0.05, at[2] + 0.015);
+      turn = [0, -0.25, 1.57];
+    }
+    hand.group.rotation.set(turn[0], turn[1], turn[2], 'YXZ');     // cups the rifle, or wraps a grip
     [0, 1, 2, 3].forEach(i => hand.curl(i, 0.8));
     hand.thumb(0);
     this.fx.cancelInspect();
@@ -668,7 +714,7 @@ AFRAME.registerComponent('game', {
 
   // pushes a free left hand out of the space around the scope
   keepClear: function () {
-    if (this.twoHand) return;
+    if (this.twoHand || RIFLES[this.save.rifle].pistol) return;
     const group = this.myHands[1].group, gun = this.gun.object3D;
     group.position.set(0, 0, 0);
     group.updateWorldMatrix(true, false);
@@ -789,7 +835,9 @@ AFRAME.registerComponent('game', {
       slab(wall, x, 2, 0, 0.2, 4, 10.4, '#9a9c94');
       slab(steel, x, 2, -20, 0.2, 4, 30, '#77806c');
     });
-    slab(wall, 0, 2, 5.1, 12.4, 4, 0.2, '#93958d');
+    slab(wall, -2.65, 2, 5.1, 7.1, 4, 0.2, '#93958d');     // doorway to the new rooms
+    slab(wall, 4.15, 2, 5.1, 4.1, 4, 0.2, '#93958d');
+    slab(wall, 1.5, 3.23, 5.1, 1.2, 1.54, 0.2, '#93958d');
     slab(steel, 0, 2, -35.1, 12.4, 4, 0.2, '#8a7358');
     [-1, 1].forEach(s => {
       slab(wall, s * 5.94, 0.55, 0, 0.06, 1.1, 10, '#59624a');       // painted lower band
@@ -833,11 +881,6 @@ AFRAME.registerComponent('game', {
     [0.8, 1.4, 2.0].forEach(y => box(-1.6, y - 0.28, 4.52, 1.3, 0.04, 0.1, '#c9c3b0'));
     [-2.0, -1.6, -1.2].forEach((x, i) => [0.6, 1.2].forEach(y => { cyl(x, y + 0.02, 4.5, 0.08, 0.05, '#222'); cyl(x, y + 0.12, 4.5, 0.02, 0.16, '#d4af37'); cyl(x, y + 0.24, 4.5, 0.07, 0.1, i === 1 ? '#d4af37' : '#c0c0c0'); }));
     // door with handle and padlock
-    box(1.5, 1.1, 4.96, 1.2, 2.2, 0.06, '#4d5a4a');
-    [0.4, 1.8].forEach(y => box(2.07, y, 4.91, 0.06, 0.25, 0.05, '#888'));
-    box(1.05, 1.05, 4.9, 0.18, 0.04, 0.06, '#c9c9c9');
-    box(1.05, 0.85, 4.9, 0.1, 0.12, 0.05, '#c9a14a');
-    cyl(1.05, 0.93, 4.9, 0.035, 0.03, '#999', Math.PI / 2);
     // shelves: ammo boxes, magazines, rounds, radios, canteens
     [0.6, 1.3, 2.0].forEach(y => box(4.9, y, 4.7, 1.9, 0.06, 0.55, '#3f4240'));
     [4.0, 5.8].forEach(x => box(x, 1.05, 4.7, 0.08, 2.1, 0.55, '#2e3032'));
@@ -870,7 +913,7 @@ AFRAME.registerComponent('game', {
       root.add(p.mesh);
       p.setAttribute('value', text);
     };
-    plate(1.5, 2.5, 4.93, Math.PI, 0.8, 0.24, 'EXIT  →');
+    plate(1.5, 2.65, 4.93, Math.PI, 1, 0.26, 'WORKSHOP  →');
     plate(-5.88, 2.45, 4.2, Math.PI / 2, 0.7, 0.3, 'ROOM 01\nARMORY');
     plate(5.88, 2.9, -4.2, -Math.PI / 2, 0.8, 0.35, 'CAUTION\nLive range');
     plate(0, 0.75, -4.86, 0, 1.6, 0.32, 'FIRING LINE');
@@ -927,17 +970,21 @@ AFRAME.registerComponent('game', {
 
     // signs
     const back = make(this.el, 'entity', { position: `0 ${L.y} 4.85`, rotation: '0 180 0' });
-    this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGun to your eye to scope\nB drops mag\nLeft grip: mag, bolt, front grip\nLeft grip at chest: medkit', null, false, 30);
+    this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGun to your eye to scope\nB drops mag\nLeft grip: mag, bolt, front grip\nLeft grip at chest: medkit\nX: grenade  Right stick click: check gun', null, false, 30);
 
     // shop (left wall)
     const shop = make(this.el, 'entity', { position: `-5.95 ${L.y} 0`, rotation: '0 90 0' });
     this.button(shop, 0, 3.0, 0, 3, 0.4, 'SNIPER SHOP');
     this.shopText = RIFLES.map((r, i) => {
+      if (r.pistol) return null;          // sold in the equipment room
       const x = (i - 1.5) * 1.7;
       gunModel(shop, r, `${x - 0.3} 2.0 0.1`, '0 0 0');
       return this.button(shop, x, 1.45, 0.02, 1.5, 0.5, '', () => this.buy(i));
     });
     this.armorText = this.button(shop, 0, 0.75, 0.02, 2, 0.45, '', () => this.buyArmor());
+
+    this.lobbyGuns = [];
+    EXTRAS.build(this);
 
     // play, stats and customization (right wall)
     const side = make(this.el, 'entity', { position: `5.95 ${L.y} 0`, rotation: '0 -90 0' });
@@ -1047,7 +1094,7 @@ AFRAME.registerComponent('game', {
   },
 
   applyLook: function () {
-    this.myHands.forEach(h => { h.skin.color.set(TONES[this.save.tone]); h.sleeve.color.set(SLEEVES[this.save.sleeve]); });
+    this.myHands.forEach(h => { h.setLook(TONES[this.save.tone], GLOVES[this.save.glove].color, this.save.fingerless); h.sleeve.color.set(SLEEVES[this.save.sleeve]); });
     this.models.forEach((m, i) => { const model = m.getObject3D('mesh'); if (model) this.paintGun(model, i); });
   },
 
@@ -1153,8 +1200,9 @@ AFRAME.registerComponent('game', {
       .forEach((label, i) => this.custom[i].setAttribute('value', label));
     this.shopText.forEach((t, i) => {
       const r = RIFLES[i];
+      if (!t) return;
       const state = this.save.rifle === i ? 'EQUIPPED' : this.save.owned.includes(i) ? 'Tap to equip' : 'Lv ' + r.level + ' - ' + r.price + ' coins';
-      t.setAttribute('value', r.name + ' ' + r.zoom + 'x\n' + state);
+      t.setAttribute('value', r.name + (r.pistol ? '' : ' ' + r.zoom + 'x') + '\n' + state);
     });
     this.armorText.setAttribute('value', 'ARMOR VEST\n' + (this.save.armor ? 'WEARING' : 'Lv ' + ARMOR.level + ' - ' + ARMOR.price + ' coins'));
     this.wrist();
@@ -1240,6 +1288,7 @@ AFRAME.registerComponent('game', {
     this.inArena = true;
     this.inLobby = false;
     this.me.hp = 100;
+    this.stock = { frag: 2, flash: 2 };
     this.medUsed = false;
     this.roundStart = now;
     this.bots.forEach(b => {
@@ -1319,6 +1368,9 @@ AFRAME.registerComponent('game', {
     document.getElementById('bolt').object3D.position.fromArray(this.knob);
     document.getElementById('boltball').object3D.visible = !r.knob;
     document.getElementById('scope').object3D.position.fromArray(r.eye);
+    document.getElementById('scope').object3D.visible = !r.pistol;     // pistols use iron sights
+    document.getElementById('magwell').object3D.position.fromArray(r.well || [0, -0.04, -0.14]);
+    EXTRAS.fit(this);
     this.scopeCam.fov = 60 / r.zoom;
     this.scopeCam.updateProjectionMatrix();
     this.magIn = true;
@@ -1335,10 +1387,11 @@ AFRAME.registerComponent('game', {
     const r = RIFLES[this.save.rifle];
     document.getElementById('gunmag').object3D.visible = this.magIn && !r.furniture;
     let tip = '';
+    const state = !this.magIn || !this.ammo ? 'EMPTY' : this.chambered ? 'LOADED' : 'NOT READY';
     if (!this.magIn) tip = 'Left grip at your hip for a mag';
     else if (!this.ammo) tip = 'Empty! B = drop mag';
     else if (!this.chambered) tip = 'Left grip the bolt and pull back';
-    this.say(r.name + ' ' + r.zoom + 'x  ' + this.ammo + '/' + r.mag + '\n' + tip);
+    this.say(r.name + (r.pistol ? '  ' : ' ' + r.zoom + 'x  ') + this.ammo + '/' + r.mag + '  ' + state + '\n' + tip);
     this.wrist();
   },
 
@@ -1354,12 +1407,14 @@ AFRAME.registerComponent('game', {
   grab: function () {
     const hip = this.el.camera.getWorldPosition(new THREE.Vector3());
     hip.y -= 0.7;
+    if (EXTRAS.grab(this)) return;
+    const pistol = RIFLES[this.save.rifle].pistol;
     if (this.magIn && !this.chambered && this.ammo && this.near('bolt', 0.18)) {
       this.pull = this.gun.object3D.worldToLocal(this.handPos()).z;
     } else if (!this.magIn && this.handPos().distanceTo(hip) < 0.45) {
       this.holding = true;
       document.getElementById('handmag').object3D.visible = true;
-    } else if (this.handPos().distanceTo(this.gun.object3D.localToWorld(new THREE.Vector3(0, 0.02, -0.36))) < 0.18) {
+    } else if (this.handPos().distanceTo(this.gun.object3D.localToWorld(new THREE.Vector3(0, pistol ? -0.08 : 0.02, pistol ? 0.02 : -0.36))) < (pistol ? 0.13 : 0.18)) {
       this.twoHand = true;   // steadying the front of the rifle
       this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
       this.holdForend();
@@ -1380,6 +1435,7 @@ AFRAME.registerComponent('game', {
     this.holding = false;
     this.pull = null;
     this.twoHand = false;
+    if (this.bench) EXTRAS.release(this);
     if (this.myHands) this.freeHand();
     if (this.gun) this.gun.object3D.rotation.set(-0.698, 0, 0);
     const mag = document.getElementById('handmag');
@@ -1429,7 +1485,7 @@ AFRAME.registerComponent('game', {
 
   // the right hand aims; moving the left hand only nudges the aim from where you grabbed
   aimTick: function (delta) {
-    if (!this.twoHand) return;
+    if (!this.twoHand || RIFLES[this.save.rifle].pistol) return;   // hands are too close to steer a pistol
     const gun = this.gun.object3D;
     const base = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.698, 0, 0));
     const swing = new THREE.Quaternion().setFromUnitVectors(this.gripStart, this.offhandDir());
@@ -1463,7 +1519,13 @@ AFRAME.registerComponent('game', {
     o.updateWorldMatrix(true, false);
     o.getWorldPosition(this.ray.ray.origin);
     this.ray.ray.direction.set(0, 0, -1).transformDirection(o.matrixWorld);
-    const list = this.buttons.filter(b => b.inMenu === this.menuOpen);
+    const me = this.rig.object3D.position, here = EXTRAS.room(me.x, me.z);
+    const list = this.buttons.filter(b => {
+      if (b.inMenu !== this.menuOpen) return false;
+      if (b.inMenu || !this.inLobby) return true;
+      const at = b.mesh.getWorldPosition(new THREE.Vector3());    // no pressing through walls
+      return EXTRAS.room(at.x, at.z) === here;
+    });
     const hit = this.ray.intersectObjects(list.map(b => b.mesh), false)[0];
     if (!hit) return false;
     this.click(600);
@@ -1569,6 +1631,7 @@ AFRAME.registerComponent('game', {
       if (blocked(p.x, p.z)) p.z = oldZ;
     }
     const clamp = THREE.MathUtils.clamp;
+    if (this.inLobby) { EXTRAS.walk(p, oldX, oldZ); return; }
     const area = this.inArena ? [-14, 14, 3, 30] : this.inLobby ? [-5.4, 5.4, -4.3, 4.2] : [-4.4, 4.4, ROOM.z - 3.5, ROOM.z + 3.5];
     p.x = clamp(p.x, area[0], area[1]);
     p.z = clamp(p.z, area[2], area[3]);
@@ -1599,6 +1662,7 @@ AFRAME.registerComponent('game', {
 
     this.bulletTick(delta);
     this.fx.tick(delta);
+    EXTRAS.tick(this, time, delta);
     this.armTick();
     if (time - (this.lastScreens || 0) > 1000) {
       this.lastScreens = time;
@@ -1619,7 +1683,7 @@ AFRAME.registerComponent('game', {
     const seen = THREE.MathUtils.clamp((0.36 - eye.distanceTo(scope.getWorldPosition(new THREE.Vector3()))) / 0.1, 0, 1);
     const close = seen > 0;           // the picture fades in as you raise the rifle
     this.lens.material.color.setScalar(0.002 + seen * 0.998);
-    if (!close || this.menuOpen) return;
+    if (!close || this.menuOpen || RIFLES[this.save.rifle].pistol) return;
     scope.getWorldPosition(this.scopeCam.position);
     scope.getWorldQuaternion(this.scopeCam.quaternion);
     this.scopeCam.updateMatrixWorld();
