@@ -28,7 +28,10 @@ const HOLSTERS = {
     const pads = { left: document.getElementById('cleft'), right: document.getElementById('cright') };
     this.pads = pads;
     Object.keys(pads).forEach(side => {
-      HAND_EVENTS.forEach(name => pads[side].addEventListener(name, e => this.roleEl(side).emit(name, e.detail, false)));
+      HAND_EVENTS.forEach(name => pads[side].addEventListener(name, e => {
+        if (name.startsWith('trigger') && this.outTrigger(side, name)) return;       // out of the round: see killcam.js
+        this.roleEl(side).emit(name, e.detail, false);
+      }));
       // sticks follow your dominant hand, whichever hand holds the gun
       pads[side].addEventListener('thumbstickmoved', e => {
         if ((side === 'left') === !!this.save.lefty) this.turn(e.detail.x);
@@ -340,8 +343,11 @@ const HOLSTERS = {
     const add = (reach, go) => { if (reach < 1) list.push({ reach: reach, go: go }); };
     const other = this.held[NADE.other(hand)], me = this.body;
     if (other) add(far(other.mesh.getWorldPosition(new THREE.Vector3()), 0.14), () => NADE.swap(this, hand));
-    me.nades.forEach(n => { if (!this.inArena || this.stock[n.type] > 0) add(far(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
-    if (!me.held && FPBODY.spent(this) < STIMS) add(far(me.med.getWorldPosition(new THREE.Vector3()), 0.15), () => FPBODY.grabStim(this, hand));
+    me.nades.forEach(n => { if (this.out) return; if (!this.inArena || this.stock[n.type] > 0) add(far(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
+    if (!this.out && !me.held) {
+      me.chest.forEach((c, k) => { if (me.filled[k]) add(far(c.group.getWorldPosition(new THREE.Vector3()), 0.1), () => FPBODY.grabStim(this, hand, k)); });
+      if (FPBODY.inKit(this) > 0) add(far(me.med.getWorldPosition(new THREE.Vector3()), 0.15), () => FPBODY.grabStim(this, hand));
+    }
     ['primary', 'sidearm'].forEach(slot => {
       if (this.loadout[slot] === null || (this.gunOut && slotOf(this.save.rifle) === slot)) return;
       add(this.holsterReach(slot, hand), () => this.draw(slot, hand));

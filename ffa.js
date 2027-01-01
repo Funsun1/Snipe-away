@@ -32,7 +32,7 @@ const FFA = {
     WOODS.ensure(this);
     if (!this.ffaBots) this.ffaBots = FFA_NAMES.map((name, i) => {
       const el = make(this.el, 'entity', {});
-      el.object3D.add(makeSoldier(20 + i, 'red', i % 5 === 3, FFA_COATS[i % FFA_COATS.length]));
+      el.object3D.add(RIG.make(20 + i, 'red', i % 5 === 3, FFA_COATS[i % FFA_COATS.length]));
       return { el: el, name: name, team: 'ffa', alive: false, kills: 0, deaths: 0, wins: 0, score: 0, hp: 100 };
     });
     this.teamBots = this.bots;
@@ -64,6 +64,8 @@ const FFA = {
     if (!this.woods) return;
     this.ffaShowSelf(true);
     this.spectating = false;
+    this.out = null;
+    this.camReset();
     RAGDOLL.clear();
     if (this.resultBoard) this.resultBoard.visible = false;
     this.bots.forEach(b => { b.el.object3D.visible = false; b.alive = false; });
@@ -92,6 +94,8 @@ const FFA = {
     this.phase = 'prep';
     this.playing = false;
     this.spectating = false;
+    this.out = null;
+    this.camReset();
     this.ffaShowSelf(true);
     if (this.specLabel) this.specLabel.visible = false;
     if (this.resultBoard) this.resultBoard.visible = false;
@@ -102,6 +106,7 @@ const FFA = {
     this.stock = { frag: 2, flash: 2 };
     this.medUsed = false;
     this.stimsUsed = 0;
+    FPBODY.restock(this);
     this.bots.forEach(b => { b.alive = false; b.el.object3D.visible = false; });
     this.goRoom();
     this.refill();
@@ -142,6 +147,8 @@ const FFA = {
     this.roundStart = now;
     Object.assign(this.me, { hp: 100, alive: true, score: 0 });
     this.field = FIELDS.woods(this);
+    this.camReset();
+    this.out = null;
     BOTS.clear();
     this.bots.forEach((b, i) => {
       const [x, z] = spots[i + 1];
@@ -179,9 +186,15 @@ const FFA = {
       this.save.totalKills++;
       this.store();
     }
-    if (victim === this.me) { this.me.streak = 0; this.ffaSpectate(killer); }
+    if (victim === this.me) {
+      this.me.streak = 0;
+      const p = this.camGhost().group.position;
+      this.camDeath(victim, killer, hit || this.hitFrom(killer, p), null);
+      this.ffaSpectate(killer);
+    }
     else {
-      this.fell(victim, killer, hit);
+      hit = hit || this.hitFrom(killer, victim.el.object3D.position);
+      this.camDeath(victim, killer, hit, this.fell(victim, killer, hit));
       victim.el.object3D.visible = false;
       if (this.spectating && this.watching === victim) this.watchNext = performance.now() + 1500;
     }
@@ -196,7 +209,9 @@ const FFA = {
     winner.wins++;
     this.lastResult = (winner === this.me ? 'YOU WIN THE ROUND' : winner.name.toUpperCase() + ' WINS THE ROUND') + ' - last one standing';
     if (winner === this.me) { this.save.coins += WIN_COINS; this.save.xp += 50; }
-    this.overUntil = performance.now() + FFA_RESULTS * 1000;
+    // a moment to see it happen, then the replay
+    this.camAt = performance.now() + 900;
+    this.overUntil = Infinity;
     this.winner = winner;
     if (winner.wins >= FFA_ROUNDS) {
       if (winner === this.me) { this.save.wins++; this.save.winStreak++; this.save.coins += 200; }
@@ -206,7 +221,6 @@ const FFA = {
     }
     this.store();
     if (this.spectating && winner !== this.me) this.watch(winner);
-    this.ffaResults(winner);
     this.lastScreens = 0;
     this.refresh();
   },
@@ -251,17 +265,20 @@ const FFA = {
     this.resultBoard.visible = true;
   },
 
+  // a blow from the killer's direction, for deaths that did not say where they struck
+  hitFrom: function (killer, p) {
+    const from = killer === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : killer.el.object3D.position;
+    const dir = new THREE.Vector3(p.x - from.x, 0, p.z - from.z).normalize();
+    return { point: new THREE.Vector3(p.x, p.y + 1.3, p.z), dir: dir };
+  },
+
   // a body drops where it stood
   fell: function (victim, killer, hit) {
     const p = victim.el.object3D.position;
-    if (!hit) {
-      const from = killer === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : killer.el.object3D.position;
-      const dir = new THREE.Vector3(p.x - from.x, 0, p.z - from.z).normalize();
-      hit = { point: new THREE.Vector3(p.x, p.y + 1.3, p.z), dir: dir };
-    }
+    hit = hit || this.hitFrom(killer, p);
     const world = this.woods ? { ground: WOODS.height, blocked: WOODS.blocked }
       : { ground: () => 0, blocked: (x, z, r) => this.solids.some(o => Math.abs(x - o.x) < o.w - 0.25 + r && Math.abs(z - o.z) < o.d - 0.25 + r) };
-    RAGDOLL.spawn(this.el.object3D, victim, hit, world, victim.ai && victim.ai.vel);
+    return RAGDOLL.spawn(this.el.object3D, victim, hit, world, victim.ai && victim.ai.vel);
   },
 
   // ---------- spectating ----------
@@ -274,6 +291,8 @@ const FFA = {
     this.autoHeld = false;
     this.menuOpen = false;
     this.menu.object3D.visible = false;
+    this.out = { choice: null };
+    this.labelText = '';
     this.ffaShowSelf(false);
     this.watch(first && first.alive && first !== this.me ? first : this.bots.find(b => b.alive));
     this.refresh();
@@ -330,46 +349,17 @@ const FFA = {
       rig.position.z += (z - rig.position.z) * k;
     }
     this.floorY = WOODS.height(at.x, at.z);
-    this.ffaLabel();
-  },
-
-  ffaLabel: function () {
-    if (!this.specLabel) {
-      const cv = canvasTexture(512, 96);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.079), new THREE.MeshBasicMaterial({ map: cv.tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
-      m.position.set(0, -0.28, -0.85);
-      m.renderOrder = 990;
-      document.getElementById('head').object3D.add(m);
-      this.specLabel = m;
-      this.specCanvas = cv;
-    }
-    this.specLabel.visible = !this.menuOpen && this.phase !== 'over';
-    const b = this.watching;
-    const text = 'WATCHING ' + b.name.toUpperCase() + '  |  ' + this.alivePlayers().length + ' ALIVE';
-    if (text === this.labelText) return;
-    this.labelText = text;
-    const g = this.specCanvas.g;
-    g.clearRect(0, 0, 512, 96);
-    g.fillStyle = 'rgba(12,14,16,0.72)';
-    g.fillRect(0, 0, 512, 96);
-    g.textAlign = 'center';
-    g.fillStyle = '#f1f0ea';
-    g.font = 'bold 32px ' + MONO;
-    g.fillText(text, 256, 40);
-    g.fillStyle = '#aab0b6';
-    g.font = '24px ' + MONO;
-    g.fillText('left / right trigger: switch', 256, 76);
-    this.specCanvas.tex.needsUpdate = true;
   },
 
   // ---------- the other fighters ----------
   botShot: function (b, foe, distance, shot) {
-    const from = new THREE.Vector3(b.el.object3D.position.x, b.el.object3D.position.y + 1.4, b.el.object3D.position.z);
-    const at = foe === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3().copy(foe.el.object3D.position).setY(foe.el.object3D.position.y + 1.66);
+    const from = RIG.muzzle(b.el.object3D.children[0], new THREE.Vector3());
+    const at = foe === this.me ? this.el.camera.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3().copy(foe.el.object3D.position).setY(foe.el.object3D.position.y + foe.el.object3D.children[0].userData.rig.J[6].y - 0.04);
     const drop = { head: 0, arm: 0.35, torso: 0.38, leg: 1.1 }[shot.part];
     const to = at.clone().setY(at.y - drop);
     if (!shot.hit) to.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(2.2));
     const dir = to.clone().sub(from).normalize();
+    this.camShot(from, to);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from.clone().lerp(to, 0.08), to]), new THREE.LineBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.8 }));
     this.el.object3D.add(line);
     (this.botTracers = this.botTracers || []).push({ line: line, life: 0.09 });
@@ -400,13 +390,20 @@ const FFA = {
   ffaTick: function (time, delta) {
     const dt = Math.min(delta, 50) / 1000, now = performance.now();
     WOODS.tick(this, dt);
+    if (this.replay) { this.camTick(dt); return; }
     if (this.spectating) this.ffaCamera(dt);
+    this.outLabel();
+    if (this.phase === 'over' && this.camAt && now > this.camAt) {
+      this.camAt = 0;
+      if (!this.camStart()) this.camDone();
+      return;
+    }
     if (this.phase === 'over' && now > this.overUntil) {
       if (this.matchOver) { this.matchOver = false; const result = this.lastResult; this.leave(); this.lastResult = result; this.refresh(); }
       else this.ffaPrep(PREP_NEXT);
       return;
     }
-    if (this.playing) BOTS.tick(this, this.field, dt);
+    if (this.playing) { BOTS.tick(this, this.field, dt); this.camRecord(dt); }
   },
 
   // ---------- what the screens say ----------

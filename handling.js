@@ -195,7 +195,8 @@ const HANDLING = {
 
   // trigger on the free hand: light, then magazines and the action
   offTrigger: function () {
-    if (this.spectating && !this.menuOpen) { this.ffaNext(-1); return; }
+    if (this.replay) return;
+    if (this.spectating && !this.menuOpen) { this.ffaNext(1); return; }
     if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
     if (this.mainHandAction('off')) return;
     if (this.held.off || this.carried || this.tool || this.carry) return;

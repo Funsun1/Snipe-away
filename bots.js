@@ -28,6 +28,7 @@ const BOTS = (function () {
       skill: SKILLS[name] || SKILLS.Veteran, level: name, state: 'patrol', target: null, sees: false, aware: new Map(),
       mem: null, path: [], goal: null, pace: 1.9, until: 0, think: now + index * 23, heardAt: now, react: 0, track: 0,
       next: now + grace, vel: { x: 0, z: 0 }, stuck: 0, checked: now, was: null, wait: 0, cover: null, steps: 0,
+      crouch: false, lookAt: null, alert: 0, scan: 0, scanAt: 0, flinch: false, kick: false, targetY: null,
       lean: Math.random() < 0.5 ? 1 : -1, look: Math.random() * 7, noiseAt: 0, shots: 0
     };
   }
@@ -47,7 +48,8 @@ const BOTS = (function () {
     game.bots.forEach(b => {
       if (!b.alive) return;
       const p = b.el.object3D.position;
-      add(b, p.x, p.y, p.z, p.y + 1.66, p.y + 1.3, false, b.team);
+      const J = b.el.object3D.children[0].userData.rig.J;
+      add(b, p.x, p.y, p.z, p.y + J[6].y - 0.03, p.y + J[2].y - 0.14, J[0].y < 0.72, b.team);
     });
     if (game.inArena && game.me.alive !== false && !game.spectating) {
       const h = game.el.camera.getWorldPosition(new THREE.Vector3());
@@ -56,7 +58,7 @@ const BOTS = (function () {
     return list;
   }
 
-  const eyeOf = (bot) => { const p = bot.el.object3D.position; return { x: p.x, y: p.y + 1.62, z: p.z }; };
+  const eyeOf = (bot) => { const p = bot.el.object3D.position; return { x: p.x, y: p.y + bot.el.object3D.children[0].userData.rig.J[6].y - 0.07, z: p.z }; };
   const canSee = (world, eye, a) => world.sees(eye, a.head) || world.sees(eye, a.chest);
 
   function think(bot, list, world, now, dt) {
@@ -91,10 +93,14 @@ const BOTS = (function () {
       ai.target = best.ref;
       ai.sees = true;
       ai.mem = { x: best.x, z: best.z, t: now };
+      ai.targetY = best.chest.y;
+      ai.alert = now + 7000;
       if (ai.state !== 'engage' && ai.state !== 'reposition') { ai.state = 'engage'; ai.until = 0; }
     } else {
       ai.sees = false;
-      if (ai.state === 'engage') { ai.state = 'hunt'; ai.until = now + rand(700, 2200); ai.steps = 0; ai.goal = null; ai.path = []; }
+      // ducked behind cover on purpose is not the same as having lost them
+      const hiding = ai.tactic === 'cover' && ai.cover && now < ai.until && ai.mem && now - ai.mem.t < 4500;
+      if (ai.state === 'engage' && !hiding) { ai.state = 'hunt'; ai.until = now + rand(700, 2200); ai.steps = 0; ai.goal = null; ai.path = []; }
     }
     // sounds since the last look round
     sounds.forEach(n => {
@@ -103,6 +109,8 @@ const BOTS = (function () {
       const d = Math.hypot(n.x - p.x, n.z - p.z);
       if (d > n.radius * s.hear || Math.random() > 1.15 - d / (n.radius * s.hear)) return;
       const err = d * 0.13;
+      ai.lookAt = { x: n.x, z: n.z, until: now + rand(1600, 3200) };
+      ai.alert = now + 6000;
       if (ai.state === 'patrol' || ai.state === 'investigate') {
         ai.state = 'investigate'; ai.steps = 0; ai.path = []; ai.wait = now + rand(150, 600);
         ai.goal = { x: n.x + rand(-err, err), z: n.z + rand(-err, err) };
@@ -118,6 +126,9 @@ const BOTS = (function () {
     if (!ai || !from) return;
     const p = bot.el.object3D.position, err = Math.hypot(from.x - p.x, from.z - p.z) * 0.08;
     if (!ai.sees) ai.mem = { x: from.x + rand(-err, err), z: from.z + rand(-err, err), t: now };
+    ai.flinch = true;
+    ai.alert = now + 8000;
+    ai.lookAt = { x: ai.mem.x, z: ai.mem.z, until: now + 2500 };
     if (ai.state !== 'reposition' && Math.random() < 0.35 + ai.skill.clever * 0.6) { ai.state = 'reposition'; ai.cover = null; ai.goal = null; ai.path = []; ai.until = now + 4500; }
     else if (!ai.sees && ai.state !== 'reposition') { ai.state = 'hunt'; ai.until = now + 400; ai.steps = 0; ai.goal = null; ai.path = []; }
   }
@@ -133,10 +144,11 @@ const BOTS = (function () {
       const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
       if (world.blocked(x, z, 0.4)) continue;
       const g = world.ground(x, z);
-      if (world.sees(eye, { x, y: g + 1.5, z })) continue;
+      const tall = world.sees(eye, { x, y: g + 1.5, z });
+      if (tall && world.sees(eye, { x, y: g + 0.95, z })) continue;
       const dx = x - eye.x, dz = z - eye.z, l = Math.hypot(dx, dz) || 1;
-      let peek = null;
-      for (const side of [1.3, -1.3, 2.2, -2.2]) {
+      let peek = tall ? { x, z } : null;
+      for (const side of tall ? [] : [1.3, -1.3, 2.2, -2.2]) {
         const px = x - dz / l * side, pz = z + dx / l * side;
         if (!world.blocked(px, pz, 0.3) && world.sees(eye, { x: px, y: world.ground(px, pz) + 1.6, z: pz })) { peek = { x: px, z: pz }; break; }
       }
@@ -163,12 +175,16 @@ const BOTS = (function () {
   function plan(bot, world, now) {
     const ai = bot.ai, p = bot.el.object3D.position, s = ai.skill, mem = ai.mem;
     const bearing = mem ? Math.atan2(p.x - mem.x, p.z - mem.z) : 0, range = mem ? flat(mem, p) : 0;
+    ai.crouch = false;
     if (ai.state === 'patrol') {
-      if (arrived(ai)) { stop(ai); ai.wait = now + (Math.random() < 0.4 ? rand(700, 2600) : 0); }
+      if (arrived(ai)) { stop(ai); ai.wait = now + (Math.random() < 0.4 ? rand(700, 2600) : 0); ai.kneel = Math.random() < 0.3; }
+      ai.crouch = ai.kneel && !ai.goal && now < ai.wait;
       if (!ai.goal && now > ai.wait) route(bot, world, world.spot(bot, now));
       ai.pace = ai.searched ? 3.7 : 1.9;
     } else if (ai.state === 'investigate') {
       ai.pace = 2.5;
+      // creep the last stretch towards a noise
+      if (mem && range < 13 && ai.skill.clever > 0.4) { ai.pace = 1.3; ai.crouch = 0.6; }
       if (ai.goal && !ai.path.length) {
         if (now < ai.wait) return;
         if (!ai.walked) { route(bot, world, ai.goal); ai.walked = true; return; }
@@ -181,7 +197,7 @@ const BOTS = (function () {
     } else if (ai.state === 'hunt') {
       ai.pace = 2.6;
       if (!mem || now - mem.t > 16000) { ai.state = 'patrol'; stop(ai); return; }
-      if (now < ai.until) return;                    // hold the aim on where they went for a moment
+      if (now < ai.until) { ai.crouch = range > 18 && ai.lean > 0; return; }   // hold the aim on where they went for a moment
       if (ai.goal && ai.path.length) return;
       stop(ai);
       let goal;
@@ -202,13 +218,14 @@ const BOTS = (function () {
       if (arrived(ai) || now > ai.until || !mem) {
         ai.state = ai.sees ? 'engage' : 'hunt';
         ai.tactic = ai.cover && ai.cover.peek && arrived(ai) ? 'cover' : null;
+        if (ai.tactic === 'cover') ai.state = 'engage';
         ai.until = now + rand(900, 2000); ai.peeking = false; ai.swap = now + rand(600, 1500); ai.steps = 0; stop(ai);
       }
     } else if (ai.state === 'engage') {
       if (!mem) return;
       if (now > ai.until) {
         const r = Math.random(), clever = s.clever;
-        ai.tactic = range < 11 ? (r < 0.75 ? 'strafe' : 'cover') : r < 0.45 * clever ? 'cover' : r < 0.75 * clever ? 'flank' : range > 45 && r < 0.9 ? 'advance' : 'strafe';
+        ai.tactic = range < 11 ? (r < 0.75 ? 'strafe' : 'cover') : range > 18 && r > 0.93 - 0.22 * clever ? 'kneel' : r < 0.45 * clever ? 'cover' : r < 0.75 * clever ? 'flank' : range > 45 && r < 0.9 ? 'advance' : 'strafe';
         ai.until = now + rand(2200, 5000);
         ai.cover = null; stop(ai);
         if (Math.random() < 0.5) ai.lean = -ai.lean;
@@ -234,6 +251,9 @@ const BOTS = (function () {
           const to = ai.peeking ? ai.cover.peek : ai.cover;
           ai.goal = { x: to.x, z: to.z }; ai.path = [[to.x, to.z]]; ai.pace = 2.6;
         }
+        ai.crouch = !ai.peeking && !ai.path.length;
+      } else if (ai.tactic === 'kneel') {
+        stop(ai); ai.crouch = true;
       } else if (ai.tactic === 'strafe') {
         ai.pace = range < 11 ? 2.4 : 1.5;
         if (!ai.path.length && now > ai.wait) {
@@ -258,7 +278,7 @@ const BOTS = (function () {
         for (let i = 1; clear && i <= 5; i++) clear = !world.blocked(p.x + (nx - p.x) * i / 5, p.z + (nz - p.z) * i / 5, 0.38);
         if (clear) ai.path.shift();
       }
-      const [tx, tz] = ai.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), step = ai.pace * ai.skill.pace * dt;
+      const [tx, tz] = ai.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), step = ai.pace * ai.skill.pace * (ai.crouch ? 0.55 : 1) * dt;
       if (d > 0.01) heading = Math.atan2(dx, dz);
       let mx = d <= step ? dx : dx / d * step, mz = d <= step ? dz : dz / d * step;
       if (d <= step) ai.path.shift();
@@ -290,12 +310,11 @@ const BOTS = (function () {
     let face = heading, rate = 6;
     if (!staring && ai.mem && (ai.sees || ai.state === 'engage' || ai.state === 'reposition' && now - ai.mem.t < 1200 || ai.state === 'hunt' && now < ai.until)) { face = Math.atan2(ai.mem.x - p.x, ai.mem.z - p.z); rate = 5 + ai.skill.clever * 4; }
     else if (staring) { face = Math.atan2(ai.glimpse.x - p.x, ai.glimpse.z - p.z); rate = 5; }
-    else if (face === null) face = o.rotation.y + Math.sin(now / 700 + ai.look) * 0.9;
-    else face += Math.sin(now / 900 + ai.look) * 0.35;
+    else if (face === null) face = ai.lookAt && now < ai.lookAt.until ? Math.atan2(ai.lookAt.x - p.x, ai.lookAt.z - p.z) : o.rotation.y;
     const turn = turnBy(face - o.rotation.y);
     o.rotation.y += Math.sign(turn) * Math.min(Math.abs(turn), rate * dt);
     const moved = Math.hypot(p.x - x0, p.z - z0) / dt;
-    p.y = world.ground(p.x, p.z) + (moved > 0.4 ? Math.abs(Math.sin(now / 130 + ai.look)) * 0.04 : 0);
+    p.y = world.ground(p.x, p.z);
     if (moved > 3 && now > ai.noiseAt) { ai.noiseAt = now + 600; noise(p.x, p.z, 11, bot); }
   }
 
@@ -303,7 +322,7 @@ const BOTS = (function () {
     const ai = bot.ai, s = ai.skill;
     if (ai.sees) ai.track += dt;
     else ai.track = Math.max(0, ai.track - dt * 2);
-    if (!ai.sees || now < ai.react || now < ai.next) return;
+    if (!ai.sees || now < ai.react || now < ai.next || bot.el.object3D.children[0].userData.rig.aim < 0.85) return;
     const a = list.find(x => x.ref === ai.target);
     if (!a || a.ref.alive === false) return;
     const p = bot.el.object3D.position, d = flat(a, p);
@@ -320,13 +339,44 @@ const BOTS = (function () {
     const roll = Math.random();
     const part = ai.shots > 0 && roll < s.head ? 'head' : roll < s.head + 0.24 ? (Math.random() < 0.5 ? 'leg' : 'arm') : 'torso';
     ai.shots++;
+    ai.kick = true;
     bot.firedAt = now;
     noise(p.x, p.z, 75, bot);
     game.botShot(bot, a.ref, d, { hit, part, damage: part === 'head' ? 100 : part === 'torso' ? (close ? 26 : 35) : (close ? 17 : 23) });
   }
 
+  // stance, weapon and gaze for this frame
+  function pose(game, bot, dt) {
+    const mesh = bot.el.object3D.children[0], o = bot.el.object3D, p = o.position, ai = game.playing && bot.ai, now = performance.now();
+    const woods = game.woods, want = { ground: woods ? WOODS.height : () => p.y, aim: 0, crouch: 0, look: { yaw: 0, pitch: 0 }, pitch: 0 };
+    if (ai) {
+      const moving = Math.hypot(ai.vel.x, ai.vel.z);
+      const sprinting = moving > 2.9 && !ai.sees;
+      const alert = ai.sees || ai.state === 'engage' || ai.state === 'hunt' || now < ai.alert || (ai.glimpse && now < ai.glimpse.until) || now - (bot.firedAt || 0) < 1500;
+      want.aim = alert && !sprinting ? 1 : 0;
+      want.crouch = +ai.crouch;
+      let at = null;
+      if (ai.mem && (ai.sees || ai.state === 'engage' || ai.state === 'hunt')) at = ai.mem;
+      else if (ai.glimpse && now < ai.glimpse.until) at = ai.glimpse;
+      else if (ai.lookAt && now < ai.lookAt.until) at = ai.lookAt;
+      if (at) {
+        const d = Math.hypot(at.x - p.x, at.z - p.z);
+        want.look.yaw = turnBy(Math.atan2(at.x - p.x, at.z - p.z) - o.rotation.y);
+        if (ai.targetY !== null && d > 0.5) want.pitch = want.look.pitch = Math.atan2(ai.targetY - (p.y + mesh.userData.rig.J[2].y), d);
+      } else {
+        // glancing about: look somewhere, hold it, look somewhere else
+        if (now > ai.scanAt) { ai.scan = Math.random() < 0.35 ? 0 : rand(-1.2, 1.2); ai.scanAt = now + rand(900, 3200); }
+        want.look.yaw = ai.scan;
+      }
+      want.flinch = ai.flinch;
+      want.kick = ai.kick;
+      ai.flinch = ai.kick = false;
+    }
+    RIG.animate(mesh, want, dt);
+  }
+
   return {
-    SKILLS, CHOICES, noise, reset, attacked,
+    SKILLS, CHOICES, noise, reset, attacked, pose,
     clear: () => { sounds = []; },
     tick: function (game, world, dt) {
       const now = performance.now();
@@ -351,6 +401,14 @@ const BOTS = (function () {
 // ---------- the two maps, as the bots see them ----------
 const FIELDS = {
   woods: function (game) {
+    // places with a roof over them, found once: cabins, sheds, the mill
+    if (!FIELDS.indoors) {
+      FIELDS.indoors = [];
+      for (let x = -84; x <= 84; x += 3) for (let z = -84; z <= 84; z += 3) {
+        if (WOODS.blocked(x, z, 0.4) || !WOODS.openAt(x, z)) continue;
+        if (WOODS.ray({ x, y: WOODS.height(x, z) + 1.7, z }, { x: 0, y: 1, z: 0 }, 7) < Infinity) FIELDS.indoors.push([x, z]);
+      }
+    }
     const POI = [[0, 10], [24, 26], [-50, 46], [6, 58], [56, 18], [-60, 4], [40, -40], [-30, -36], [4, -60], [-20, 20], [40, 40], [-4, -24], [0, -6], [20, -5]];
     return {
       everyone: true,
@@ -359,6 +417,9 @@ const FIELDS = {
       spot: (bot, now) => {
         const t = (now - game.roundStart) / 1000;
         if (t < 100 && game.alivePlayers().length > 4) {
+          const p = bot.el.object3D.position;
+          const near = Math.random() < 0.4 ? FIELDS.indoors.filter(s => Math.hypot(s[0] - p.x, s[1] - p.z) < 40) : [];
+          if (near.length) { const s = near[Math.floor(Math.random() * near.length)]; return { x: s[0], z: s[1] }; }
           const s = POI[Math.floor(Math.random() * POI.length)];
           return { x: s[0] + (Math.random() - 0.5) * 16, z: s[1] + (Math.random() - 0.5) * 16 };
         }

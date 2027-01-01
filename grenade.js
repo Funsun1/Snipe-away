@@ -199,7 +199,7 @@ const NADE = {
   },
 
   take: function (game, hand, type) {
-    if (game.spectating || game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
+    if (game.spectating || game.out || game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
     if (game.inArena && game.stock[type] <= 0) return false;
     if (game.inArena) game.stock[type]--;
     NADE.put(game, hand, { type: type, mesh: NADE.model(type), armed: false });

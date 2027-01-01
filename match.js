@@ -204,6 +204,7 @@ const MATCH = {
     this.stock = { frag: 2, flash: 2 };
     this.medUsed = false;
     this.stimsUsed = 0;
+    FPBODY.restock(this);
     RAGDOLL.clear();
     RAGDOLL.warm(this.bots);
     const placed = { blue: 0, red: 0 };

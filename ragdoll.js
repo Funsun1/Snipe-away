@@ -118,7 +118,7 @@ const RAGDOLL = (function () {
     [[0, 12, 0], [1, 14, 1]].forEach(([hip, ankle, side]) => {
       const hold = body.hold[side];
       if (body.t >= hold) return;
-      const want = p[ankle].y + 0.86 * (1 - 0.45 * body.t / hold);
+      const want = p[ankle].y + body.stand[side] * (1 - 0.45 * body.t / hold);
       if (p[hip].y < want) p[hip].y += (want - p[hip].y) * 0.3 * (1 - body.t / hold);
     });
     const d = V(), right = V(), up = V(), front = V();
@@ -185,7 +185,9 @@ const RAGDOLL = (function () {
       o.updateMatrixWorld(true);
       const m = mesh.matrixWorld.clone();
       const body = { scene: scene, world: world, t: 0, still: 0, meshes: [], baked: null };
-      body.p = REST.map(r => new THREE.Vector3(...r).applyMatrix4(m));
+      const rig = mesh.userData.rig;                       // fall from exactly the pose they were in
+      body.p = rig ? rig.J.map(r => r.clone().applyMatrix4(m)) : REST.map(r => new THREE.Vector3(...r).applyMatrix4(m));
+      body.stand = [body.p[0].y - body.p[12].y, body.p[1].y - body.p[14].y];
       body.prev = body.p.map(q => q.clone());
       const moving = motion ? new THREE.Vector3(motion.x, 0, motion.z) : V();
       const forward = new THREE.Vector3(0, 0, 1).transformDirection(m), side = new THREE.Vector3(forward.z, 0, -forward.x);
@@ -225,7 +227,7 @@ const RAGDOLL = (function () {
       gun.frustumCulled = false;
       scene.add(gun);
       const rest = [new THREE.Vector3(-0.08, 1.27, -0.06), new THREE.Vector3(-0.08, 1.29, 0.6)];
-      const gp = rest.map(q => q.clone().applyMatrix4(m));
+      const gp = (rig ? rig.gun : rest).map(q => q.clone().applyMatrix4(m));
       body.gun = {
         mesh: gun, rest: rest, p: gp, prev: gp.map(q => q.clone()), len: gp[0].distanceTo(gp[1]), roll: 1,
         v: gp.map(() => moving.clone().add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))).addScaledVector(dir, 0.8))

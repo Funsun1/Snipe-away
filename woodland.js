@@ -450,7 +450,7 @@ const WOODS = (() => {
   let world = null;
   const chunks = [];                               // trees in squares: close ones in full, distant ones simple
   const detail = [];                               // small things, dropped when they are far off
-  let flakes = null, ground = null;
+  let ground = null;
 
   const build = game => {
     seed = 9173;
@@ -816,14 +816,6 @@ const WOODS = (() => {
     { const m = new Mass(), y = height(0, 118);
       [-4.8, 0, 4.8].forEach(x => [-3.6, 3.6].forEach(z => m.box(x, (y + 20) / 2, 118 + z, 0.45, 20 - y, 0.45, '#3c3028')));
       world.add(m.mesh(mats.wood)); }
-    const pos = new Float32Array(700 * 3);
-    for (let i = 0; i < 700; i++) pos.set([rnd(-14, 14), rnd(0, 10), rnd(-14, 14)], i * 3);
-    const fg = new THREE.BufferGeometry();
-    fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    flakes = new THREE.Points(fg, new THREE.PointsMaterial({ color: '#e8eef4', size: 0.024, transparent: true, opacity: 0.85, depthWrite: false }));
-    flakes.frustumCulled = false;
-    world.add(flakes);
-
     game.el.object3D.add(world);
     makeNav();
   };
@@ -832,20 +824,9 @@ const WOODS = (() => {
   const tick = (game, dt) => {
     if (!world || !world.visible) return;
     const eye = game.el.camera.getWorldPosition(new THREE.Vector3());
-    const p = flakes.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i) + dt * 0.5, y = p.getY(i) - dt * (0.7 + (i % 5) * 0.08), z = p.getZ(i) + Math.sin(y * 2 + i) * dt * 0.2;
-      if (y < 0) y += 10;
-      if (x > 14) x -= 28;
-      p.setXYZ(i, x, y, z);
-    }
-    p.needsUpdate = true;
-    flakes.position.set(eye.x, eye.y - 3, eye.z);
     lodWait -= dt;
     if (lodWait > 0) return;
     lodWait = 0.25;
-    // no snow under a roof, or in the waiting room
-    flakes.visible = eye.z < 100 && ray(eye, { x: 0, y: 1, z: 0 }, 12) === Infinity;
     chunks.forEach(c => {
       if (!c.near) return;
       const close = Math.hypot(c.x - eye.x, c.z - eye.z) < (c.near.visible ? 38 : 34);

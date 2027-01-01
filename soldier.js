@@ -827,13 +827,14 @@ function magazineOf(game, i) {
   return holder;
 }
 
-const STIMS = 3, STIM_HEAL = 15;
+const STIMS = 3, STIM_HEAL = 20;
+const SLOT_X = [-0.052, 0, 0.052], SLOT_Y = 1.325;    // the three injector loops on your chest rig
 
 const FPBODY = {
   setup: function (game) {
     const me = {
       root: new THREE.Group(), torso: new THREE.Group(), legs: [], yaw: 0, phase: 0, walk: 0,
-      mags: new THREE.Group(), med: new THREE.Group(), last: null, heavy: null, glove: null, gun: -1, stims: []
+      mags: new THREE.Group(), med: new THREE.Group(), last: null, heavy: null, glove: null, gun: -1, stims: [], chest: [], filled: [false, false, false]
     };
     game.body = me;
     me.root.add(me.torso, me.mags, me.med);
@@ -853,6 +854,19 @@ const FPBODY = {
       me.med.add(stim);
       me.stims.push(stim);
     });
+
+    // three loops across the chest of your rig, each holding one injector upright
+    SLOT_X.forEach((x, k) => {
+      const slot = new THREE.Group(), s = new Sculpt();
+      s.cloth = 1;
+      s.slab(0, -0.012, -0.012, 0.04, 0.07, 0.008, KIT.webbing, 0, 0, 0, 0.003);
+      [-0.034, 0.008].forEach(y => s.slab(0, y, 0.001, 0.034, 0.012, 0.024, '#2c2b26', 0, 0, 0, 0.003));
+      const stim = FPBODY.syringe(['#d94c3d', '#3d86d9', '#3fae62'][k]);
+      slot.add(s.mesh(), stim);
+      me.torso.add(slot);
+      me.chest.push({ group: slot, stim: stim });
+    });
+    FPBODY.restock(game);
 
     // a wristwatch on your dominant wrist, and the cloth round each elbow
     const watch = new Sculpt();
@@ -877,6 +891,21 @@ const FPBODY = {
     s.limb([0, 0.035, 0], [0, 0.056, 0], 0.012, 0.012, color, 9);
     s.limb([0, -0.05, 0], [0, -0.062, 0], 0.005, 0.002, KIT.metal, 6);
     return s.mesh();
+  },
+
+  // a new round: your chest rig is filled the way you last left it, the rest is in the med kit
+  restock: function (game) {
+    const me = game.body;
+    if (!me || !me.chest.length) return;
+    FPBODY.cancel(game);
+    const count = game.save.chestStims === undefined ? 2 : game.save.chestStims;
+    me.filled = [0, 1, 2].map(k => k < count);
+  },
+  inKit: game => STIMS - FPBODY.spent(game) - game.body.filled.filter(Boolean).length - (game.body.held && game.body.from < 0 ? 1 : 0),
+  // remember how you like it
+  keep: function (game) {
+    game.save.chestStims = game.body.filled.filter(Boolean).length;
+    game.store();
   },
 
   // rebuilds the clothes when you buy armor or change gloves
@@ -906,6 +935,7 @@ const FPBODY = {
       me.root.add(hip);
       me.legs.push({ hip: hip, knee: knee, side: side });
     });
+    me.chest.forEach((c, k) => c.group.position.set(SLOT_X[k], SLOT_Y - NECK, plateZ(SLOT_X[k], SLOT_Y) + (game.save.armor ? 0.062 : 0.05)));
     me.heavy = game.save.armor;
     me.sleeve = game.save.sleeve;
   },
@@ -963,13 +993,21 @@ const FPBODY = {
     return NADE.handAt(game, hand || 'off').distanceTo(at) < distance;
   },
 
-  // Stims: grip one out of the pouch, hold its tip to a thigh or your other arm, pull that hand's trigger.
-  // Three a round, 15 health each. Letting go puts it back in the pouch, so it can never be left behind.
-  grabStim: function (game, hand) {
+  // Stims: grip one from your chest rig or med kit, hold its tip to a thigh or your other arm, pull that hand's
+  // trigger. Three a round, 20 health each. Let go over an empty chest loop to store it there; let go anywhere
+  // else and it goes back where it came from, so it can never be left behind.
+  grabStim: function (game, hand, slot) {
     const me = game.body;
-    if (FPBODY.spent(game) >= STIMS) return false;
     if (me.held) return false;
-    me.held = FPBODY.syringe('#d94c3d');
+    const from = slot === undefined ? -1 : slot;
+    if (from < 0 ? FPBODY.inKit(game) <= 0 : !me.filled[from]) return false;
+    me.from = from;
+    if (from >= 0) me.filled[from] = false;
+    me.held = FPBODY.syringe(['#d94c3d', '#3d86d9', '#3fae62'][from < 0 ? 0 : from]);
+    // a plunger that you can watch go in
+    const plunger = FPBODY.plunger();
+    me.held.add(plunger);
+    me.plunger = plunger;
     me.held.rotation.x = -1.2;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0035, 8, 20), new THREE.MeshBasicMaterial({ color: '#57e08a', toneMapped: false, fog: false }));
     ring.rotation.x = Math.PI / 2;
@@ -986,11 +1024,19 @@ const FPBODY = {
     return true;
   },
 
+  plunger: function () {
+    const s = new Sculpt();
+    s.limb([0, 0.056, 0], [0, 0.078, 0], 0.0035, 0.0035, KIT.metal, 6);
+    s.limb([0, 0.078, 0], [0, 0.083, 0], 0.011, 0.011, '#e4e6e8', 10);
+    return s.mesh();
+  },
+
   spent: game => (game.inArena ? game.stimsUsed || 0 : 0),
 
-  cancel: function (game) {
+  cancel: function (game, used) {
     const me = game.body;
     if (!me || !me.held) return;
+    if (!used && me.from >= 0) me.filled[me.from] = true;
     me.held.parent.remove(me.held);
     me.held = null;
     me.inject = null;
@@ -999,7 +1045,21 @@ const FPBODY = {
   release: function (game, by) {
     const me = game.body;
     if (!me || !me.held || (by && me.heldBy !== by)) return false;
-    FPBODY.cancel(game);
+    // over an empty loop on your chest? then it stays there
+    const at = me.held.getWorldPosition(new THREE.Vector3());
+    let best = -1, near = 0.11;
+    me.chest.forEach((c, k) => {
+      const d = c.group.getWorldPosition(new THREE.Vector3()).distanceTo(at);
+      if (!me.filled[k] && d < near) { near = d; best = k; }
+    });
+    const kit = me.med.getWorldPosition(new THREE.Vector3()).distanceTo(at) < 0.16;
+    if (me.inject === null && (best >= 0 || kit)) {
+      FPBODY.cancel(game, true);               // leaves its old place empty
+      if (best >= 0) me.filled[best] = true;
+      FPBODY.keep(game);
+      game.click(best >= 0 ? 1200 : 800);
+      NADE.buzz(game, by || me.heldBy, 0.5, 45);
+    } else FPBODY.cancel(game);
     return true;
   },
 
@@ -1054,12 +1114,12 @@ const FPBODY = {
     if (me.inject === null) return;
     if (d > 0.2) {                       // pulled away too soon: nothing used, try again
       me.inject = null;
-      me.held.scale.y = 1;
+      me.plunger.position.y = 0;
       game.click(220);
       return;
     }
     me.inject += dt;
-    me.held.scale.y = 1 - 0.22 * Math.min(1, me.inject / 0.8);
+    me.plunger.position.y = -0.021 * Math.min(1, me.inject / 0.8);
     me.ring.scale.setScalar(1 + 0.9 * Math.min(1, me.inject / 0.8));
     if (me.inject < 0.85) return;
     NADE.buzz(game, me.heldBy, 0.6, 180);
@@ -1069,8 +1129,10 @@ const FPBODY = {
       game.me.hp = Math.min(100, game.me.hp + STIM_HEAL);
       game.wrist();
     }
-    game.click(1500);
-    FPBODY.cancel(game);
+    // two rising notes: it worked
+    if (game.save.sound && SFX.ctx) SFX.play(game, SFX.render('healed', 0.45, t => Math.sin(6.28 * (t < 0.14 ? 620 : 930) * t) * 0.35 * Math.min(1, t * 60) * Math.exp(-(t < 0.14 ? t : t - 0.14) * 9)), 0.5, 1);
+    FPBODY.cancel(game, game.inArena);          // practice ones go back where they were
+
   },
 
   tick: function (game, time, delta) {
@@ -1137,8 +1199,9 @@ const FPBODY = {
 
     // three spares on your hip; one is missing while you hold it
     if (me.spares) me.spares.forEach(s => { s.mesh.visible = !(s.first && game.holding && game.holding.gun === s.gun); });
-    const gone = FPBODY.spent(game) + (me.held ? 1 : 0);
-    me.stims.forEach((s, k) => { s.visible = k >= gone; });
+    const kit = FPBODY.inKit(game);
+    me.stims.forEach((s, k) => { s.visible = k >= STIMS - kit; });
+    me.chest.forEach((c, k) => { c.stim.visible = me.filled[k]; });
     FPBODY.stimTick(game, dt);
     const shown = !game.menuOpen;
     me.root.visible = shown;

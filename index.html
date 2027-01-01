@@ -32,26 +32,28 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=16"></script>
-<script src="weapon-fx.js?v=16"></script>
-<script src="ammo.js?v=16"></script>
-<script src="grenade.js?v=16"></script>
-<script src="optics.js?v=16"></script>
-<script src="attach.js?v=16"></script>
-<script src="settings.js?v=16"></script>
-<script src="handling.js?v=16"></script>
-<script src="pose.js?v=16"></script>
-<script src="holsters.js?v=16"></script>
-<script src="match.js?v=16"></script>
-<script src="extras.js?v=16"></script>
-<script src="soldier.js?v=16"></script>
-<script src="screens.js?v=16"></script>
-<script src="decor.js?v=16"></script>
-<script src="woodland.js?v=16"></script>
-<script src="ffa.js?v=16"></script>
-<script src="version.js?v=16"></script>
-<script src="ragdoll.js?v=16"></script>
-<script src="bots.js?v=16"></script>
+<script src="audio.js?v=17"></script>
+<script src="weapon-fx.js?v=17"></script>
+<script src="ammo.js?v=17"></script>
+<script src="grenade.js?v=17"></script>
+<script src="optics.js?v=17"></script>
+<script src="attach.js?v=17"></script>
+<script src="settings.js?v=17"></script>
+<script src="handling.js?v=17"></script>
+<script src="pose.js?v=17"></script>
+<script src="holsters.js?v=17"></script>
+<script src="match.js?v=17"></script>
+<script src="extras.js?v=17"></script>
+<script src="soldier.js?v=17"></script>
+<script src="screens.js?v=17"></script>
+<script src="decor.js?v=17"></script>
+<script src="woodland.js?v=17"></script>
+<script src="ffa.js?v=17"></script>
+<script src="version.js?v=17"></script>
+<script src="rig.js?v=17"></script>
+<script src="killcam.js?v=17"></script>
+<script src="ragdoll.js?v=17"></script>
+<script src="bots.js?v=17"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -110,7 +112,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=16)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=17)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -596,7 +598,7 @@ function buildMap(scene, game) {
   LOOK.sky(scene);
 }
 
-AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MATCH, FFA, {
+AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MATCH, FFA, KILLCAM, {
   init: function () {
     this.save = { glove: 0, fingerless: false, mods: {}, offhand: 1, skin: 0, ammoType: 0, tone: 0, sleeve: 0, totalKills: 0, wins: 0, xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
     Object.assign(this.save, SETTINGS.defaults);
@@ -701,6 +703,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   },
   mainDown: function () {
     SFX.init();
+    if (this.replay) return;
     if (this.spectating && !this.menuOpen) { this.ffaNext(1); return; }
     if (this.held.main) return;
     if (this.mainHandAction('main')) return;
@@ -1121,7 +1124,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   addBot: function (name, team, x, z) {
     const el = make(this.el, 'entity', { position: `${x} 0 ${z}`, rotation: `0 ${team === 'blue' ? 180 : 0} 0` });
     const armored = name === 'Rex' || name === 'Kane';
-    el.object3D.add(makeSoldier(this.bots.length, team, armored, TEAM_SHIRT[team]));
+    el.object3D.add(RIG.make(this.bots.length, team, armored, TEAM_SHIRT[team]));
     this.bots.push({ el: el, name: name, team: team, x: x, alive: true, next: 0, kills: 0, deaths: 0, armored: armored });
   },
 
@@ -1209,6 +1212,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   },
 
   toggleMenu: function () {
+    if (this.replay) return;
     this.menuOpen = !this.menuOpen;
     const menu = this.menu.object3D;
     menu.visible = this.menuOpen;
@@ -1413,6 +1417,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (this.playing) {           // they can hear you, much less so through a suppressor
       const at = this.rig.object3D.position, off = this.headOffset();
       this.me.firedAt = muzzle && muzzle.quiet ? 0 : now;
+      const eye = this.el.camera.getWorldPosition(new THREE.Vector3());
+      this.camShot(eye.clone().setY(eye.y - 0.08), eye.clone().addScaledVector(this.el.camera.getWorldDirection(new THREE.Vector3()), 60));
       BOTS.noise(at.x + off.x, at.z + off.z, muzzle && muzzle.quiet ? 20 : 95, this.me);
     }
     SFX.shot(this, this.save.rifle, muzzle && muzzle.quiet);
@@ -1483,7 +1489,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (!this.playing) return;
     const bot = this.bots.find(b => b.alive && inside(hit.object, b.el.object3D));
     if (!bot || bot.team === 'blue') return;
-    const head = hit.point.y - bot.el.object3D.position.y > 1.6;
+    const head = hit.part === 'head';
     const armor = bot.armored && !head && !bl.pierce ? 0.6 : 1;
     this.damage(bot, this.me, head ? 100 : bl.damage * armor, head, { point: hit.point.clone(), dir: bl.vel.clone().normalize() });
   },
@@ -1574,6 +1580,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 
     if (this.woods) this.ffaTick(time, delta);
     else if (this.playing) BOTS.tick(this, this.field, Math.min(delta, 50) / 1000);
+    if (!this.replay) this.bots.forEach(b => { if (b.el.object3D.visible) BOTS.pose(this, b, Math.min(delta, 50) / 1000); });
     RAGDOLL.tick(Math.min(delta, 50) / 1000);
     this.tracerTick(Math.min(delta, 50) / 1000);
 
@@ -1615,7 +1622,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=16"></script>
+<script src="graphics.js?v=17"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
