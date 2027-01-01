@@ -1,4 +1,4 @@
-"""Builds AWM.glb, SVD.glb and Heavy50.glb.  Run:  python make_rifles.py  (needs numpy + pillow)
+"""Builds every gun model (three big rifles, the Scout and three pistols).  Run:  python make_rifles.py  (needs numpy + pillow)
 
 Axes: x = forward (toward the muzzle), y = up, z = right. Units are metres in your hands.
 The origin matches the game's gun entity, so the models load at scale 1.
@@ -319,76 +319,223 @@ def heavy():
     return g, 0.955
 
 
-def grip_panel(g, mat, rake=0.04):
-    """Angled pistol grip with its magazine inside; the floor plate shows underneath."""
-    g.side('body', mat, [(0.018, 0.006), (-0.042, 0.006), (-0.042 - rake, -0.118), (0.006 - rake, -0.124)], 0.032)
-    for i in range(6):                                    # stippling lines on both sides
-        y = -0.03 - i * 0.014
-        for z in (-0.0163, 0.0163):
-            g.box('body', 'Black', -0.04 + y * rake * 7, 0.002 + y * rake * 7, y, y + 0.006, 0.001, z)
-    g.side('magazine', 'Metal', [(-0.004, -0.02), (-0.032, -0.02), (-0.032 - rake * 0.9, -0.124), (-0.002 - rake * 0.9, -0.128)], 0.022)
-    g.side('magazine', 'Black', [(0.01 - rake, -0.124), (-0.044 - rake, -0.119), (-0.046 - rake, -0.132), (0.01 - rake, -0.137)], 0.036)
+def slide(g, node, mat, x0, x1, y0, y1, w, chamfer=0.007):
+    """A slide or receiver with rounded shoulders, extruded along the gun."""
+    h = w / 2
+    c = chamfer
+    section = [(y0, -h + 0.002), (y0 + 0.002, -h), (y1 - c, -h), (y1 - c * 0.35, -h + c * 0.3), (y1, -h + c),
+               (y1, h - c), (y1 - c * 0.35, h - c * 0.3), (y1 - c, h), (y0 + 0.002, h), (y0, h - 0.002)]
+    g.hull(node, mat, [(x0, y, z) for y, z in section], [(x1, y, z) for y, z in section])
 
 
-def sights(g, front, top=0.07):
-    for z in (-0.007, 0.007):
-        g.box('bolt', 'Black', -0.052, -0.04, 0.058, top + 0.002, 0.005, z)
-    g.box('bolt', 'Black', front - 0.012, front - 0.004, 0.058, top, 0.004)
+def both(g, node, mat, x0, x1, y0, y1, half, depth=0.0012):
+    """The same small plate on the left and right faces."""
+    for z in (-half, half):
+        g.box(node, mat, x0, x1, y0, y1, depth, z)
+
+
+def pin(g, x, y, half, r=0.0036, node='body', mat='Brushed'):
+    for s in (-1, 1):
+        g.rod(node, mat, (x, y, s * half), (x, y, s * (half + 0.0016)), r, seg=10)
+        g.rod(node, 'Black', (x, y, s * (half + 0.0016)), (x, y, s * (half + 0.002)), r * 0.45, seg=6)
+
+
+def serrations(g, node, x0, count, y0, y1, half, step=0.0062, lean=0.006):
+    for i in range(count):
+        x = x0 + i * step
+        for z in (-half, half):
+            g.side(node, 'Black', [(x, y0), (x + 0.0026, y0), (x + 0.0026 + lean, y1), (x + lean, y1)], 0.001, z)
+
+
+def grip(g, mat, panel, rake=0.032, half=0.0165, ridges=0, texture=True):
+    """Pistol grip with a curved back strap, textured side panels and the magazine inside."""
+    def back(y):        # the x of the back strap at height y
+        t = (0.006 - y) / 0.124
+        return -0.044 - rake * t - 0.006 * math.sin(t * math.pi)
+
+    def front(y):
+        t = (0.006 - y) / 0.124
+        return 0.019 - rake * 1.05 * t
+    levels = [0.006, -0.018, -0.044, -0.07, -0.096, -0.118]
+    for hi, lo in zip(levels, levels[1:]):
+        g.side('body', mat, [(front(hi), hi), (back(hi), hi), (back(lo), lo), (front(lo), lo)], half * 2)
+    for i in range(ridges):                                 # finger grooves
+        y = -0.04 - i * 0.022
+        g.rod('body', mat, (front(y) - 0.002, y, -half + 0.004), (front(y) - 0.002, y, half - 0.004), 0.005, seg=8)
+    # side panels and their checkering
+    g.side('body', panel, [(front(-0.022) - 0.008, -0.022), (back(-0.022) + 0.01, -0.022), (back(-0.104) + 0.009, -0.104),
+                           (front(-0.104) - 0.008, -0.104)], half * 2 + 0.003)
+    if texture:
+        for row in range(10):
+            y = -0.03 - row * 0.0072
+            x0, x1 = back(y) + 0.014, front(y) - 0.012
+            x = x0 + (row % 2) * 0.0036
+            while x < x1:
+                both(g, 'body', 'Black', x, x + 0.0036, y, y + 0.0036, half + 0.0017, 0.0008)
+                x += 0.0072
+    pin(g, front(-0.032) - 0.016, -0.032, half + 0.0012)
+    pin(g, front(-0.095) - 0.016, -0.095, half + 0.0012)
+    g.side('magazine', 'Metal', [(-0.002, -0.016), (-0.034, -0.016), (-0.034 - rake * 0.9, -0.12), (-0.003 - rake * 0.9, -0.124)], 0.021)
+    g.side('magazine', 'Black', [(front(-0.118) + 0.004, -0.118), (back(-0.118) + 0.001, -0.118), (back(-0.118) - 0.002, -0.129), (front(-0.118), -0.135)], 0.036)
+    for i in range(4):                                      # witness holes
+        both(g, 'magazine', 'Brass', -0.02 - rake * 0.2 - i * rake * 0.16, -0.015 - rake * 0.2 - i * rake * 0.16,
+             -0.04 - i * 0.018, -0.034 - i * 0.018, 0.0108, 0.0008)
+
+
+def sights(g, front, base, rear_base=None, x_rear=-0.046):
+    """Three-dot iron sights sitting on the metal underneath them."""
+    rear_base = base if rear_base is None else rear_base
+    g.box('bolt', 'Black', x_rear - 0.007, x_rear + 0.007, rear_base - 0.001, rear_base + 0.005, 0.022)
+    for z in (-0.0068, 0.0068):
+        g.box('bolt', 'Black', x_rear - 0.007, x_rear + 0.005, rear_base + 0.005, 0.072, 0.006, z)
+        g.box('bolt', 'Brushed', x_rear - 0.0078, x_rear - 0.007, 0.066, 0.069, 0.0025, z)
+    g.side('bolt', 'Black', [(front - 0.014, base - 0.001), (front - 0.003, base - 0.001), (front - 0.006, 0.0715), (front - 0.012, 0.0715)], 0.0045)
+    g.box('bolt', 'Brushed', front - 0.0125, front - 0.012, 0.066, 0.069, 0.0025)
 
 
 def glock():
     g = Rifle()
-    g.side('body', 'Polymer', [(-0.05, 0.022), (0.14, 0.022), (0.14, 0.002), (0.02, -0.01), (-0.04, 0.0)], 0.03)
-    grip_panel(g, 'Polymer', 0.032)
-    g.trigger('Polymer')
-    g.box('bolt', 'Metal', -0.056, 0.14, 0.022, 0.058, 0.03)                    # square slide
-    for i in range(6):
-        for z in (-0.0153, 0.0153):
-            g.box('bolt', 'Black', -0.048 + i * 0.007, -0.045 + i * 0.007, 0.027, 0.054, 0.001, z)
-    g.box('bolt', 'Brushed', 0.028, 0.07, 0.042, 0.059, 0.018, 0.0063)          # ejection port
-    sights(g, 0.14)
-    g.tube_x('barrel', 'Barrel', 0.138, 0.147, 0.04, 0.0085)
-    g.tube_x('barrel', 'Black', 0.146, 0.1478, 0.04, 0.0048)
-    for x in (0.105, 0.118, 0.131):
-        g.box('body', 'Polymer', x, x + 0.007, -0.006, 0.003, 0.024)            # rail
+    p = 'Polymer'
+    g.side('body', p, [(0.018, 0.022), (0.142, 0.022), (0.142, 0.006), (0.13, -0.007), (0.096, -0.008), (0.018, -0.008)], 0.029)
+    g.side('body', p, [(-0.046, 0.022), (0.018, 0.022), (0.018, -0.008), (-0.044, 0.004)], 0.031)
+    g.side('body', p, [(-0.046, 0.022), (-0.066, 0.016), (-0.058, 0.008), (-0.042, 0.004)], 0.026)    # beavertail
+    grip(g, p, p, 0.032, ridges=3)
+    g.trigger(p)
+    g.rod('body', 'Black', (0.049, -0.01, 0), (0.046, -0.028, 0), 0.0016, seg=6)                       # trigger safety
+    for x in (0.103, 0.115, 0.127):
+        g.box('body', 'Black', x, x + 0.0045, -0.0088, -0.0072, 0.024)                                 # rail slots
+    both(g, 'body', 'Metal', -0.006, 0.026, 0.01, 0.017, 0.0158, 0.002)                                # slide stop
+    both(g, 'body', 'Black', 0.044, 0.056, 0.01, 0.015, 0.0152, 0.0016)                                # takedown tab
+    pin(g, 0.012, -0.002, 0.0152)
+    pin(g, 0.066, 0.004, 0.0145)
+    pin(g, -0.002, -0.03, 0.017, 0.0055, mat='Black')                                                  # magazine release
+    slide(g, 'bolt', 'Metal', -0.056, 0.134, 0.0225, 0.059, 0.03, 0.006)
+    slide(g, 'bolt', 'Metal', 0.134, 0.142, 0.0235, 0.056, 0.027, 0.006)                              # muzzle chamfer
+    serrations(g, 'bolt', -0.046, 7, 0.028, 0.052, 0.0152)
+    serrations(g, 'bolt', 0.098, 4, 0.028, 0.05, 0.0152)
+    g.box('bolt', 'Black', 0.022, 0.071, 0.05, 0.0593, 0.02, 0.006)                                    # ejection port
+    g.box('bolt', 'Brushed', 0.025, 0.068, 0.052, 0.0597, 0.015, 0.006)                                # barrel hood
+    g.box('bolt', 'Worn', 0.004, 0.02, 0.043, 0.048, 0.0016, 0.0157)                                   # extractor
+    g.box('bolt', 'Black', -0.0568, -0.0558, 0.028, 0.052, 0.018)                                      # back plate
+    sights(g, 0.14, 0.059)
+    g.tube_x('barrel', 'Barrel', 0.136, 0.1465, 0.043, 0.0078)
+    g.tube_x('barrel', 'Black', 0.1458, 0.1478, 0.043, 0.0048)
+    g.tube_x('barrel', 'Worn', 0.14, 0.1445, 0.029, 0.0036)                                            # guide rod
     return g, 0.148
 
 
 def luger():
     g = Rifle()
-    g.side('body', 'Metal', [(-0.05, 0.03), (0.095, 0.03), (0.095, 0.004), (0.02, -0.008), (-0.045, 0.0)], 0.028)
-    grip_panel(g, 'Wood', 0.062)
+    m = 'Metal'
+    g.side('body', m, [(-0.046, 0.031), (0.096, 0.031), (0.11, 0.01), (0.108, -0.008), (0.018, -0.008), (-0.044, 0.004)], 0.027)
+    g.side('body', m, [(-0.046, 0.031), (-0.068, 0.02), (-0.06, 0.012), (-0.042, 0.004)], 0.022)       # grip tang
+    grip(g, m, 'Wood', 0.062, 0.015)
     g.trigger()
-    g.box('bolt', 'Metal', -0.05, 0.05, 0.03, 0.052, 0.022)                     # toggle assembly
-    for x in (-0.035, 0.0):
-        g.rod('bolt', 'Worn', (x, 0.052, -0.017), (x, 0.052, 0.017), 0.011)     # the toggle knobs
-    g.box('body', 'Worn', 0.05, 0.095, 0.03, 0.05, 0.026)
-    g.tube_x('barrel', 'Barrel', 0.095, 0.205, 0.04, 0.0095, 0.0075)
-    g.tube_x('barrel', 'Metal', 0.095, 0.112, 0.04, 0.0125)
+    slide(g, 'body', 'Worn', 0.044, 0.097, 0.031, 0.052, 0.025, 0.008)                                 # barrel extension
+    for s in (-1, 1):                                                                                  # receiver forks
+        g.box('body', m, -0.046, 0.044, 0.031, 0.043, 0.005, s * 0.0105)
+    slide(g, 'bolt', 'Worn', -0.004, 0.044, 0.035, 0.052, 0.017, 0.005)                                # breech block
+    g.side('bolt', m, [(-0.044, 0.035), (-0.004, 0.039), (-0.004, 0.052), (-0.04, 0.049)], 0.015)      # toggle links
+    for x, y, r in ((-0.008, 0.052, 0.0115), (-0.042, 0.043, 0.008)):
+        g.rod('bolt', m, (x, y, -0.015), (x, y, 0.015), r * 0.55, seg=12)
+        for s in (-1, 1):                                                                              # knurled knobs
+            g.rod('bolt', 'Brushed', (x, y, s * 0.012), (x, y, s * 0.019), r, seg=18)
+            g.rod('bolt', 'Black', (x, y, s * 0.019), (x, y, s * 0.0196), r * 0.35, seg=10)
+            for a in range(14):
+                t = a * math.pi / 7
+                p0 = (x + r * math.cos(t), y + r * math.sin(t), s * 0.0125)
+                g.rod('bolt', 'Worn', p0, (p0[0], p0[1], s * 0.0188), 0.0011, seg=4)
+    both(g, 'body', 'Worn', -0.03, 0.05, 0.006, 0.024, 0.0137, 0.0016)                                 # side plate
+    both(g, 'body', 'Black', -0.052, -0.036, 0.012, 0.02, 0.0132, 0.003)                               # safety lever
+    pin(g, 0.052, 0.012, 0.0138, 0.006)
+    pin(g, -0.018, 0.004, 0.0138)
+    pin(g, 0.084, 0.018, 0.0138, 0.003)
+    g.tube_x('barrel', m, 0.097, 0.108, 0.04, 0.0128, 0.0128, 20)
+    g.tube_x('barrel', 'Barrel', 0.108, 0.128, 0.04, 0.012, 0.0092, 20)
+    g.tube_x('barrel', 'Barrel', 0.128, 0.205, 0.04, 0.0092, 0.0074, 20)
     g.tube_x('barrel', 'Black', 0.204, 0.2058, 0.04, 0.0042)
-    sights(g, 0.205)
-    g.box('barrel', 'Metal', 0.19, 0.202, 0.044, 0.06, 0.006)                   # front sight ramp
+    g.tube_x('barrel', m, 0.188, 0.203, 0.04, 0.0092)                                                  # front sight band
+    g.side('barrel', 'Black', [(0.189, 0.048), (0.202, 0.048), (0.199, 0.0715), (0.193, 0.0715)], 0.004)
+    # rear notch cut into the rear toggle link
+    g.box('bolt', 'Black', -0.05, -0.04, 0.048, 0.062, 0.012)
+    for z in (-0.0048, 0.0048):
+        g.box('bolt', 'Black', -0.05, -0.042, 0.062, 0.072, 0.0036, z)
     return g, 0.206
 
 
 def deagle():
     g = Rifle()
-    g.side('body', 'Brushed', [(-0.052, 0.022), (0.17, 0.022), (0.17, 0.0), (0.02, -0.012), (-0.045, 0.0)], 0.036)
-    grip_panel(g, 'Black', 0.036)
+    b = 'Brushed'
+    g.side('body', b, [(0.018, 0.022), (0.168, 0.022), (0.168, 0.004), (0.15, -0.004), (0.104, -0.012), (0.018, -0.01)], 0.035)
+    g.side('body', b, [(-0.048, 0.022), (0.018, 0.022), (0.018, -0.01), (-0.045, 0.004)], 0.036)
+    g.side('body', b, [(-0.048, 0.022), (-0.07, 0.016), (-0.062, 0.006), (-0.044, 0.002)], 0.028)
+    grip(g, b, 'Black', 0.036, 0.018, ridges=3)
     g.trigger()
-    g.box('bolt', 'Brushed', -0.058, 0.075, 0.022, 0.062, 0.036)
-    for i in range(6):
-        for z in (-0.0183, 0.0183):
-            g.box('bolt', 'Black', -0.05 + i * 0.008, -0.046 + i * 0.008, 0.028, 0.056, 0.001, z)
-    g.box('bolt', 'Black', 0.02, 0.07, 0.048, 0.063, 0.02, 0.009)
-    # heavy triangular barrel with a top rail
-    g.hull('barrel', 'Barrel', [(0.075, 0.022, -0.018), (0.075, 0.022, 0.018), (0.075, 0.062, 0.009), (0.075, 0.062, -0.009)],
-           [(0.2, 0.022, -0.016), (0.2, 0.022, 0.016), (0.2, 0.06, 0.008), (0.2, 0.06, -0.008)])
-    for i in range(6):
-        g.box('barrel', 'Metal', 0.085 + i * 0.018, 0.094 + i * 0.018, 0.06, 0.065, 0.018)
-    g.tube_x('barrel', 'Black', 0.199, 0.2012, 0.042, 0.0085)
-    sights(g, 0.2, 0.072)
+    g.box('body', b, 0.102, 0.108, -0.05, -0.01, 0.008)                                                # squared guard
+    pin(g, 0.03, 0.004, 0.0176, 0.005)
+    pin(g, 0.09, 0.006, 0.0176, 0.0042)
+    pin(g, -0.018, 0.012, 0.0181, 0.0042)
+    pin(g, 0.0, -0.028, 0.0195, 0.006, mat='Black')
+    both(g, 'body', 'Black', 0.002, 0.036, 0.009, 0.015, 0.0185, 0.002)                                # slide stop
+    slide(g, 'bolt', b, -0.058, 0.074, 0.0225, 0.063, 0.037, 0.008)
+    serrations(g, 'bolt', -0.05, 7, 0.029, 0.055, 0.0187, 0.007)
+    both(g, 'bolt', 'Black', -0.04, -0.018, 0.049, 0.056, 0.0198, 0.003)                               # safety levers
+    g.rod('bolt', 'Black', (-0.029, 0.0525, -0.022), (-0.029, 0.0525, 0.022), 0.0042, seg=10)
+    g.box('bolt', 'Black', 0.016, 0.07, 0.05, 0.0634, 0.022, 0.0085)                                   # ejection port
+    g.box('bolt', 'Worn', 0.022, 0.064, 0.052, 0.0637, 0.016, 0.0085)
+    g.side('bolt', 'Black', [(-0.058, 0.04), (-0.07, 0.05), (-0.072, 0.064), (-0.064, 0.064), (-0.058, 0.052)], 0.01)   # hammer
+    # heavy triangular barrel: flat lower sides, slim top rail
+    low, shoulder, top = 0.022, 0.044, 0.062
+    section = [(low, -0.0175), (shoulder, -0.0175), (top, -0.0085), (top, 0.0085), (shoulder, 0.0175), (low, 0.0175)]
+    g.hull('barrel', 'Barrel', [(0.074, y, z) for y, z in section], [(0.19, y, z) for y, z in section])
+    tip = [(y * 0.9 + 0.0042, z * 0.86) for y, z in section]
+    g.hull('barrel', 'Barrel', [(0.19, y, z) for y, z in section], [(0.2, y, z) for y, z in tip])
+    for i in range(8):
+        g.box('barrel', 'Metal', 0.082 + i * 0.013, 0.089 + i * 0.013, 0.0618, 0.066, 0.017)
+    both(g, 'barrel', 'Black', 0.092, 0.17, 0.03, 0.034, 0.0176)                                       # flute
+    g.tube_x('barrel', 'Black', 0.1995, 0.2012, 0.042, 0.0088)
+    g.tube_x('barrel', 'Worn', 0.194, 0.1985, 0.029, 0.0045)
+    sights(g, 0.19, 0.065, 0.063)
     return g, 0.201
+
+
+def scout():
+    """A light bolt rifle with a detachable box magazine."""
+    g = Rifle()
+    p = 'Polymer'
+    g.side('stock', p, [(-0.07, 0.036), (-0.07, 0.004), (-0.24, -0.03), (-0.28, -0.03), (-0.28, 0.046), (-0.12, 0.048)], 0.036)
+    g.side('stock', p, [(-0.24, -0.03), (-0.28, -0.03), (-0.28, -0.094), (-0.262, -0.094)], 0.034)
+    g.box('stock', 'Black', -0.298, -0.28, -0.098, 0.048, 0.04)
+    g.side('stock', p, [(-0.22, 0.046), (-0.12, 0.048), (-0.125, 0.064), (-0.21, 0.062)], 0.03)
+    g.side('stock', p, [(0.012, 0.0), (-0.036, 0.0), (-0.07, -0.1), (-0.032, -0.106)], 0.032)
+    for x, y in ((-0.044, -0.078), (-0.034, -0.056), (-0.024, -0.034)):
+        both(g, 'stock', 'Black', x - 0.012, x + 0.01, y, y + 0.01, 0.0165)
+    g.side('stock', p, [(-0.07, 0.036), (0.012, 0.012), (0.012, -0.005), (-0.07, 0.004)], 0.032)
+    g.side('body', p, [(-0.07, 0.035), (0.2, 0.035), (0.2, -0.016), (0.02, -0.018), (-0.07, 0.004)], 0.04)
+    slide(g, 'body', p, 0.2, 0.36, -0.012, 0.034, 0.042, 0.014)
+    for i in range(6):                                                                                 # forend grooves
+        both(g, 'body', 'Black', 0.215 + i * 0.022, 0.228 + i * 0.022, 0.004, 0.016, 0.0212)
+    g.tube_x('body', 'Metal', -0.066, 0.2, 0.038, 0.0158, 0.0158, 18)
+    g.box('body', 'Black', 0.06, 0.112, 0.034, 0.048, 0.002, 0.016)
+    g.rail(-0.005, 0.19)
+    g.trigger()
+    g.side('magazine', 'Metal', [(0.112, -0.012), (0.168, -0.012), (0.166, -0.062), (0.116, -0.064)], 0.026)
+    g.box('magazine', 'Black', 0.11, 0.172, -0.072, -0.062, 0.032)
+    for i in range(3):
+        both(g, 'magazine', 'Worn', 0.124 + i * 0.012, 0.128 + i * 0.012, -0.056, -0.022, 0.0132)
+    g.tube_x('barrel', 'Barrel', 0.2, 0.44, BORE, 0.0125, 0.0105, 18)
+    g.tube_x('barrel', 'BarrelTip', 0.44, 0.65, BORE, 0.0105, 0.009, 18)
+    for a in range(6):
+        t = a * math.pi / 3 + 0.4
+        y, z = BORE + 0.0108 * math.cos(t), 0.0108 * math.sin(t)
+        g.rod('barrel', 'Worn', (0.24, y, z), (0.43, y, z), 0.0018, seg=6)
+    g.tube_x('barrel', 'Metal', 0.65, 0.69, BORE, 0.0128, 0.0128, 18)
+    for x in (0.658, 0.67):
+        both(g, 'barrel', 'Black', x, x + 0.007, BORE - 0.005, BORE + 0.005, 0.0127)
+    g.bolt()
+    g.scope(0.24)
+    g.detail(0.69, [(-0.04, 0.016, 0.02), (0.13, 0.008, 0.02), (0.19, 0.008, 0.02)], [(-0.25, -0.06), (0.33, -0.012)])
+    return g, 0.69
 
 
 def rgb(h):
@@ -477,7 +624,7 @@ def write_glb(path, rifle):
 
 if __name__ == '__main__':
     for name, build in (('AWM', awm), ('SVD', svd), ('Heavy50', heavy),
-                        ('Glock', glock), ('Luger', luger), ('Deagle', deagle)):
+                        ('Glock', glock), ('Luger', luger), ('Deagle', deagle), ('Scout', scout)):
         rifle, muzzle = build()
         write_glb(name + '.glb', rifle)
         print(name, 'triangles', sum(map(len, rifle.parts.values())), 'draw calls', len(rifle.parts), 'muzzle', muzzle)
