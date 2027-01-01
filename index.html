@@ -979,7 +979,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
 
     // signs
     const back = make(this.el, 'entity', { position: `0 ${L.y} 4.85`, rotation: '0 180 0' });
-    this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGun to your eye to scope\nB drops mag  Free hand trigger: mags, slide, bolt, light\nFree grip: hold the gun steady\nGrenade: grip one on your vest,\npull its pin with your other trigger, throw\nLeft stick click: crouch, prone  Right: laser/light', null, false, 30);
+    this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGun to your eye to scope\nB drops mag  Free hand trigger: mags, slide, bolt, light\nFree grip: steady the gun, stims\nGrenade: grip one on your vest,\npull its pin with your other trigger, throw\nLeft stick click: crouch, prone  Right: laser/light', null, false, 30);
 
     // shop (left wall)
     const shop = make(this.el, 'entity', { position: `-5.95 ${L.y} 0`, rotation: '0 90 0' });
@@ -1428,18 +1428,35 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, {
     this.rig.object3D.rotation.y += angle;
     this.rig.object3D.position.add(before.sub(this.headOffset()));
   },
+  // a turn only happens if your arms and rifle would still be in open space
+  turnFits: function (angle) {
+    if (!this.inArena && !this.inLobby) return true;
+    const head = this.el.camera.getWorldPosition(new THREE.Vector3());
+    const f = this.el.camera.getWorldDirection(new THREE.Vector3());
+    f.y = 0;
+    f.normalize();
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const d = [f.x * c + f.z * s, -f.x * s + f.z * c];
+    const r = [d[1], -d[0]];
+    return [[0.3, 0], [0.5, 0.3], [0.5, -0.3], [0.8, 0]].every(([a, b]) => {
+      const x = head.x + d[0] * a + r[0] * b, z = head.z + d[1] * a + r[1] * b;
+      return this.inArena ? !this.solids.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d) : openAt(x, z);
+    });
+  },
+
   turn: function (x) {
     const was = this.turnX;
     this.turnX = x;
     if (!this.save.smooth && Math.abs(x) > 0.7 && Math.abs(was) <= 0.7) {
-      this.swing(-Math.sign(x) * this.save.snap * Math.PI / 180);
+      const angle = -Math.sign(x) * this.save.snap * Math.PI / 180;
+      if (this.turnFits(angle)) this.swing(angle);
     }
   },
 
   move: function (delta) {
     const dt = Math.min(delta, 50) / 1000;
     const feel = STICK[this.save.stick];
-    if (this.save.smooth && Math.abs(this.turnX) > feel.dead + 0.05) this.swing(-this.turnX * feel.turn * dt);
+    if (this.save.smooth && Math.abs(this.turnX) > feel.dead + 0.05 && this.turnFits(-this.turnX * feel.turn * dt)) this.swing(-this.turnX * feel.turn * dt);
     if (Math.hypot(this.stick.x, this.stick.y) < feel.dead) return;
     const forward = this.el.camera.getWorldDirection(new THREE.Vector3());
     forward.y = 0;
