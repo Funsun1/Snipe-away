@@ -13,13 +13,25 @@ const ARMOR = { price: 200, level: 3, blocks: 0.4 };   // stops 40% of body dama
 // pos/scale fit each model into your hand. muzzle = tip of the barrel.
 const RIFLES = [
   { name: 'Bolt Action', price: 0,   zoom: 8,  reload: 0.6, mag: 5,  bolt: true,  level: 1, damage: 70,  speed: 180, boom: 1800,
-    file: 'Sniper1.glb', scale: 0.159, pos: [0, -0.024, 0.016], muzzle: [0, 0.06, -0.86] },
+    file: 'Sniper1.glb', scale: 0.159, pos: [0, -0.024, 0.016], muzzle: [0, 0.06, -0.86], eye: [0, 0.084, 0.012] },
   { name: 'Semi Auto',   price: 100, zoom: 4,  reload: 1.3, mag: 10, bolt: false, level: 2, damage: 50,  speed: 150, boom: 2600,
-    file: 'Sniper2.glb', scale: 0.166, pos: [0, 0.002, 0.066], muzzle: [0, 0.036, -0.79] },
+    file: 'Sniper2.glb', scale: 0.166, pos: [0, 0.002, 0.066], muzzle: [0, 0.036, -0.79], eye: [0, 0.083, 0.07] },
   { name: 'Heavy',       price: 300, zoom: 12, reload: 1.5, mag: 3,  bolt: true,  level: 4, damage: 100, speed: 260, boom: 900, tint: '#9b7b4a',
-    file: 'Sniper1.glb', scale: 0.18, pos: [0, -0.022, 0.018], muzzle: [0, 0.075, -0.97] }
+    file: 'Sniper1.glb', scale: 0.18, pos: [0, -0.022, 0.018], muzzle: [0, 0.075, -0.97], eye: [0, 0.1, 0.013] },
+  { name: 'Scout',       price: 150, zoom: 3,  reload: 0.8, mag: 8,  bolt: true,  level: 3, damage: 55,  speed: 200, boom: 3400, tint: '#6b7a4a',
+    file: 'Sniper2.glb', scale: 0.15, pos: [0, 0, 0.055], muzzle: [0, 0.032, -0.69], eye: [0, 0.074, 0.055] }
 ];
-const ROOM = { y: 5, z: 44 };
+const ROOM = { y: 5, z: 44 };              // knocked-out boxes on the map
+const LOBBY = { y: -200 };                  // your hidden bunker
+const SKINS = [{ name: 'Stock' }, { name: 'Desert', color: '#b49a6a' }, { name: 'Arctic', color: '#dfe6ea' },
+  { name: 'Crimson', color: '#8f1f1f' }, { name: 'Gold', color: '#d4af37' }];
+const AMMO = [{ name: 'Standard', level: 1, damage: 1, speed: 1 }, { name: 'Armor Piercing', level: 2, damage: 0.9, speed: 1.1, pierce: true },
+  { name: 'Hollow Point', level: 3, damage: 1.4, speed: 0.85 }];
+const TONES = ['#b9825a', '#e0b08a', '#8d5a3b', '#5c3a26'];
+const SLEEVES = ['#2f6fe0', '#4b5320', '#222222', '#8a7a55'];
+// how much your left hand steers the rifle when holding with two hands
+const OFFHAND = [{ name: 'Low', amount: 0.3 }, { name: 'Medium', amount: 0.55 }, { name: 'High', amount: 0.85 }];
+const RANKS = ['Recruit', 'Marksman', 'Sharpshooter', 'Veteran', 'Elite'];
 
 function make(parent, tag, attrs) {
   const e = document.createElement('a-' + tag);
@@ -135,7 +147,7 @@ function buildHand(side) {
   thumb.rotation.y = side * 0.6;
   part(thumb, 0.02, 0.022, 0.056, 0, 0, -0.028, skin);
   const curl = (i, amount) => { fingers[i][0].rotation.x = -amount; fingers[i][1].rotation.x = -amount * 1.1; };
-  return { group: group, curl: curl };
+  return { group: group, curl: curl, skin: skin, sleeve: sleeve };
 }
 
 function buildMap(scene, game) {
@@ -424,7 +436,7 @@ function buildMap(scene, game) {
 
 AFRAME.registerComponent('game', {
   init: function () {
-    this.save = { xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
+    this.save = { offhand: 1, skin: 0, ammoType: 0, tone: 0, sleeve: 0, totalKills: 0, wins: 0, xp: 0, winStreak: 0, armor: false, coins: 0, owned: [0], rifle: 0, smooth: false, fast: false, sound: true };
     try { Object.assign(this.save, JSON.parse(localStorage.getItem('snipeAway'))); } catch (e) {}
     this.me = { name: 'YOU', team: 'blue', kills: 0, deaths: 0, hp: 100, streak: 0 };
     this.bullets = [];
@@ -457,10 +469,14 @@ AFRAME.registerComponent('game', {
     this.rightEl = $('right');
     this.lens = $('lens').getObject3D('mesh');
     this.lens.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
-    this.models = RIFLES.map(r => gunModel($('models'), r, r.pos.join(' '), '0 90 0'));
+    this.models = RIFLES.map((r, i) => {
+      const m = gunModel($('models'), r, r.pos.join(' '), '0 90 0');
+      m.addEventListener('model-loaded', e => this.paintGun(e.detail.model, i));
+      return m;
+    });
 
     this.setupHands();
-    this.buildRange();
+    this.buildLobby();
     this.buildArena();
     this.buildRoom();
     this.buildMenu();
@@ -478,12 +494,14 @@ AFRAME.registerComponent('game', {
       this.equip(owned[(owned.indexOf(this.save.rifle) + 1) % owned.length]);
     });
 
+    this.applyLook();
     this.equip(this.save.rifle);
-    this.goRoom('Welcome to Snipe Away!\nY = menu');
+    this.goLobby('Welcome to Snipe Away!\nY = menu');
   },
 
   setupHands: function () {
     const right = buildHand(1), left = buildHand(-1);
+    this.myHands = [right, left];
     right.group.position.set(0.04, -0.085, 0.025);
     right.group.rotation.z = -Math.PI / 2;
     this.gun.object3D.add(right.group);
@@ -500,11 +518,11 @@ AFRAME.registerComponent('game', {
     // screen on your left forearm
     const canvas = document.createElement('canvas');
     canvas.width = 256;
-    canvas.height = 200;
+    canvas.height = 256;
     this.wristCtx = canvas.getContext('2d');
     this.wristTex = new THREE.CanvasTexture(canvas);
     this.wristTex.colorSpace = THREE.SRGBColorSpace;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.07), new THREE.MeshBasicMaterial({ map: this.wristTex }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ map: this.wristTex }));
     screen.position.set(0, 0.016, 0.12);
     screen.rotation.x = -Math.PI / 2;
     left.group.add(screen);
@@ -516,7 +534,7 @@ AFRAME.registerComponent('game', {
     const g = this.wristCtx, me = this.me;
     if (!g) return;
     g.fillStyle = '#0d1424';
-    g.fillRect(0, 0, 256, 200);
+    g.fillRect(0, 0, 256, 256);
     g.fillStyle = '#333';
     g.fillRect(12, 40, 232, 24);
     g.fillStyle = me.hp > 50 ? '#3ddc55' : '#ff4136';
@@ -528,29 +546,168 @@ AFRAME.registerComponent('game', {
     g.fillText('KILL STREAK ' + me.streak, 12, 128);
     g.fillText('WIN STREAK ' + this.save.winStreak, 12, 158);
     g.fillText('LV ' + this.level() + '  XP ' + this.save.xp % 100 + '/100', 12, 188);
+    g.fillText(AMMO[this.save.ammoType].name, 12, 218);
+    const secs = this.inArena ? Math.floor((performance.now() - this.roundStart) / 1000) : 0;
+    const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
+    const f = this.el.camera ? this.el.camera.getWorldDirection(new THREE.Vector3()) : { x: 0, z: -1 };
+    const heading = ((Math.round(Math.atan2(-f.x, -f.z) / (Math.PI / 4)) % 8) + 8) % 8 || 0;
+    g.fillText('TIME ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '   ' + dirs[heading], 12, 248);
     this.wristTex.needsUpdate = true;
   },
 
-  // targets outside the lobby window, hidden during rounds
-  buildRange: function () {
-    this.range = new THREE.Group();
-    this.el.object3D.add(this.range);
-    this.targets = [[-3, 33], [0, 24], [4, 14]].map(([x, z]) => {
+  // ---------- Hidden bunker: your spawn, shop and shooting range ----------
+  buildLobby: function () {
+    const L = LOBBY, b = new Batch(), glow = new Batch();
+    const box = (x, y, z, w, h, d, c, ry, rx, rz) => b.add(new THREE.BoxGeometry(w, h, d), x, L.y + y, z, c, ry, rx, rz);
+    const cyl = (x, y, z, r, h, c, rx, rz) => b.add(new THREE.CylinderGeometry(r, r, h, 8), x, L.y + y, z, c, 0, rx, rz);
+    const lamp = (x, y, z, w, h, d, c) => glow.add(new THREE.BoxGeometry(w, h, d), x, L.y + y, z, c);
+
+    // shell: room (z -5..5) and range hall (z -5..-35)
+    box(0, -0.1, -15, 12.4, 0.2, 40.4, '#55585c');
+    box(0, 4.1, -15, 12.4, 0.2, 40.4, '#3a3d42');
+    [-6.1, 6.1].forEach(x => box(x, 2, -15, 0.2, 4, 40.4, '#6b6f66'));
+    box(0, 2, 5.1, 12.4, 4, 0.2, '#5f635b');
+    box(0, 2, -35.1, 12.4, 4, 0.2, '#6a5a45');
+    box(0, 0.5, -5, 12, 1.0, 0.25, '#4a4d46');      // firing counter
+    box(0, 1.03, -5, 12, 0.06, 0.45, '#8a6a41');
+    [-4, 0, 4].forEach(x => box(x, 2, -5, 0.12, 4, 0.12, '#33363d'));
+    for (let z = 2; z > -34; z -= 6) [-3, 3].forEach(x => { box(x, 3.98, z, 1.8, 0.06, 0.5, '#222'); lamp(x, 3.93, z, 1.6, 0.04, 0.36, '#fff3d6'); });
+    for (let z = -10; z >= -30; z -= 10) box(0, 0.01, z, 11.8, 0.005, 0.12, '#c9a227');
+    for (let x = -5.5; x <= 5.5; x += 0.8) box(x, 0.012, -4.5, 0.4, 0.005, 0.18, '#c9a227', 0.6);
+
+    // flags and team banners
+    [[-3.6, TEAM_SHIRT.blue], [3.6, TEAM_SHIRT.red]].forEach(([x, c]) => {
+      box(x, 3.25, 4.94, 1.5, 0.06, 0.06, '#c9c3b0');
+      box(x, 2.55, 4.96, 1.3, 1.35, 0.02, c);
+      box(x, 2.55, 4.94, 0.35, 0.35, 0.02, '#e8e2cf', 0, 0, 0.785);
+    });
+    // trophy cabinet
+    box(-1.6, 1.0, 4.75, 1.4, 2.0, 0.4, '#4a3526');
+    [0.8, 1.4, 2.0].forEach(y => box(-1.6, y - 0.28, 4.52, 1.3, 0.04, 0.1, '#c9c3b0'));
+    [-2.0, -1.6, -1.2].forEach((x, i) => [0.6, 1.2].forEach(y => { cyl(x, y + 0.02, 4.5, 0.08, 0.05, '#222'); cyl(x, y + 0.12, 4.5, 0.02, 0.16, '#d4af37'); cyl(x, y + 0.24, 4.5, 0.07, 0.1, i === 1 ? '#d4af37' : '#c0c0c0'); }));
+    // door with handle and padlock
+    box(1.5, 1.1, 4.96, 1.2, 2.2, 0.06, '#4d5a4a');
+    [0.4, 1.8].forEach(y => box(2.07, y, 4.91, 0.06, 0.25, 0.05, '#888'));
+    box(1.05, 1.05, 4.9, 0.18, 0.04, 0.06, '#c9c9c9');
+    box(1.05, 0.85, 4.9, 0.1, 0.12, 0.05, '#c9a14a');
+    cyl(1.05, 0.93, 4.9, 0.035, 0.03, '#999', Math.PI / 2);
+    // shelves: ammo boxes, magazines, rounds, radios, canteens
+    [0.6, 1.3, 2.0].forEach(y => box(4.9, y, 4.7, 1.9, 0.06, 0.55, '#3f4240'));
+    [4.0, 5.8].forEach(x => box(x, 1.05, 4.7, 0.08, 2.1, 0.55, '#2e3032'));
+    [4.3, 4.75, 5.2].forEach(x => { box(x, 0.75, 4.65, 0.36, 0.24, 0.3, '#4b5320'); box(x, 0.75, 4.49, 0.2, 0.08, 0.01, '#d8c77a'); });
+    for (let i = 0; i < 6; i++) box(4.2 + i * 0.13, 1.44, 4.6, 0.07, 0.22, 0.14, '#1c1c1c');
+    for (let i = 0; i < 8; i++) { cyl(5.05 + i * 0.07, 1.39, 4.55, 0.014, 0.12, '#c9a14a'); cyl(5.05 + i * 0.07, 1.47, 4.55, 0.009, 0.04, '#b87333'); }
+    [4.3, 4.6].forEach(x => { box(x, 2.17, 4.65, 0.14, 0.28, 0.08, '#222'); cyl(x + 0.04, 2.38, 4.65, 0.012, 0.16, '#222'); });
+    [5.0, 5.3].forEach(x => { cyl(x, 2.14, 4.65, 0.09, 0.22, '#59664a'); cyl(x, 2.28, 4.65, 0.03, 0.06, '#222'); });
+    // medical cabinet
+    box(-4.9, 1.6, 4.85, 1.0, 1.0, 0.2, '#e8e8e4');
+    box(-4.9, 1.6, 4.74, 0.5, 0.14, 0.02, '#1f8f4e');
+    box(-4.9, 1.6, 4.74, 0.14, 0.5, 0.02, '#1f8f4e');
+    // knife rack
+    box(0, 2.3, 4.96, 1.4, 0.7, 0.04, '#5e4529');
+    [-0.45, -0.15, 0.15, 0.45].forEach(x => { box(x, 2.42, 4.91, 0.06, 0.32, 0.015, '#cfd3d6'); box(x, 2.23, 4.91, 0.12, 0.03, 0.04, '#333'); box(x, 2.12, 4.91, 0.05, 0.18, 0.035, '#222'); });
+    // plants and crates
+    [[-5.5, -4.2], [5.5, -4.2]].forEach(([x, z]) => { cyl(x, 0.25, z, 0.25, 0.5, '#8a4b32'); b.add(new THREE.ConeGeometry(0.4, 0.9, 7), x, L.y + 0.95, z, '#3f6b3a'); });
+    [[-5.4, 3.6, 0.7], [5.4, 3.4, 0.6]].forEach(([x, z, n]) => { box(x, n / 2, z, n, n, n, '#8a6a41'); box(x, n, z, n + 0.04, 0.08, n + 0.04, '#5e4529'); });
+
+    const root = this.el.object3D;
+    root.add(b.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    root.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
+
+    // wall clock showing real time
+    const clock = new THREE.Group();
+    clock.position.set(0, L.y + 3.35, 4.95);
+    clock.rotation.y = Math.PI;
+    clock.add(new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), new THREE.MeshBasicMaterial({ color: '#f2efe6' })));
+    this.hands = [0.17, 0.26].map(len => {
+      const pivot = new THREE.Group();
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.025, len, 0.01), new THREE.MeshBasicMaterial({ color: '#222' }));
+      hand.position.set(0, len / 2, 0.02);
+      pivot.add(hand);
+      clock.add(pivot);
+      return pivot;
+    });
+    root.add(clock);
+
+    // display mannequins in your armor
+    [-2.9, 3].forEach(x => {
+      const stand = make(this.el, 'entity', { position: `${x} ${L.y + 0.05} 4.2`, rotation: '0 180 0' });
+      const body = make(stand, 'entity', { 'gltf-model': 'url(Guy.glb)', scale: '0.085 0.085 0.085' });
+      body.addEventListener('model-loaded', e => paintGuy(e.detail.model, '#4b5320'));
+      make(stand, 'box', { position: '0 1.3 0.02', width: 0.52, height: 0.55, depth: 0.34, color: '#2f3a26' });
+      [-0.13, 0, 0.13].forEach(px => make(stand, 'box', { position: `${px} 1.15 0.22`, width: 0.11, height: 0.14, depth: 0.06, color: '#5a6140' }));
+    });
+
+    // range targets with distance signs
+    this.targets = [[-3, 12], [0, 20], [3, 30]].map(([x, d]) => {
       const t = new THREE.Group();
       const disc = (r, color, dz) => {
-        const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
+        const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: color }));
         m.position.z = dz;
         t.add(m);
       };
       disc(0.6, '#eeeeee', 0);
       disc(0.4, '#d93434', 0.01);
       disc(0.15, '#eeeeee', 0.02);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 5.8, 0.08), new THREE.MeshLambertMaterial({ color: '#444444' }));
-      post.position.y = -2.9;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.5, 0.08), new THREE.MeshLambertMaterial({ color: '#444444' }));
+      post.position.set(0, -0.95, -0.05);
       t.add(post);
-      t.position.set(x, 5.8, z);
-      this.range.add(t);
+      t.position.set(x, L.y + 1.6, -d);
+      root.add(t);
+      this.button(this.el, x, L.y + 2.6, -d, 0.9, 0.35, d + ' m', null, false, 10);
       return t;
+    });
+
+    // signs
+    const back = make(this.el, 'entity', { position: `0 ${L.y} 4.85`, rotation: '0 180 0' });
+    this.button(back, 0, 1.4, 0, 1.5, 0.9, 'HOW TO PLAY\nGun to your eye to scope\nB drops mag\nLeft grip: mag, bolt, front grip\nLeft grip at chest: medkit', null, false, 30);
+
+    // shop (left wall)
+    const shop = make(this.el, 'entity', { position: `-5.95 ${L.y} 0`, rotation: '0 90 0' });
+    this.button(shop, 0, 3.0, 0, 3, 0.4, 'SNIPER SHOP');
+    this.shopText = RIFLES.map((r, i) => {
+      const x = (i - 1.5) * 1.7;
+      gunModel(shop, r, `${x - 0.3} 2.0 0.1`, '0 0 0');
+      return this.button(shop, x, 1.45, 0.02, 1.5, 0.5, '', () => this.buy(i));
+    });
+    this.armorText = this.button(shop, 0, 0.75, 0.02, 2, 0.45, '', () => this.buyArmor());
+
+    // play, stats and customization (right wall)
+    const side = make(this.el, 'entity', { position: `5.95 ${L.y} 0`, rotation: '0 -90 0' });
+    this.button(side, -2.3, 2.0, 0, 1.8, 0.55, 'PLAY PVE\n(vs bots)', () => this.start());
+    this.button(side, -2.3, 1.3, 0, 1.8, 0.55, 'PLAY PVP\n(next update)', () => this.say('PvP is coming in the next update'));
+    this.board = this.button(side, 0.2, 2.1, 0, 2.8, 2.0, '', null, false, 38);
+    this.custom = [
+      this.button(side, 2.75, 2.75, 0, 1.9, 0.4, '', () => this.cycle('skin', SKINS.length)),
+      this.button(side, 2.75, 2.25, 0, 1.9, 0.4, '', () => this.cycle('ammoType', AMMO.length)),
+      this.button(side, 2.75, 1.75, 0, 1.9, 0.4, '', () => this.cycle('tone', TONES.length)),
+      this.button(side, 2.75, 1.25, 0, 1.9, 0.4, '', () => this.cycle('sleeve', SLEEVES.length))
+    ];
+  },
+
+  // customization buttons
+  cycle: function (key, count) {
+    const next = (this.save[key] + 1) % count;
+    if (key === 'ammoType' && this.level() < AMMO[next].level) {
+      this.say(AMMO[next].name + ' needs level ' + AMMO[next].level);
+      this.save[key] = 0;
+    } else this.save[key] = next;
+    this.store();
+    this.applyLook();
+    this.refresh();
+  },
+
+  applyLook: function () {
+    this.myHands.forEach(h => { h.skin.color.set(TONES[this.save.tone]); h.sleeve.color.set(SLEEVES[this.save.sleeve]); });
+    this.models.forEach((m, i) => { const model = m.getObject3D('mesh'); if (model) this.paintGun(model, i); });
+  },
+
+  paintGun: function (model, i) {
+    const tint = SKINS[this.save.skin].color || RIFLES[i].tint;
+    model.traverse(o => {
+      if (!o.isMesh || o.material.name === 'Black' || o.material.name === 'Glass') return;
+      if (!o.userData.base) o.userData.base = o.material.color.clone();
+      if (tint) o.material.color.set(tint); else o.material.color.copy(o.userData.base);
     });
   },
 
@@ -568,7 +725,9 @@ AFRAME.registerComponent('game', {
     const body = make(el, 'entity', { 'gltf-model': 'url(Guy.glb)', scale: '0.085 0.085 0.085' });
     body.addEventListener('model-loaded', e => paintGuy(e.detail.model, TEAM_SHIRT[team]));
     gunModel(el, RIFLES[1], '0.28 1.05 0.15', '0 -90 0');
-    this.bots.push({ el: el, name: name, team: team, x: x, alive: true, next: 0, kills: 0, deaths: 0 });
+    const armored = name === 'Rex' || name === 'Kane';
+    if (armored) make(el, 'box', { position: '0 1.3 0.02', width: 0.52, height: 0.55, depth: 0.36, color: '#2f3a26' });
+    this.bots.push({ el: el, name: name, team: team, x: x, alive: true, next: 0, kills: 0, deaths: 0, armored: armored });
   },
 
   button: function (parent, x, y, z, w, h, label, action, inMenu, wrap) {
@@ -597,41 +756,29 @@ AFRAME.registerComponent('game', {
     const room = shell(ROOM.z, 0, TEAM_SHIRT.blue);
     shell(-ROOM.z, 180, TEAM_SHIRT.red);
 
-    // gun wall (left)
-    const shop = make(room, 'entity', { position: '-4.95 0 0', rotation: '0 90 0' });
-    this.button(shop, 0, 2.9, 0, 3, 0.4, 'SNIPER SHOP');
-    this.shopText = RIFLES.map((r, i) => {
-      const x = (i - 1) * 1.6;
-      gunModel(shop, r, `${x - 0.3} 1.9 0.1`, '0 0 0');
-      return this.button(shop, x, 1.35, 0.02, 1.4, 0.5, '', () => this.buy(i));
-    });
-
-    this.armorText = this.button(shop, 0, 0.7, 0.02, 2, 0.45, '', () => this.buyArmor());
-
-    // start button and scoreboard (right)
-    const side = make(room, 'entity', { position: '4.95 0 0', rotation: '0 -90 0' });
-    this.button(side, 0, 1.2, 0, 2.2, 0.6, 'START ROUND', () => this.start());
-    this.board = this.button(side, 0, 2.45, 0, 3.2, 1.9, '', null, false, 34);
-    this.refresh();
+    this.button(make(room, 'entity', { position: '4.95 0 0', rotation: '0 -90 0' }), 0, 1.6, 0, 2.4, 0.6, 'BACK TO BUNKER', () => this.leave());
+    this.boxBoard = this.button(make(room, 'entity', { position: '-4.95 0 0', rotation: '0 90 0' }), 0, 2.0, 0, 3.2, 1.9, '', null, false, 38);
   },
 
   buildMenu: function () {
     this.menu = make(this.el, 'entity', { visible: false });
-    make(this.menu, 'plane', { width: 1.7, height: 1.5, color: '#0d1424', material: 'shader: flat', position: '0 0 -0.01' });
+    make(this.menu, 'plane', { width: 1.7, height: 1.8, color: '#0d1424', material: 'shader: flat', position: '0 0 -0.01' });
     this.menuStats = this.button(this.menu, 0, 0.3, 0, 1.6, 0.8, '', null, true, 44);
     const label = () => [
       'Turn: ' + (this.save.smooth ? 'Smooth' : 'Snap'),
       'Speed: ' + (this.save.fast ? 'Fast' : 'Normal'),
       'Sound: ' + (this.save.sound ? 'On' : 'Off'),
-      'Go to spawn room'
+      'Back to bunker',
+      'Off-hand: ' + OFFHAND[this.save.offhand].name
     ];
     const actions = [
       () => { this.save.smooth = !this.save.smooth; },
       () => { this.save.fast = !this.save.fast; },
       () => { this.save.sound = !this.save.sound; },
-      () => { this.toggleMenu(); if (this.inArena) { this.me.deaths++; this.me.streak = 0; this.goRoom('You left the round'); } }
+      () => { this.toggleMenu(); this.leave(); },
+      () => { this.save.offhand = (this.save.offhand + 1) % OFFHAND.length; }
     ];
-    const texts = label().map((t, i) => this.button(this.menu, i % 2 ? 0.4 : -0.4, i < 2 ? -0.3 : -0.55, 0, 0.75, 0.2, t, () => {
+    const texts = label().map((t, i) => this.button(this.menu, i % 2 ? 0.4 : -0.4, -0.3 - 0.25 * Math.floor(i / 2), 0, 0.75, 0.2, t, () => {
       actions[i]();
       this.store();
       label().forEach((s, k) => texts[k].setAttribute('value', s));
@@ -639,10 +786,17 @@ AFRAME.registerComponent('game', {
   },
 
   refresh: function () {
+    const sv = this.save;
     const row = p => `${p.name} (${p.team})  K ${p.kills}  D ${p.deaths}`;
-    const stats = 'Coins: ' + this.save.coins + '  Level: ' + this.level() + '\n\n' + [this.me].concat(this.bots).map(row).join('\n');
+    const table = [this.me].concat(this.bots).sort((a, b) => b.kills - a.kills).map(row).join('\n');
+    const rank = RANKS[Math.min(RANKS.length - 1, Math.floor((this.level() - 1) / 2))];
+    const xpBar = '[' + '#'.repeat(Math.floor(sv.xp % 100 / 10)) + '-'.repeat(10 - Math.floor(sv.xp % 100 / 10)) + ']';
+    const stats = `${rank}  Lv ${this.level()}  ${xpBar}\nCoins ${sv.coins}  Career kills ${sv.totalKills}  Wins ${sv.wins}\n\n${table}`;
     this.board.setAttribute('value', stats);
+    this.boxBoard.setAttribute('value', stats);
     if (this.menuStats) this.menuStats.setAttribute('value', stats);
+    ['Gun skin: ' + SKINS[sv.skin].name, 'Ammo: ' + AMMO[sv.ammoType].name, 'Change skin tone', 'Change sleeves']
+      .forEach((label, i) => this.custom[i].setAttribute('value', label));
     this.shopText.forEach((t, i) => {
       const r = RIFLES[i];
       const state = this.save.rifle === i ? 'EQUIPPED' : this.save.owned.includes(i) ? 'Tap to equip' : 'Lv ' + r.level + ' - ' + r.price + ' coins';
@@ -692,11 +846,26 @@ AFRAME.registerComponent('game', {
     this.rig.object3D.rotation.set(0, 0, 0);
   },
 
-  goRoom: function (msg) {
+  goRoom: function (msg) {          // your team's box on the map
     this.inArena = false;
+    this.inLobby = false;
     this.letGo();
     this.teleport(0, ROOM.y, ROOM.z);
     this.say(msg);
+  },
+
+  goLobby: function (msg) {         // your hidden bunker
+    this.inArena = false;
+    this.inLobby = true;
+    this.letGo();
+    this.teleport(0, LOBBY.y, 0);
+    this.say(msg);
+  },
+
+  leave: function () {
+    if (this.inArena) { this.me.deaths++; this.me.streak = 0; }
+    this.playing = false;
+    this.goLobby('Back in your bunker');
   },
 
   start: function () {
@@ -704,8 +873,10 @@ AFRAME.registerComponent('game', {
     const now = performance.now();
     this.playing = true;
     this.inArena = true;
+    this.inLobby = false;
     this.me.hp = 100;
-    this.range.visible = false;
+    this.medUsed = false;
+    this.roundStart = now;
     this.bots.forEach(b => {
       b.alive = true;
       b.hp = 100;
@@ -740,6 +911,7 @@ AFRAME.registerComponent('game', {
       this.me.streak++;
       this.save.coins += KILL_COINS + 10 * (this.me.streak - 1);   // streak bonus
       this.save.xp += 25;
+      this.save.totalKills++;
       this.store();
       if (this.me.streak > 1) this.say(this.me.streak + ' KILL STREAK!');
     }
@@ -753,12 +925,12 @@ AFRAME.registerComponent('game', {
     const blue = this.inArena || this.bots.some(b => b.team === 'blue' && b.alive);
     if (red && blue) return;
     this.playing = false;
-    this.range.visible = true;
+    if (blue) { this.save.wins++; }
     if (blue) { this.save.coins += WIN_COINS; this.save.xp += 50; this.save.winStreak++; }
     else this.save.winStreak = 0;
     this.store();
     this.refresh();
-    this.goRoom((blue ? 'BLUE' : 'RED') + ' TEAM WINS!\nPress START ROUND to play again');
+    this.goLobby((blue ? 'BLUE' : 'RED') + ' TEAM WINS!\nPress PLAY PVE to go again');
   },
 
   // ---------- Weapons ----------
@@ -768,6 +940,7 @@ AFRAME.registerComponent('game', {
     const r = RIFLES[i];
     this.models.forEach((m, k) => { m.object3D.visible = k === i; });
     document.getElementById('flash').object3D.position.fromArray(r.muzzle);
+    document.getElementById('scope').object3D.position.fromArray(r.eye);
     this.scopeCam.fov = 60 / r.zoom;
     this.scopeCam.updateProjectionMatrix();
     this.magIn = true;
@@ -810,6 +983,17 @@ AFRAME.registerComponent('game', {
       document.getElementById('handmag').object3D.visible = true;
     } else if (this.handPos().distanceTo(this.gun.object3D.localToWorld(new THREE.Vector3(0, 0.02, -0.36))) < 0.18) {
       this.twoHand = true;   // steadying the front of the rifle
+      this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
+    } else if (this.inArena && !this.medUsed && this.me.hp < 100) {
+      const chest = this.el.camera.getWorldPosition(new THREE.Vector3());
+      chest.y -= 0.35;
+      if (this.handPos().distanceTo(chest) < 0.28) {
+        this.medUsed = true;
+        this.me.hp = Math.min(100, this.me.hp + 50);
+        this.click(400);
+        this.say('Medkit used: +50 HP');
+        this.wrist();
+      }
     }
   },
 
@@ -853,15 +1037,19 @@ AFRAME.registerComponent('game', {
     }
   },
 
-  // with both hands on it, the rifle points from your right hand to your left
-  aimTick: function () {
+  // direction from your right hand to your left, as seen by the right controller
+  offhandDir: function () {
+    return this.rightEl.object3D.worldToLocal(this.handPos()).normalize();
+  },
+
+  // the right hand aims; moving the left hand only nudges the aim from where you grabbed
+  aimTick: function (delta) {
     if (!this.twoHand) return;
-    const gun = this.gun.object3D, parent = this.rightEl.object3D;
-    const from = gun.getWorldPosition(new THREE.Vector3());
-    const turn = parent.getWorldQuaternion(new THREE.Quaternion());
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
-    const look = new THREE.Matrix4().lookAt(from, this.handPos(), up);
-    gun.quaternion.setFromRotationMatrix(look).premultiply(turn.invert());
+    const gun = this.gun.object3D;
+    const base = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.698, 0, 0));
+    const swing = new THREE.Quaternion().setFromUnitVectors(this.gripStart, this.offhandDir());
+    const part = new THREE.Quaternion().slerp(swing, OFFHAND[this.save.offhand].amount);
+    gun.quaternion.slerp(part.multiply(base), Math.min(1, delta / 60));   // smooths out shaking
     gun.updateWorldMatrix(false, true);
   },
 
@@ -900,7 +1088,7 @@ AFRAME.registerComponent('game', {
 
   fire: function () {
     if (this.menuOpen) { this.press(); return; }
-    if (!this.inArena && (this.press() || this.playing)) return;   // lobby: buttons, then range
+    if (!this.inArena && (this.press() || !this.inLobby)) return;   // buttons first; range only in bunker
     const now = performance.now();
     if (now < this.ready) return;
     if (!this.magIn || !this.ammo || !this.chambered) { this.click(700); this.status(); return; }
@@ -921,10 +1109,10 @@ AFRAME.registerComponent('game', {
     const scope = document.getElementById('scope').object3D;
     scope.updateWorldMatrix(true, false);
     const pos = scope.getWorldPosition(new THREE.Vector3());
-    const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(scope.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(r.speed);
+    const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(scope.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(r.speed * AMMO[this.save.ammoType].speed);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffd27a' }));
     this.el.object3D.add(mesh);
-    this.bullets.push({ pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage, practice: !this.inArena });
+    this.bullets.push({ pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena });
   },
 
   // bullets take time to arrive and drop with gravity
@@ -955,7 +1143,7 @@ AFRAME.registerComponent('game', {
     const inside = (o, root) => { while (o) { if (o === root) return true; o = o.parent; } return false; };
     if (bl.practice) {
       const t = this.targets.find(x => inside(hit.object, x));
-      if (t && !this.playing) {
+      if (t) {
         const d = hit.point.distanceTo(t.position);
         if (d <= 0.6) { this.click(1200); this.say(d < 0.15 ? 'BULLSEYE!' : 'Hit!'); }
       }
@@ -965,7 +1153,8 @@ AFRAME.registerComponent('game', {
     const bot = this.bots.find(b => b.alive && inside(hit.object, b.el.object3D));
     if (!bot || bot.team !== 'red') return;
     const head = hit.point.y - bot.el.object3D.position.y > 1.6;
-    this.damage(bot, this.me, head ? 100 : bl.damage, head);
+    const armor = bot.armored && !head && !bl.pierce ? 0.6 : 1;
+    this.damage(bot, this.me, head ? 100 : bl.damage * armor, head);
     if (bot.alive) this.say('Hit!');
   },
 
@@ -997,15 +1186,16 @@ AFRAME.registerComponent('game', {
       if (blocked(p.x, p.z)) p.z = oldZ;
     }
     const clamp = THREE.MathUtils.clamp;
-    p.x = clamp(p.x, this.inArena ? -14 : -4.4, this.inArena ? 14 : 4.4);
-    p.z = clamp(p.z, this.inArena ? 3 : ROOM.z - 3.5, this.inArena ? 30 : ROOM.z + 3.5);
+    const area = this.inArena ? [-14, 14, 3, 30] : this.inLobby ? [-5.4, 5.4, -4.3, 4.2] : [-4.4, 4.4, ROOM.z - 3.5, ROOM.z + 3.5];
+    p.x = clamp(p.x, area[0], area[1]);
+    p.z = clamp(p.z, area[2], area[3]);
   },
 
   tick: function (time, delta) {
     if (!this.lens) return;
     this.move(delta);
     this.reloadTick();
-    this.aimTick();
+    this.aimTick(delta);
     this.gun.object3D.position.z *= 0.85;
     document.getElementById('pointer').object3D.visible = this.menuOpen || !this.inArena;
 
@@ -1025,6 +1215,13 @@ AFRAME.registerComponent('game', {
     }
 
     this.bulletTick(delta);
+    if (time - (this.lastWrist || 0) > 500) {
+      this.lastWrist = time;
+      this.wrist();
+      const d = new Date();
+      this.hands[0].rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6;
+      this.hands[1].rotation.z = -d.getMinutes() * Math.PI / 30;
+    }
 
     const renderer = this.el.renderer;
     const scope = document.getElementById('scope').object3D;
@@ -1068,11 +1265,13 @@ AFRAME.registerComponent('game', {
     <a-entity id="right" meta-touch-controls="hand: right; model: false">
       <a-entity id="gun" rotation="-40 0 0">
         <a-entity id="models"></a-entity>
-        <a-entity id="scope" position="0 0.09 0.09">
-          <a-circle id="lens" radius="0.045"></a-circle>
-          <a-ring radius-inner="0.045" radius-outer="0.052" color="#111"></a-ring>
-          <a-plane width="0.09" height="0.0012" position="0 0 0.001" color="#000"></a-plane>
-          <a-plane width="0.0012" height="0.09" position="0 0 0.001" color="#000"></a-plane>
+        <a-entity id="scope" position="0 0.084 0.012">
+          <a-entity position="0 0 0.004">
+            <a-circle id="lens" radius="0.021"></a-circle>
+            <a-ring radius-inner="0.021" radius-outer="0.026" color="#0b0b0b"></a-ring>
+            <a-plane width="0.042" height="0.0005" position="0 0 0.0005" color="#000" material="shader: flat"></a-plane>
+            <a-plane width="0.0005" height="0.042" position="0 0 0.0005" color="#000" material="shader: flat"></a-plane>
+          </a-entity>
         </a-entity>
         <a-entity id="bolt" position="0.04 0.045 0.02">
           <a-sphere position="0.02 0 0" radius="0.016" color="#ccc"></a-sphere>
