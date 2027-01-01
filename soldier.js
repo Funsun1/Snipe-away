@@ -490,7 +490,9 @@ const FPBODY = {
   },
 
   near: function (game, group, distance) {
-    return game.handPos().distanceTo(group.getWorldPosition(new THREE.Vector3())) < distance;
+    const at = group.getWorldPosition(new THREE.Vector3());
+    at.y = Math.max(at.y, game.rig.object3D.position.y + 0.15);   // pouches sink to the floor when prone
+    return game.handPos().distanceTo(at) < distance;
   },
 
   // left grip on the medical pouch takes a stim; let go at your chest or arm to use it
