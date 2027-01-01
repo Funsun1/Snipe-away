@@ -782,11 +782,30 @@ function buildHand(side) {
     });
   };
   setLook('#b9825a', '#2d2e31', false);
+  // the jointed hand model takes over from these simple shapes as soon as it has loaded
+  let real = null, look = ['#b9825a', '#2d2e31', false], out = 0.6, up = 0;
+  const bent = [0, 0, 0, 0];
+  HANDMESH.load().then(data => {
+    worn.forEach(m => { m.parent.remove(m); m.geometry.dispose(); });
+    worn = [];
+    real = HANDMESH.make(data, side);
+    group.add(real.mesh);
+    real.look(...look);
+    bent.forEach((a, i) => real.curl(i, a));
+    real.thumb(up);
+    real.lean(out);
+  }).catch(error => console.warn('hand model not loaded:', error.message));
   return {
-    group: group, sleeve: sleeve, setLook: setLook, side: side,
-    curl: (i, amount) => { fingers[i][0].rotation.x = -amount; fingers[i][1].rotation.x = -amount * 1.1; },
-    thumb: amount => { thumb.rotation.x = -amount; },
-    lean: amount => { thumb.rotation.y = side * amount; }       // 0 = flat along the gun, 0.6 = relaxed
+    group: group, sleeve: sleeve, side: side,
+    setLook: (tone, glove, fingerless) => { look = [tone, glove, fingerless]; if (real) real.look(tone, glove, fingerless); else setLook(tone, glove, fingerless); },
+    curl: (i, amount) => {
+      bent[i] = amount;
+      if (real) return real.curl(i, amount);
+      fingers[i][0].rotation.x = -amount;
+      fingers[i][1].rotation.x = -amount * 1.1;
+    },
+    thumb: amount => { up = amount; if (real) real.thumb(amount); else thumb.rotation.x = -amount; },
+    lean: amount => { out = amount; if (real) real.lean(amount); else thumb.rotation.y = side * amount; }   // 0 = flat along the gun, 0.6 = relaxed
   };
 }
 

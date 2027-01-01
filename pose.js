@@ -205,11 +205,8 @@ const POSE = {
     k *= this.stockOn > 0.5 ? 0.45 : this.twoHand ? 0.65 : 1;
     const jolt = (name, peak) => { this.springs[name][1] += peak * feel.snap * 2.4; };
     const any = () => Math.random() * 2 - 1;
-    const strength = [0, 0.5, 1][this.save.haptics] * feel.buzz[0];
-    if (strength) {
-      this.pulse('main', strength, feel.buzz[1]);
-      if (this.twoHand) this.pulse('off', strength * 0.6, feel.buzz[1]);     // your front hand feels it too
-    }
+    this.pulse('main', feel.buzz[0], feel.buzz[1]);
+    if (this.twoHand) this.pulse('off', feel.buzz[0] * 0.6, feel.buzz[1]);     // your front hand feels it too
     jolt('back', feel.back * k);
     jolt('rise', feel.rise * k * (0.9 + Math.random() * 0.2));
     jolt('side', feel.side * k * any());

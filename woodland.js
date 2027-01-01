@@ -75,14 +75,15 @@ const WOODS = (() => {
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
         const list = grid.get(i * 1000 + j);
-        if (list && list.some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 > y + 0.35 && b.y0 < y + 1.7)) return true;
+        if (list && list.some(b => !b.leaf && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 > y + 0.35 && b.y0 < y + 1.7)) return true;
       }
     return false;
   };
   // distance to the first solid thing or the ground along a line, or Infinity
-  const ray = (o, d, len) => {
+  const ray = (o, d, len, sight) => {
     let best = Infinity;
     const slab = b => {
+      if (b.leaf && !sight) return;
       let lo = 0, hi = Math.min(len, best);
       for (const [p, v, a, c] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
         if (Math.abs(v) < 1e-8) { if (p < a || p > c) return; continue; }
@@ -92,6 +93,7 @@ const WOODS = (() => {
         if (t1 < hi) hi = t1;
         if (lo > hi) return;
       }
+      if (b.leaf && (lo < 1.6 || lo > len - 1.6)) return;      // boughs right beside either of you do not hide
       best = lo;
     };
     let i = Math.floor(o.x / CELL), j = Math.floor(o.z / CELL), t = 0;
@@ -111,7 +113,7 @@ const WOODS = (() => {
   const sees = (a, b) => {
     const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(d.x, d.y, d.z) || 1;
     d.x /= l; d.y /= l; d.z /= l;
-    return ray(a, d, l - 0.3) === Infinity;
+    return ray(a, d, l - 0.3, true) === Infinity;
   };
 
   // ---------- route finding for the bots ----------
@@ -426,10 +428,10 @@ const WOODS = (() => {
 
   // ---------- trees ----------
   const treeShape = near => {
-    const m = new Mass(), sides = near ? 9 : 5, tiers = near ? 8 : 2;
-    if (near) m.rod([0, 0, 0], [0, 7.6, 0], 0.17, '#3a2d24', 6);
+    const m = new Mass(), sides = near ? 9 : 7, tiers = near ? 8 : 4;
+    m.rod([0, 0, 0], [0, 7.6, 0], 0.17, '#3a2d24', near ? 6 : 3);      // the trunk shows at every distance
     for (let t = 0; t < tiers; t++) {
-      const f = t / tiers, y = 1.9 + f * 6.6, r = (near ? 2.1 : 2.0) * (1 - f * 0.82), drop = near ? 0.35 : 0.6, top = y + (near ? 1.5 : 4.2) * (1 - f * 0.4);
+      const f = t / tiers, y = 1.35 + f * 7.1, r = (near ? 2.1 : 1.95) * (1 - f * 0.82), drop = near ? 0.35 : 0.3, top = y + (near ? 1.5 : 2.9) * (1 - f * 0.3);
       const edge = Array.from({ length: sides }, (_, i) => {
         const a = (i + (t % 2) * 0.5) / sides * 6.283, j = near ? 0.68 + 0.5 * hash(i, t + 2) : 1;
         return [Math.cos(a) * r * j, y - drop * hash(i + 9, t), Math.sin(a) * r * j];
@@ -441,7 +443,10 @@ const WOODS = (() => {
           m.tri(mid, b, [0, top, 0], '#233029');
           m.tri(a, mid, [0, top, 0], '#293a30');
           m.tri(a, b, mid, (i + t) % 3 ? '#b9c3cb' : '#33453a');     // snow lying on the outer boughs
-        } else m.tri(a, [0, top, 0], b, t ? '#46564f' : '#2a3830');
+        } else {          // same outline and colours as the close tree, with a closed underside
+          m.tri(a, [0, top, 0], b, (i + t) % 3 ? '#4a5a56' : '#2f3d35');
+          m.tri(a, b, [0, y + 0.25, 0], '#233029');
+        }
       }
     }
     return m.mesh(null).geometry;
@@ -732,6 +737,9 @@ const WOODS = (() => {
       trees.push({ x: tx, z: tz, s: s });
       const y = height(tx, tz);
       collide(tx - 0.17 * s, y, tz - 0.17 * s, tx + 0.17 * s, y + 7 * s, tz + 0.17 * s);
+      // the boughs stop nothing but the view: bots cannot see through them any better than you can
+      collide(tx - 0.9 * s, y + 1.3 * s, tz - 0.9 * s, tx + 0.9 * s, y + 5 * s, tz + 0.9 * s);
+      boxes[boxes.length - 1].leaf = true;
     }
     const near = treeShape(true), far = treeShape(false);
     const treeMat = snowed(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }));
@@ -829,13 +837,13 @@ const WOODS = (() => {
     lodWait = 0.25;
     chunks.forEach(c => {
       if (!c.near) return;
-      const close = Math.hypot(c.x - eye.x, c.z - eye.z) < (c.near.visible ? 38 : 34);
+      const close = Math.hypot(c.x - eye.x, c.z - eye.z) < (c.near.visible ? 52 : 46);
       c.near.visible = close;
       c.far.visible = !close;
     });
     detail.forEach(m => {
       const s = m.geometry.boundingSphere;
-      m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < 45;
+      m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < 75;
     });
   };
 
@@ -848,7 +856,7 @@ const WOODS = (() => {
     tick: tick,
     groundPicture: () => ground,
     span: FAR,
-    boxes3: () => boxes3 || (boxes3 = boxes.map(b => new THREE.Box3(new THREE.Vector3(b.x0, b.y0, b.z0), new THREE.Vector3(b.x1, b.y1, b.z1)))),
+    boxes3: () => boxes3 || (boxes3 = boxes.filter(b => !b.leaf).map(b => new THREE.Box3(new THREE.Vector3(b.x0, b.y0, b.z0), new THREE.Vector3(b.x1, b.y1, b.z1)))),
     openAt: (x, z) => { const i = toCell(x), j = toCell(z); return !!open[i * N + j]; }
   };
 })();

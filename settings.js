@@ -6,7 +6,7 @@ const tipBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 
 
 const SETTINGS = {
   defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, tapGrip: false, stick: 1, snap: 30,
-    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0, haptics: 2, semi: false },
+    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0, haptics: 2, buzzLength: 1, thermal: 0, semi: false },
 
   // ---------- menu ----------
   build: function (game) {
@@ -25,7 +25,7 @@ const SETTINGS = {
         [() => 'Stick feel: ' + STICK[sv.stick].name, () => { sv.stick = (sv.stick + 1) % STICK.length; }],
         [() => 'Snap angle: ' + sv.snap, () => { sv.snap = sv.snap === 45 ? 15 : sv.snap + 15; }],
         [() => 'Sound: ' + onoff(sv.sound), () => { sv.sound = !sv.sound; }],
-        [() => 'Gun vibration: ' + ['Off', 'Soft', 'Full'][sv.haptics], () => { sv.haptics = (sv.haptics + 1) % 3; }],
+        [() => 'Vibration: ' + ['Off', 'Soft', 'Full'][sv.haptics], () => { sv.haptics = (sv.haptics + 1) % 3; game.pulse('main', 0.7, 60); }],
         [() => 'Back to bunker', () => { game.toggleMenu(); game.leave(); }]
       ],
       HANDS: [
@@ -34,6 +34,7 @@ const SETTINGS = {
         [() => 'Gun angle: ' + (sv.gunAngle > 0 ? '+' : '') + sv.gunAngle + ' deg', () => { sv.gunAngle = GUN_ANGLES[(GUN_ANGLES.indexOf(sv.gunAngle) + 1) % GUN_ANGLES.length]; }],
         [() => 'Throw strength: ' + THROW_POWER[sv.throwPower].name, () => { sv.throwPower = (sv.throwPower + 1) % THROW_POWER.length; }],
         [() => 'Flash: ' + (sv.softFlash ? 'Reduced' : 'Full'), () => { sv.softFlash = !sv.softFlash; }],
+        [() => 'Buzz length: ' + ['Short', 'Normal', 'Long'][sv.buzzLength], () => { sv.buzzLength = (sv.buzzLength + 1) % 3; game.pulse('main', 0.7, 60); }],
         [() => 'Hand tracking (beta): ' + onoff(sv.handTracking), () => { sv.handTracking = !sv.handTracking; }]
       ],
       STOCK: [
@@ -162,8 +163,25 @@ const SETTINGS = {
       // A-Frame reports the wrist in headset space, which is the same as inside the rig
       const role = game.roleEl(t.side);
       role.object3D.position.copy(hand.wristObject3D.position);
+      SETTINGS.readFingers(game, role === game.leftEl ? 'off' : 'main', hand.jointPoses);
       // tip it back so a straight wrist aims the gun straight
       role.object3D.quaternion.copy(hand.wristObject3D.quaternion).multiply(tipBack);
     });
+  },
+
+  // how far each of your real fingers is bent, from the headset's 25 hand joints
+  readFingers: function (game, role, poses) {
+    if (!poses) return;
+    const at = j => new THREE.Vector3(poses[j * 16 + 12], poses[j * 16 + 13], poses[j * 16 + 14]);
+    const total = joints => {
+      let sum = 0;
+      for (let k = 2; k < joints.length; k++) {
+        sum += at(joints[k - 1]).sub(at(joints[k - 2])).angleTo(at(joints[k]).sub(at(joints[k - 1])));
+      }
+      return sum;
+    };
+    const curl = [[5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24]].map(f => THREE.MathUtils.clamp(total(f) / 2.7, 0, 1.4));
+    curl.push(THREE.MathUtils.clamp((total([1, 2, 3, 4]) - 0.4) / 1.35, 0, 1));     // thumb
+    (game.realCurl = game.realCurl || {})[role] = curl;
   }
 };

@@ -16,6 +16,9 @@ const GUN_CLIPS = {
 // how loud each gun is, unsuppressed and suppressed
 const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.75, 0.3], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32]];
 
+// extra low end for each gun: [below this pitch (Hz), boost (dB)]
+const GUN_BODY = [[150, 8], [180, 6], [120, 10], [200, 5], [260, 4], [240, 4], [170, 8], [210, 6]];
+
 // stand-ins if the recordings have not loaded. per gun, same order as RIFLES: boom pitch (Hz), crack level, body length (s), echo length (s), loudness
 const SHOT_VOICES = [
   { pitch: 58, crack: 1.0, body: 0.42, echo: 2.2, gain: 1.0 },    // AWM: hard crack, deep boom, long roll
@@ -43,10 +46,64 @@ const SFX = {
     SFX.ears = a.createBiquadFilter();
     SFX.ears.type = 'lowpass';
     SFX.ears.frequency.value = 20000;
-    SFX.out = a.createDynamicsCompressor();       // stops loud shots from clipping
-    SFX.ears.connect(SFX.out).connect(a.destination);
+    // mix: everything -> ears -> level -> a gentle limiter, so loud shots never distort
+    SFX.out = a.createDynamicsCompressor();
+    SFX.out.threshold.value = -8; SFX.out.knee.value = 6; SFX.out.ratio.value = 12;
+    SFX.out.attack.value = 0.002; SFX.out.release.value = 0.12;
+    const level = a.createGain();
+    level.gain.value = 1.5;
+    SFX.ears.connect(level).connect(SFX.out).connect(a.destination);
+    // walls indoors, and slap-back off trees and buildings outdoors
+    SFX.room = SFX.space(0.6, [[0.011, 0.6], [0.019, 0.5], [0.031, 0.4], [0.047, 0.3]], 9, 0.5);
+    SFX.open = SFX.space(2.0, [[0.14, 0.35], [0.31, 0.25], [0.55, 0.18], [0.9, 0.11]], 3, 0.12);
     SFX.fetchGuns.then(data => data && a.decodeAudioData(data)).then(b => { SFX.guns = b || null; }).catch(() => {});
     return a;
+  },
+
+  // an echo made in code: a few sharp reflections and a fading tail
+  space: function (seconds, taps, fade, tail) {
+    const a = SFX.ctx, buffer = a.createBuffer(2, Math.ceil(a.sampleRate * seconds), a.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buffer.getChannelData(c);
+      let low = 0;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / a.sampleRate;
+        low += (Math.random() * 2 - 1 - low) * 0.25;
+        d[i] = low * tail * Math.exp(-t * fade) * Math.min(1, t * 60);
+      }
+      taps.forEach(([at, level]) => {
+        const from = Math.floor((at + c * 0.004) * a.sampleRate);
+        for (let i = 0; i < 200 && from + i < d.length; i++) d[from + i] += (Math.random() * 2 - 1) * level * Math.exp(-i / 50);
+      });
+    }
+    const echo = a.createConvolver();
+    echo.buffer = buffer;
+    echo.connect(SFX.ears);
+    return echo;
+  },
+
+  // the path a gunshot takes: extra weight for this gun, rounded-off peaks (louder without crackling) and its echo
+  blast: function (game, src, i, level, suppressed) {
+    const a = SFX.ctx, gain = a.createGain(), shape = a.createWaveShaper(), send = a.createGain();
+    if (!SFX.curve) {
+      SFX.curve = new Float32Array(1024);
+      for (let k = 0; k < 1024; k++) SFX.curve[k] = Math.tanh((k / 511.5 - 1) * 2) / Math.tanh(2) * 0.97;
+    }
+    shape.curve = SFX.curve;
+    const tone = a.createBiquadFilter();
+    if (suppressed) {               // the crack is gone: a duller cough
+      tone.type = 'lowpass';
+      tone.frequency.value = 3800;
+    } else {                        // weight in the chest, different for each gun
+      tone.type = 'lowshelf';
+      tone.frequency.value = GUN_BODY[i][0];
+      tone.gain.value = GUN_BODY[i][1];
+    }
+    gain.gain.value = level;
+    src.connect(tone).connect(gain).connect(shape).connect(SFX.ears);
+    send.gain.value = (game.inLobby ? 0.8 : 0.55) * (suppressed ? 0.3 : 1);
+    shape.connect(send).connect(game.inLobby ? SFX.room : SFX.open);
+    return gain;
   },
 
   // builds a sound once: fn(t) returns a sample at time t
@@ -76,15 +133,22 @@ const SFX = {
     const a = SFX.init(), clip = GUN_CLIPS[i + name];
     if (!SFX.guns || !clip) return false;
     if (!game.save.sound) return true;
-    const src = a.createBufferSource(), gain = a.createGain(), now = a.currentTime;
+    const src = a.createBufferSource(), now = a.currentTime;
     src.buffer = SFX.guns;
     src.playbackRate.value = (rate || 1) * (0.98 + Math.random() * 0.04);
-    gain.gain.value = level;
-    if (name.startsWith('shot') && game.inLobby) {          // indoors the long outdoor echo is cut short
-      gain.gain.setValueAtTime(level, now + 0.25);
-      gain.gain.exponentialRampToValueAtTime(level * 0.02, now + 1.1);
+    let gain;
+    if (name.startsWith('shot') || name === 'quiet') {
+      const suppressed = name === 'quiet';
+      gain = SFX.blast(game, src, i, level * (suppressed ? 1.25 : 2.1), suppressed);
+      if (!suppressed && game.inLobby) {          // indoors the long outdoor echo in the recording is cut short
+        gain.gain.setValueAtTime(level * 2.1, now + 0.25);
+        gain.gain.exponentialRampToValueAtTime(level * 0.04, now + 1.1);
+      }
+    } else {
+      gain = a.createGain();
+      gain.gain.value = level;
+      src.connect(gain).connect(SFX.ears);
     }
-    src.connect(gain).connect(SFX.ears);
     src.start(now, clip[0], clip[1]);
     return true;
   },
@@ -108,7 +172,7 @@ const SFX = {
         [[0.19, 0.5], [0.43, 0.34], [0.78, 0.22], [1.25, 0.14]].forEach(([at, level]) => { if (t > at) echo += level * Math.exp(-(t - at) * 7); });
         return (crack + boom + body + f(500) * 4 * echo) * 0.8 * Math.min(1, (v.echo - t) * 3);
       });
-    SFX.play(game, buffer, suppressed ? 0.5 : v.gain, 0.97 + Math.random() * 0.06);
+    SFX.play(game, buffer, suppressed ? 0.6 : v.gain * 1.6, 0.97 + Math.random() * 0.06);
   },
 
   // somebody else firing: the recording of their gun, quieter and duller with distance
@@ -121,8 +185,11 @@ const SFX = {
     src.playbackRate.value = 0.96 + Math.random() * 0.08;
     air.type = 'lowpass';
     air.frequency.value = Math.max(700, 14000 - metres * 150);
-    gain.gain.value = Math.min(0.7, 6 / (7 + metres)) * GUN_LEVEL[i][0];
+    gain.gain.value = Math.min(1, 11 / (9 + metres)) * GUN_LEVEL[i][0];
     src.connect(air).connect(gain).connect(SFX.ears);
+    const send = a.createGain();                  // the further off, the more of what you hear is echo
+    send.gain.value = Math.min(1.4, 0.3 + metres / 50);
+    gain.connect(send).connect(game.inLobby ? SFX.room : SFX.open);
     src.start(a.currentTime + Math.min(0.35, metres / 343), clip[0], clip[1]);       // sound takes a moment to arrive
     return true;
   },

@@ -12,7 +12,8 @@ const OPTICS = {
     kobra:  { y: 0.038, z: -0.0414, w: 0.016,  h: 0.016,  round: true,  kind: 1, color: '#ff3a20' },
     okp:    { y: 0.042, z: -0.0274, w: 0.015,  h: 0.015,  round: true,  kind: 2, color: '#ff3a20' },
     dot:    { y: 0.030, z: -0.0354, w: 0.0176, h: 0.0176, round: true,  kind: 3, color: '#ff2418' },
-    reflex: { y: 0.021, z: -0.0144, w: 0.011,  h: 0.0095, round: false, kind: 4, color: '#ff2418' }
+    reflex: { y: 0.021, z: -0.0144, w: 0.011,  h: 0.0095, round: false, kind: 4, color: '#ff2418' },
+    thermal: { y: 0.045, z: 0.086, w: 0.019, h: 0.019, round: true, eye: 0.09 }
   },
 
   // shared by both shaders: where this pixel is, and which way the sight points right now
@@ -125,6 +126,7 @@ const OPTICS = {
   shaders: {},
   // the see-through mark for one kind of optic; attach.js puts it in the optic's window
   reticle: function (id) {
+    if (id === 'thermal') return THERMAL.display();
     const win = OPTICS.WINDOWS[id];
     const material = OPTICS.shaders[id] || (OPTICS.shaders[id] = new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color(win.color) }, kind: { value: win.kind }, radius: { value: win.w } },
@@ -185,16 +187,18 @@ const OPTICS = {
     const lit = magnified && !game.menuOpen && game.hasGun() && look.dot(fwd) > 0.4
       ? THREE.MathUtils.clamp((0.56 - near) / 0.14, 0, 1) : 0;     // the picture fades in as you raise the rifle
     game.lens.material.uniforms.lit.value = lit;
-    if (!lit) return;
+    const heat = THERMAL.fitted(game);
+    if (!lit && !heat) return;
+    // nothing of yours belongs in the picture: gun, arms, body, messages or muzzle smoke
+    const mine = [game.gun.object3D, game.leftEl.object3D, game.rightEl.object3D, game.fx.flash]
+      .concat(game.arms.reduce((all, a) => all.concat(a.upper, a.fore), []), game.fx.smoke.map(p => p.sprite), VEIL.parts(game), game.whiteout || []);
+    if (heat) { THERMAL.tick(game, near, look.dot(fwd), sight, mine); return; }
 
     sight.getWorldPosition(game.scopeCam.position);
     sight.getWorldQuaternion(game.scopeCam.quaternion);
     game.scopeCam.updateMatrixWorld();
 
-    // nothing of yours belongs in the picture: gun, arms, body, messages or muzzle smoke
-    const hide = [game.gun.object3D, game.leftEl.object3D, game.rightEl.object3D, game.fx.flash]
-      .concat(game.arms.reduce((all, a) => all.concat(a.upper, a.fore), []), game.fx.smoke.map(p => p.sprite), VEIL.parts(game), game.whiteout || [])
-      .filter(o => o.visible);
+    const hide = mine.filter(o => o.visible);
     hide.forEach(o => { o.visible = false; });
     FPBODY.show(game, false);
 

@@ -37,7 +37,7 @@ const HOLSTERS = {
         if ((side === 'left') === !!this.save.lefty) this.turn(e.detail.x);
         else this.stick = { x: e.detail.x, y: e.detail.y };
       });
-      pads[side].addEventListener('thumbstickdown', () => { if ((side === 'left') !== !!this.save.lefty) SETTINGS.cycleStance(this); else if (this.gunOut && RIFLES[this.save.rifle].auto) this.selectFire(); else ATTACH.toggle(this); });
+      pads[side].addEventListener('thumbstickdown', () => { if ((side === 'left') !== !!this.save.lefty) SETTINGS.cycleStance(this); else if (this.aiming && THERMAL.fitted(this)) THERMAL.cycle(this); else if (this.gunOut && RIFLES[this.save.rifle].auto) this.selectFire(); else ATTACH.toggle(this); });
     });
   },
 
@@ -57,7 +57,14 @@ const HOLSTERS = {
   mirror: function () { return this.gunHand === 'left' ? -1 : 1; },
   hasGun: function () { return this.gunOut && this.gun.object3D.visible; },
   pulse: function (hand, strength, ms) {
-    try { this.pads[this.sideOf(hand)].components['tracked-controls'].controller.gamepad.hapticActuators[0].pulse(strength, ms); } catch (e) {}
+    const side = this.sideOf(hand), now = performance.now();
+    strength = Math.min(1, strength * [0, 0.55, 1][this.save.haptics]);
+    ms = Math.min(300, ms * [0.6, 1, 1.6][this.save.buzzLength]);
+    if (!strength) return;
+    const busy = (this.buzzing = this.buzzing || {})[side];
+    if (busy && now < busy.until && strength < busy.strength) return;
+    this.buzzing[side] = { until: now + ms, strength: strength };
+    try { this.pads[side].components['tracked-controls'].controller.gamepad.hapticActuators[0].pulse(strength, ms); } catch (e) {}
   },
   // a soft double tick instead of a message when something cannot be done
   deny: function (hand) { SFX.click(this, 180, 0.25); this.pulse(hand || 'main', 0.25, 40); },

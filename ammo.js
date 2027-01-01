@@ -65,7 +65,7 @@ const ROUNDS = {
     const mag = model && model.getObjectByName('magazine');
     if (!mag) return;
     const mesh = ROUNDS.add(mag, i);
-    const left = game.ammo - (game.chambered ? 1 : 0), part = magPart(game, i);
+    const left = game.slide && i === game.slide.gun ? game.slide.rounds : game.ammo - (game.chambered ? 1 : 0), part = magPart(game, i);
     ROUNDS.show(mesh, left);
     ROUNDS.label(mag, i, left, game.capacity(i), part ? part.stretch : 1);
   },
