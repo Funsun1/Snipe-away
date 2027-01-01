@@ -121,6 +121,20 @@ const SFX = {
       + (t > 0.035 ? Math.sin(6.28 * pitch * 4.3 * t) * 0.4 * Math.exp(-(t - 0.035) * 130) : 0)), level || 0.5);
   },
 
+  // a pistol clicking in or out of its moulded holster, or a rifle swinging on its sling
+  holster: function (game, slot, out) {
+    if (!game.save.sound) return;
+    SFX.init();
+    const hip = slot === 'sidearm';
+    SFX.play(game, hip ? SFX.render('holster' + (out ? 1 : 0), 0.26, (t, n, f) => {
+      const snap = out ? 0.03 : 0.15, k = t - snap;
+      return f(2600) * 1.3 * Math.exp(-Math.pow((t - (out ? 0.12 : 0.07)) * 15, 2)) + (k > 0 ? (n() * 0.6 + Math.sin(6.28 * 1700 * k) * 0.5) * Math.exp(-k * 120) : 0);
+    }) : SFX.render('sling' + (out ? 1 : 0), 0.42, (t, n, f) => {
+      const k = t - (out ? 0.05 : 0.24);
+      return f(1100) * 1.9 * Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.42)), 2) + (k > 0 ? (n() * 0.35 + Math.sin(6.28 * 620 * k) * 0.4) * Math.exp(-k * 75) : 0);
+    }), hip ? 0.4 : 0.34);
+  },
+
   drill: function (game) {
     if (!game.save.sound) return;
     SFX.init();

@@ -142,7 +142,7 @@ const NADE = {
       const pouch = new THREE.Group();
       const props = [0, 1].map(k => {
         const m = NADE.model(type);
-        m.position.set(side * k * 0.078, -k * 0.015, -k * 0.02);
+        m.position.set(side * k * (type === 'frag' ? 0.076 : 0.053), -k * 0.008, -k * 0.022);
         m.scale.setScalar(0.92);
         pouch.add(m);
         return m;
@@ -160,7 +160,9 @@ const NADE = {
   },
 
   place: function (game, side, mirror) {
-    game.body.nades.forEach(n => n.group.position.set(n.side * (mirror ? -1 : 1) * 0.115, -0.245, 0.185));
+    // frags high on the chest opposite the medical pouch, flashbangs beside the magazines
+    const m = mirror ? -1 : 1;
+    game.body.nades.forEach(n => { n.group.scale.x = m; n.group.position.set(n.side * m * (n.type === 'frag' ? 0.073 : 0.113), n.type === 'frag' ? -0.222 : -0.36, n.type === 'frag' ? 0.187 : 0.165); });
   },
 
   put: function (game, hand, nade) {
@@ -170,42 +172,35 @@ const NADE = {
     nade.mesh.position.set(0, 0.005, -0.015);
     nade.mesh.rotation.set(-0.5, hand === 'main' ? Math.PI : 0, 0);
     game.trails[hand].length = 0;
-    if (hand === 'main') game.gun.object3D.visible = false;      // the gun is slung while you throw
-    else if (game.myHands) [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.95));
+    if (game.myHands && hand === 'off') [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.95));
     NADE.wrap(game, hand, true);
   },
 
   // the gun hand normally lives on the gun; show it around the grenade instead
   wrap: function (game, hand, on) {
     if (hand !== 'main' || !game.myHands) return;
-    const h = game.myHands[0], el = game.rightEl.object3D;
-    if (on) { el.add(h.group); h.group.position.set(0, -0.01, 0.01); h.group.rotation.set(-0.4, 0, 0); [0, 1, 2, 3].forEach(i => h.curl(i, 0.95)); }
-    else game.seatGunHand();
+    if (on) [0, 1, 2, 3].forEach(i => game.myHands[0].curl(i, 0.95));
+    game.seatGunHand();
   },
 
   clear: function (game, hand) {
     game.held[hand] = null;
-    if (hand === 'main') { NADE.wrap(game, hand, false); game.gun.object3D.visible = true; }
+    if (hand === 'main') NADE.wrap(game, hand, false);
     else if (game.myHands && !game.twoHand) game.leftPose();
   },
 
-  // grip: take one from the vest, or swap it from your other hand. Returns true if it did.
-  grip: function (game, hand) {
-    if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.carried || game.tool || game.holding || game.boltBy))) return false;
-    const at = NADE.handAt(game, hand), from = NADE.other(hand), held = game.held[from];
-    if (held && held.mesh.getWorldPosition(new THREE.Vector3()).distanceTo(at) < 0.14) {
-      NADE.clear(game, from);
-      NADE.put(game, hand, held);
-      SFX.click(game, 500);
-      return true;
-    }
-    const pouch = game.body.nades.find(n => n.group.getWorldPosition(new THREE.Vector3()).distanceTo(at) < 0.13);
-    return pouch ? NADE.take(game, hand, pouch.type) : false;
+  // the grenade in your other hand, if this hand is right next to it
+  swap: function (game, hand) {
+    const from = NADE.other(hand), held = game.held[from];
+    NADE.clear(game, from);
+    NADE.put(game, hand, held);
+    SFX.click(game, 500);
+    return true;
   },
 
   take: function (game, hand, type) {
     if (game.held[hand] || game.menuOpen || (hand === 'off' && (game.twoHand || game.holding || game.boltBy))) return false;
-    if (game.inArena && game.stock[type] <= 0) { game.say('No ' + (type === 'frag' ? 'frags' : 'flashbangs') + ' left this round'); return false; }
+    if (game.inArena && game.stock[type] <= 0) return false;
     if (game.inArena) game.stock[type]--;
     NADE.put(game, hand, { type: type, mesh: NADE.model(type), armed: false });
     SFX.click(game, 420);
@@ -233,7 +228,7 @@ const NADE = {
   },
 
   buzz: function (game, hand, strength, ms) {
-    try { NADE.hands(game)[hand].components['tracked-controls'].controller.gamepad.hapticActuators[0].pulse(strength, ms); } catch (e) {}
+    game.pulse(hand, strength, ms);
   },
 
   // ---------- throwing ----------

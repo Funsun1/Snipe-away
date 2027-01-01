@@ -40,28 +40,30 @@ const HANDLING = {
 
   // ---------- magazines ----------
   capacity: function (i) {
-    const chosen = this.save.mods[i], part = chosen && chosen.mag && partOf(chosen.mag);
+    const part = magPart(this, i);
     return (part && part.rounds) || RIFLES[i].mag;
   },
 
   // after changing magazine size at the bench
   remag: function () {
     if (this.body) this.body.gun = -1;               // redo the spares in your pouches
-    if (!this.magIn) return;
+    if (!this.gunOut || !this.magIn) return;
     this.ammo = this.capacity(this.save.rifle) + (this.chambered ? 1 : 0);
     this.status();
   },
 
-  makeMag: function (rounds) {
-    const i = this.save.rifle, mesh = magazineOf(this, i);
+  makeMag: function (rounds, gun) {
+    const i = gun === undefined ? this.save.rifle : gun, mesh = magazineOf(this, i);
     if (!mesh) return null;
-    const part = ATTACH.on(this, 'mag');
+    const part = magPart(this, i);
     if (part) mesh.scale.y = part.stretch;
     ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), rounds);
+    ROUNDS.label(mesh.children[0].children[0], i, rounds, this.capacity(i), part ? part.stretch : 1);
     return { mesh: mesh, gun: i, rounds: rounds, speed: new THREE.Vector3(), resting: false };
   },
 
   wellPoint: function () {
+    if (!this.gunOut) return new THREE.Vector3(0, -9999, 0);      // nothing to reach for
     return document.getElementById('magwell').object3D.getWorldPosition(new THREE.Vector3());
   },
 
@@ -107,7 +109,7 @@ const HANDLING = {
   },
 
   eject: function () {                   // release button: the magazine drops out
-    if (!this.magIn) return;
+    if (!this.gunOut || !this.magIn) return;
     const mag = this.makeMag(this.ammo - (this.chambered ? 1 : 0));
     this.magIn = false;
     this.ammo = this.chambered ? 1 : 0;
@@ -149,6 +151,7 @@ const HANDLING = {
   },
 
   boltPoint: function () {
+    if (!this.gunOut) return new THREE.Vector3(0, -9999, 0);
     const p = new THREE.Vector3().fromArray(this.knob);
     p.z += this.pull;
     return this.gun.object3D.localToWorld(p);
@@ -171,7 +174,9 @@ const HANDLING = {
     if (!onMag && toBolt < 0.11) { this.grabBolt(by); return true; }
     if (onMag) return this.takeOut(by);
     if (this.pouchNear()) {
-      const mag = this.makeMag(this.capacity(this.save.rifle));
+      // spares for the gun in your hand; with empty hands, for your primary
+      const i = this.gunOut ? this.save.rifle : this.loadout.primary === null ? this.loadout.sidearm : this.loadout.primary;
+      const mag = i === null ? null : this.makeMag(this.capacity(i), i);
       if (mag) this.holdMag(mag, by, true);
       return !!mag;
     }
@@ -188,32 +193,20 @@ const HANDLING = {
     if (r.rack) this.setHand(this.gun.object3D, new THREE.Vector3(), new THREE.Quaternion());
   },
 
-  grab: function () {                   // grip button on the free hand
-    if (ATTACH.grab(this)) return;
-    if (this.holding || this.boltBy) return;
-    const r = RIFLES[this.save.rifle];
-    const support = this.gun.object3D.localToWorld(r.pistol ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3(0, r.support[1] + 0.03, r.support[2] - 0.05));
-    const toSupport = this.handPos().distanceTo(support);
-    if (toSupport < (r.pistol ? 0.13 : [0.14, 0.18, 0.23][this.save.offhand]) && !this.looseNear() && (!r.pistol || toSupport < this.handPos().distanceTo(this.boltPoint()))) {
-      this.twoHand = true;   // steadying the front of the gun
-      this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
-      this.gripLocal = this.gun.object3D.worldToLocal(this.handPos());
-      this.holdForend();
-    } else FPBODY.grabStim(this);      // grip = stims only; mags and bolt are the trigger
-  },
-
   // trigger on the free hand: light, then magazines and the action
   offTrigger: function () {
-    if (this.menuOpen) return;
+    if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
     if (this.mainHandAction('off')) return;
-    if (this.held.off || this.carried || this.tool) return;
+    if (this.held.off || this.carried || this.tool || this.carry) return;
     const side = ATTACH.on(this, 'side');
-    if (side) {
+    if (side && this.gunOut) {
       const at = this.gun.object3D.localToWorld(new THREE.Vector3().fromArray(ATTACH.mount(this.save.rifle, 'side')));
       // while your hand is on the forend it works the light like a pressure switch
       if (this.twoHand || this.handPos().distanceTo(at) < 0.09) { ATTACH.toggle(this); return; }
     }
-    this.act('trigger');
+    if (this.act('trigger') || this.gunOut || this.held.main) return;
+    this.swapHands();              // nothing there to grab: point and press with this hand
+    this.fire();
   },
 
   offTriggerUp: function () {
@@ -241,7 +234,6 @@ const HANDLING = {
     this.release('grip');
     this.twoHand = false;
     if (this.bench) ATTACH.release(this);
-    FPBODY.release(this);
     if (this.myHands && !this.boltBy) this.freeHand();
   },
 
@@ -311,8 +303,8 @@ const HANDLING = {
     // the chamber shows exactly what the game thinks is in it
     const open = this.pull > 0.012 && !!r.chamber;
     const [len, radius] = CARTRIDGE[this.save.rifle];
-    this.chamberHole.visible = open;
-    this.round.visible = open && this.chambered;
+    this.chamberHole.visible = open && this.gunOut;
+    this.round.visible = open && this.chambered && this.gunOut;
     if (open) {
       this.chamberHole.position.fromArray(r.chamber);
       this.chamberHole.scale.set(r.openTop ? radius * 2.4 : 0.001, r.openTop ? 0.001 : radius * 2.5, len * 1.1);
@@ -331,7 +323,7 @@ const HANDLING = {
       if (far > 0.17) mag.armed = true;
       if (mag.armed && !this.magIn && far < 0.13) {
         if (mag.gun === this.save.rifle) this.insert();
-        else if (!mag.told) { mag.told = true; this.say('That magazine does not fit this gun'); }
+        else if (!mag.told) { mag.told = true; this.deny('off'); }
       }
     }
 
@@ -355,7 +347,7 @@ const HANDLING = {
     const group = this.myHands[1].group;
     if (group.parent !== parent) {
       parent.attach(group);                 // stays where it is, then glides over
-      group.scale.set(this.save.lefty ? -1 : 1, 1, 1);
+      group.scale.set(1, 1, 1);
     }
     this.handGoal = { position: position, quaternion: quaternion };
   },
@@ -370,7 +362,7 @@ const HANDLING = {
       at.set(-0.032, mount[1] - 0.05, mount[2] + 0.015);
       turn = [0, -0.25, 1.57];
     }
-    const m = this.save.lefty ? -1 : 1;
+    const m = this.mirror();
     at.x *= m;
     this.setHand(this.gun.object3D, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1] * m, turn[2] * m, 'YXZ')));
     this.fx.cancelInspect();
@@ -382,7 +374,7 @@ const HANDLING = {
 
   handTick: function (delta) {
     const dt = Math.min(delta, 50) / 1000;
-    const m = this.save.lefty ? -1 : 1, r = RIFLES[this.save.rifle];
+    const m = this.mirror(), r = RIFLES[this.save.rifle];
     const group = this.myHands[1].group;
     if (this.boltBy && r.rack) {                 // your hand stays on the slide or charging handle
       const k = this.knob;
@@ -412,30 +404,22 @@ const HANDLING = {
       const [index, grip, thumb] = f;
       let one, rest, top = thumb * 0.8;
       if (this.held && this.held[side]) { one = rest = 0.65 + 0.4 * grip; }            // round a grenade
-      else if (side === 'main') { one = 0.3 + 0.9 * index; rest = 1.15 + 0.25 * grip; }   // on the pistol grip
-      else if (this.holding) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
-      else if (this.boltBy) { rest = 0.55 + 0.7 * Math.max(grip, index); one = rest; }
-      else if (this.twoHand) { rest = 0.45 + 0.45 * grip; one = rest + 0.25 * index; top = 0; }
+      else if (side === 'main' && this.mainOn) { one = 0.3 + 0.9 * index; rest = 1.15 + 0.25 * grip; }   // on the pistol grip
+      else if (side === 'off' && this.holding) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
+      else if (side === 'off' && this.boltBy) { rest = 0.55 + 0.7 * Math.max(grip, index); one = rest; }
+      else if (side === 'off' && this.twoHand) { rest = 0.45 + 0.45 * grip; one = rest + 0.25 * index; top = 0; }
       else { one = 0.12 + Math.max(1.2 * index, 0.25 * grip); rest = 0.15 + 1.25 * grip; }
       hand.curl(0, one);
       [1, 2, 3].forEach(i => hand.curl(i, rest));
       hand.thumb(top);
-      const along = side === 'main' ? !this.held.main : this.twoHand && RIFLES[this.save.rifle].pistol;
+      const along = side === 'main' ? this.mainOn && !this.held.main : this.twoHand && RIFLES[this.save.rifle].pistol;
       hand.lean(along ? 0.08 : 0.6);          // on a pistol grip the thumb lies along the frame, clear of the sights
     });
   },
 
-  // ---------- messages ----------
+  // ammunition shows on the magazine itself (ammo.js); this only keeps the gun's parts in step
   status: function () {
-    const i = this.save.rifle, r = RIFLES[i];
-    document.getElementById('gunmag').object3D.visible = this.magIn && !r.furniture;
-    let tip = '';
-    const state = this.chambered ? 'LOADED' : !this.magIn || !this.ammo ? 'EMPTY' : 'NOT READY';
-    if (!this.magIn) tip = 'Free hand trigger at your hip pouch for a mag';
-    else if (this.locked) tip = 'Empty, slide locked open. B = drop mag';
-    else if (!this.ammo) tip = 'Empty! B = drop mag';
-    else if (!this.chambered) tip = 'Free hand: hold trigger on the ' + (r.pistol ? 'slide' : r.rack ? 'charging handle' : 'bolt') + ', pull back';
-    this.say(r.name + (r.pistol || r.irons ? '  ' : ' ' + r.zoom + 'x  ') + this.ammo + '/' + this.capacity(i) + '  ' + state + '\n' + tip);
+    document.getElementById('gunmag').object3D.visible = this.gunOut && this.magIn && !RIFLES[this.save.rifle].furniture;
     this.wrist();
   }
 };

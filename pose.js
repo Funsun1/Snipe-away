@@ -45,7 +45,7 @@ const POSE = {
     const space = (system && system.referenceSpace) || renderer.xr.getReferenceSpace();
     const session = renderer.xr.getSession();
     if (!session || !space) return null;
-    const main = this.save.lefty ? 'left' : 'right', out = {};
+    const main = this.gunHand, out = {};
     const quat = o => new THREE.Quaternion(o.x, o.y, o.z, o.w);
     // the game's own camera sits a few cm behind your eyes in VR (so one view can cover both), so ask the headset
     const view = frame.getViewerPose(space);
@@ -70,6 +70,15 @@ const POSE = {
       if (s) { el.object3D.position.copy(s.p); el.object3D.quaternion.copy(s.q); }
     });
     const main = this.rightEl.object3D, off = this.leftEl.object3D;
+    if (this.carry) {                          // hanging from your front hand while the gun hand is free
+      const q = off.quaternion.clone().multiply(this.carry.q), p = this.carry.p.clone().applyQuaternion(off.quaternion).add(off.position);
+      const inv = main.quaternion.clone().invert();
+      gun.quaternion.copy(inv).multiply(q);
+      gun.position.copy(p).sub(main.position).applyQuaternion(inv);
+      gun.updateWorldMatrix(true, true);
+      this.settled = null;
+      return;
+    }
     const handQ = main.quaternion.clone(), handInv = handQ.clone().invert();
 
     // 1. it points where the controller points (your chosen trim on top)
@@ -90,7 +99,7 @@ const POSE = {
     let grip = main.position.clone();          // where the pistol grip goes: in your palm
 
     // 3. virtual shoulder stock, long guns only
-    if (pointed && !r.pistol && this.save.stock) {
+    if (pointed && !r.pistol && this.save.stock && this.gunOut) {
       const seated = this.stockPose(dt, r, q, hold, braced, xr.head);
       if (seated) { q.slerp(seated.q, this.stockOn); grip.lerp(seated.grip, this.stockOn); }
     } else this.stockOn = 0;
@@ -100,7 +109,7 @@ const POSE = {
     if (last && last.grip.distanceTo(grip) < 0.4) {
       last.slow.slerp(q, 1 - Math.exp(-dt / 0.1));
       const speed = last.slow.angleTo(q) / 0.1;                   // how fast you really turn, ignoring shivers
-      const heavy = pointed ? feel.lag * (braced || this.stockOn > 0.5 ? 0.3 : 1) : 0.03;
+      const heavy = !this.gunOut ? 0.02 : pointed ? feel.lag * (braced || this.stockOn > 0.5 ? 0.3 : 1) : 0.03;
       const calm = STOCK.calm[this.save.steady] * (this.stockOn + (braced ? 0.4 * (1 - this.stockOn) : 0)) / (1 + speed * 5);
       const k = 1 - Math.exp(-dt / Math.max(0.0001, heavy + calm));
       last.q.slerp(q, k);
@@ -124,6 +133,12 @@ const POSE = {
 
     gun.quaternion.copy(handInv).multiply(q);
     gun.position.copy(p).sub(main.position).applyQuaternion(handInv);
+    const from = this.drawFrom;                // just drawn: swing in from the holster
+    if (from) {
+      from.left -= dt / 0.16;
+      if (from.left <= 0) this.drawFrom = null;
+      else { const k = from.left * from.left; gun.position.lerp(from.p, k); gun.quaternion.slerp(from.q, k); }
+    }
     gun.updateWorldMatrix(true, true);
   },
 
@@ -143,7 +158,7 @@ const POSE = {
       const drift = head.clone().sub(this.anchorHead), far = drift.length();
       if (far > 0.1) this.anchorHead.addScaledVector(drift, (far - 0.1) / far);
     }
-    const side = this.save.lefty ? -1 : 1;
+    const side = this.mirror();
     const shoulder = this.anchorHead.clone()
       .addScaledVector(new THREE.Vector3().crossVectors(this.bodyForward, new THREE.Vector3(0, 1, 0)).normalize(), side * STOCK.width[this.save.shoulderX]);
     shoulder.y -= STOCK.height[this.save.shoulderY];

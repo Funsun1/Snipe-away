@@ -171,7 +171,7 @@ const OPTICS = {
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(sight.getWorldQuaternion(new THREE.Quaternion()));
     const look = game.el.camera.getWorldDirection(new THREE.Vector3());
 
-    // are you looking down the sights? then get the messages out of the way
+    // are you looking down the sights?
     let line = Infinity, near = Infinity;
     OPTICS.eyes(game).forEach(eye => {
       const back = point.clone().sub(eye);
@@ -179,11 +179,10 @@ const OPTICS = {
       const along = back.dot(fwd);
       if (along > -0.02 && along < 0.75) line = Math.min(line, back.addScaledVector(fwd, -along).length());
     });
-    game.aiming = !game.menuOpen && game.gun.object3D.visible && line < (game.aiming ? 0.06 : 0.04) && look.dot(fwd) > 0.86;
-    game.hud.mesh.visible = !game.aiming && !game.menuOpen;      // never written over the menu either
+    game.aiming = !game.menuOpen && game.hasGun() && line < (game.aiming ? 0.06 : 0.04) && look.dot(fwd) > 0.86;
 
     const magnified = !r.pistol && !r.irons && !game.optic;
-    const lit = magnified && !game.menuOpen && game.gun.object3D.visible && look.dot(fwd) > 0.4
+    const lit = magnified && !game.menuOpen && game.hasGun() && look.dot(fwd) > 0.4
       ? THREE.MathUtils.clamp((0.56 - near) / 0.14, 0, 1) : 0;     // the picture fades in as you raise the rifle
     game.lens.material.uniforms.lit.value = lit;
     if (!lit) return;
@@ -193,8 +192,8 @@ const OPTICS = {
     game.scopeCam.updateMatrixWorld();
 
     // nothing of yours belongs in the picture: gun, arms, body, messages or muzzle smoke
-    const hide = [game.gun.object3D, game.hud.mesh, game.fx.flash]
-      .concat(game.arms.reduce((all, a) => all.concat(a.upper, a.fore), []), game.fx.smoke.map(p => p.sprite))
+    const hide = [game.gun.object3D, game.leftEl.object3D, game.rightEl.object3D, game.fx.flash]
+      .concat(game.arms.reduce((all, a) => all.concat(a.upper, a.fore), []), game.fx.smoke.map(p => p.sprite), VEIL.parts(game), game.whiteout || [])
       .filter(o => o.visible);
     hide.forEach(o => { o.visible = false; });
     FPBODY.show(game, false);

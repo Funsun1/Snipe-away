@@ -349,11 +349,10 @@ const ATTACH = {
 
   toggle: function (game) {
     const side = ATTACH.on(game, 'side');
-    if (!side) { game.say('No laser or light fitted'); return; }
+    if (!side || !game.gunOut) return;
     NADE.buzz(game, 'off', 0.4, 30);
     game.devicesOn = !game.devicesOn;
     SFX.click(game, 700);
-    game.say(side.name + (game.devicesOn ? ' on' : ' off'));
   },
 
   // ---------- picking things up with your free hand ----------
@@ -372,7 +371,7 @@ const ATTACH = {
     }
     const found = game.bench.find(b => near(b.mesh, 0.14));
     let id = found && found.part.id;
-    if (!id && me.x < -8.5) {                // at the bench you can also take parts off your gun
+    if (!id && me.x < -8.5 && game.gunOut) {                // at the bench you can also take parts off your gun
       if (game.pending && near(game.pending.mesh, 0.1)) { id = game.pending.part.id; ATTACH.drop(game); }
       const on = !id && game.mods.children.find(m => near(m, 0.09));
       if (on) {
@@ -382,7 +381,6 @@ const ATTACH = {
         ATTACH.fit(game);
         if (partOf(id).slot === 'mag') game.remag();
         SFX.ratchet(game);
-        game.say(partOf(id).name + ' removed');
       }
     }
     if (!id) return false;
@@ -412,10 +410,10 @@ const ATTACH = {
     game.leftEl.object3D.remove(carried.mesh);
     const part = partOf(carried.id), i = game.save.rifle;
     const at = ATTACH.mount(i, part.slot);
-    if (!at) return;
+    if (!at || !game.gunOut) return;
     const spot = game.gun.object3D.localToWorld(new THREE.Vector3().fromArray(at));
     if (game.handPos().distanceTo(spot) > 0.22) return;
-    if (!ATTACH.allowed(i, part)) { game.say('That does not fit this gun'); return; }
+    if (!ATTACH.allowed(i, part)) { game.deny('off'); return; }
     ATTACH.drop(game);
     const mesh = ATTACH.build(part.id);
     mesh.position.fromArray(at);
@@ -429,7 +427,6 @@ const ATTACH = {
     } else {
       ATTACH.screws(mesh, part, 0);
       game.pending = { part: part, mesh: mesh, gun: i, progress: 0, turning: false };
-      game.say(part.name + ' in place\nTake the drill or screwdriver and pull the trigger on its screws');
     }
   },
 
@@ -454,7 +451,7 @@ const ATTACH = {
     }
     const p = game.pending;
     if (p) {
-      if (p.gun !== game.save.rifle) ATTACH.drop(game);
+      if (p.gun !== game.save.rifle || !game.gunOut) ATTACH.drop(game);
       else if (p.turning) {
         p.progress = Math.min(1, p.progress + dt / 0.8);
         if (p.part.slot === 'muzzle') { p.mesh.rotation.z = p.progress * 18; p.mesh.position.z = ATTACH.mount(p.gun, 'muzzle')[2] - (1 - p.progress) * 0.04; }
@@ -467,7 +464,6 @@ const ATTACH = {
           if (p.part.slot === 'mag') game.remag();
           SFX.click(game, 900, 0.8);
           NADE.buzz(game, 'main', 0.7, 120);
-          game.say(p.part.name + ' fitted');
         }
       }
     }
@@ -476,7 +472,7 @@ const ATTACH = {
 
   devices: function (game, time) {
     const fx = game.beamFx, side = ATTACH.on(game, 'side');
-    const live = side && game.devicesOn && game.gun.object3D.visible && !game.menuOpen && ATTACH.allowed(game.save.rifle, side);
+    const live = side && game.devicesOn && game.hasGun() && !game.menuOpen && ATTACH.allowed(game.save.rifle, side);
     fx.beam.visible = fx.dot.visible = !!(live && side.laser);
     fx.spot.visible = fx.cone.visible = !!(live && side.light);
     LOOK.flash.flOn.value = live && side.light ? 1 : 0;

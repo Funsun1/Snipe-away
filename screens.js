@@ -68,10 +68,10 @@ const SCREENS = {
     rect(0, 0, W, 40, '#222920');
     rect(0, 40, W, 2, UI.olive);
     rect(14, 10, 5, 20, UI.olive);
-    const result = screen.kind === 'match' && !game.playing && game.lastResult;
+    const result = screen.kind === 'match' && !game.playing && !m && game.lastResult;
     text(result ? 'MATCH RESULTS' : SCREEN_TITLE[screen.kind], 28, 21, 23, UI.white);
-    const live = game.playing ? 'LIVE MATCH' : m ? 'INTERMISSION' : 'STANDBY';
-    rect(W - 24, 16, 9, 9, game.playing ? UI.red : UI.grey);
+    const prep = game.phase === 'prep', live = game.playing ? 'LIVE MATCH' : prep ? 'GET READY' : m ? 'INTERMISSION' : 'STANDBY';
+    rect(W - 24, 16, 9, 9, game.playing ? UI.red : prep ? UI.olive : UI.grey);
     text(live, W - 34, 21, 18, game.playing ? UI.red : UI.grey, HEAD, 'right');
 
     if (screen.kind === 'match') {
@@ -82,13 +82,14 @@ const SCREENS = {
         text(String(m ? m[team] : 0), x, 130, 66, UI.white, MONO, 'center');
         text(m ? alive(team) + ' ALIVE' : '— ALIVE', x, 182, 18, UI.grey, HEAD, 'center');
       });
-      text('ROUND TIMER', W / 2, 74, 16, UI.grey, HEAD, 'center');
-      text(clock, W / 2, 112, 44, UI.white, MONO, 'center');
+      text(prep ? 'ROUND STARTS IN' : 'ROUND TIMER', W / 2, 74, 16, prep ? UI.olive : UI.grey, HEAD, 'center');
+      text(prep ? '00:' + String(game.prepLeft).padStart(2, '0') : clock, W / 2, 112, 44, UI.white, MONO, 'center');
       text(m ? 'ROUND ' + m.round : 'NO ROUND', W / 2, 152, 20, UI.olive, HEAD, 'center');
       text(m ? 'FIRST TO ' + m.target : 'PICK A MODE', W / 2, 180, 18, UI.grey, HEAD, 'center');
       rect(20, H - 62, W - 40, 1, '#39403a');
       const mvp = [game.me].concat(game.bots).sort((a, b) => b.kills - a.kills)[0];
-      text(game.lastResult || (game.playing ? 'ELIMINATE THE RED TEAM' : 'NO MATCH PLAYED YET'), 24, H - 38, 22, UI.white, BODY);
+      const carry = ['primary', 'sidearm'].map(s => game.loadout[s]).filter(i => i !== null).map(i => RIFLES[i].name.toUpperCase()).join('  +  ');
+      text(prep ? carry : game.lastResult || (game.playing ? 'ELIMINATE THE RED TEAM' : 'NO MATCH PLAYED YET'), 24, H - 38, 22, UI.white, BODY);
       if (m && mvp.kills) text('TOP: ' + mvp.name.toUpperCase() + '  ' + mvp.kills + ' K', W - 24, H - 38, 20, UI.olive, MONO, 'right');
     } else if (screen.kind === 'board') {
       text('#', 28, 62, 16, UI.grey);
@@ -145,7 +146,7 @@ const SCREENS = {
       line('LOCATION', 'Twin Rooftops', 66);
       line('SIZE', '2 roofs, 30 x 50 m', 118);
       line('GAP', '4 m, no crossing', 170);
-      line('YOUR GRID', Math.round(game.rig.object3D.position.x || 0) + ' , ' + Math.round(game.rig.object3D.position.z || 0), 222);
+      if (H > 275) line('YOUR GRID', Math.round(game.rig.object3D.position.x || 0) + ' , ' + Math.round(game.rig.object3D.position.z || 0), 222);
       rect(428, H - 34, 10, 10, UI.blue); text('TEAMMATE', 444, H - 29, 15, UI.grey);
       rect(536, H - 34, 10, 10, '#fff'); text('YOU', 552, H - 29, 15, UI.grey);
     }

@@ -178,7 +178,7 @@ const EXTRAS = {
     ATTACH.bench(game, wing, sign);
     button(-11.83, 2.75, 8.2, Math.PI / 2, 1.5, 0.4, 'Finish', () => game.cycle('skin', SKINS.length));
     button(-11.83, 2.75, 10, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); game.remag(); SFX.ratchet(game); });
-    sign(-8, 3.0, 12.89, Math.PI, 3, 0.55, 'Free hand: put a part on your gun,\nthen tighten it with a tool');
+    sign(-8, 3.0, 12.89, Math.PI, 3, 0.55, 'Hold your gun, put a part on it with your free hand,\nthen tighten it: tool on the screws, pull the trigger');
   },
 
   setup: function (game) {

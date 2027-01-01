@@ -5,7 +5,7 @@ const STANCES = ['Standing', 'Crouched', 'Prone'];
 const tipBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.698);
 
 const SETTINGS = {
-  defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, stick: 1, snap: 30,
+  defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, tapGrip: false, stick: 1, snap: 30,
     stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0 },
 
   // ---------- menu ----------
@@ -25,6 +25,7 @@ const SETTINGS = {
       ],
       HANDS: [
         [() => 'Dominant: ' + (sv.lefty ? 'Left' : 'Right'), () => { sv.lefty = !sv.lefty; SETTINGS.hands(game); }],
+        [() => 'Carry guns: ' + (sv.tapGrip ? 'Tap grip' : 'Hold grip'), () => { sv.tapGrip = !sv.tapGrip; game.sticky = game.gunOut; }],
         [() => 'Gun angle: ' + (sv.gunAngle > 0 ? '+' : '') + sv.gunAngle + ' deg', () => { sv.gunAngle = GUN_ANGLES[(GUN_ANGLES.indexOf(sv.gunAngle) + 1) % GUN_ANGLES.length]; }],
         [() => 'Throw strength: ' + THROW_POWER[sv.throwPower].name, () => { sv.throwPower = (sv.throwPower + 1) % THROW_POWER.length; }],
         [() => 'Flash: ' + (sv.softFlash ? 'Reduced' : 'Full'), () => { sv.softFlash = !sv.softFlash; }],
@@ -77,24 +78,18 @@ const SETTINGS = {
 
   // ---------- handedness: the gun always lives on the "main" controller entity ----------
   hands: function (game) {
-    const lefty = game.save.lefty, m = lefty ? -1 : 1;
-    const want = [[game.rightEl, lefty ? 'left' : 'right'], [game.leftEl, lefty ? 'right' : 'left']];
-    want.forEach(([el, hand]) => {
-      const now = el.getAttribute('meta-touch-controls');
-      if (now && now.hand === hand) return;
-      el.removeAttribute('meta-touch-controls');
-      el.setAttribute('meta-touch-controls', { hand: hand, model: false });
-    });
-    game.myHands.forEach(h => { h.group.scale.x = m; });
-    game.wristScreen.scale.x = m;                           // so the writing is not backwards
-    game.arms.forEach((arm, i) => { arm.side = (i ? 1 : -1) * m; });
+    const lefty = game.save.lefty, m = lefty ? -1 : 1, body = game.body;
+    if (game.gunHand !== (lefty ? 'left' : 'right')) game.swapHands();
+    (lefty ? game.handR : game.handL).group.add(game.wristScreen);      // the screen on one wrist, your watch on the other
     game.seatGunHand();
     if (game.twoHand) game.holdForend();
-    if (game.body) {
-      game.body.mags.position.x = 0.235 * m;               // magazines on your free-hand side
-      game.body.med.position.x = -0.235 * m;
-      NADE.place(game, 1, lefty);
-    }
+    if (!body) return;
+    (lefty ? game.handL : game.handR).group.add(body.watch);
+    body.mags.position.set(0.198 * m, -0.6, 0.02);                      // magazines on your free-hand hip
+    body.med.position.set(-0.118 * m, -0.178, plateZ(0.118, 1.372) + 0.028);    // medicine on the chest, holster side
+    body.med.rotation.set(-0.1, -0.32 * m, 0, 'YXZ');
+    NADE.place(game, 1, lefty);
+    body.heavy = body.gun = null;                                        // sew everything again, mirrored
   },
 
   // ---------- height and stance ----------
@@ -104,12 +99,11 @@ const SETTINGS = {
 
   calibrate: function (game, height) {
     const real = SETTINGS.eye(game);
-    if (real < 0.9) { game.say('Stand up straight, then recalibrate'); return; }
+    if (real < 0.9) { game.deny(); return; }
     game.save.height = height || +real.toFixed(2);
     game.save.lift = game.save.height - real;
     game.stance = 0;
     SETTINGS.settle(game);
-    game.say('Height set to ' + game.save.height.toFixed(2) + ' m');
   },
 
   // rig height = floor + calibration - how far you are crouched
@@ -120,7 +114,7 @@ const SETTINGS = {
   cycleStance: function (game) {
     if (!game.save.crouchButton || game.menuOpen) return;
     game.stance = (game.stance + 1) % 3;
-    game.say(STANCES[game.stance]);
+    SFX.click(game, 260, 0.12);
   },
 
   tick: function (game, time, delta) {
@@ -141,16 +135,16 @@ const SETTINGS = {
     game.tracked = ['left', 'right'].map(side => {
       const el = make(game.rig, 'entity', { 'hand-tracking-controls': `hand: ${side}; modelStyle: dots; modelOpacity: 0.35` });
       const state = { side: side, el: el, here: false };
-      const role = () => (side === 'left') === game.save.lefty ? 'main' : 'off';
+      const role = () => side === game.gunHand ? 'main' : 'off';
       el.addEventListener('pinchstarted', () => {
         if (!game.save.handTracking) return;
-        if (role() === 'main') { if (!NADE.grip(game, 'main')) game.mainDown(); }
-        else if (!game.mainHandAction('off')) { state.gripping = true; game.offGrip(); }
+        if (role() === 'main') { if (!(game.gunOut && !game.grabbable('main').length) && game.gripDown('main')) state.gripping = true; else game.mainDown(); }
+        else if (!game.mainHandAction('off')) { state.gripping = true; if (!game.gripDown('off')) game.act('grip'); }
       });
       el.addEventListener('pinchended', () => {
         if (!game.save.handTracking) return;
-        if (role() === 'main') NADE.release(game, 'main');
-        else if (state.gripping) { state.gripping = false; game.offRelease(); }
+        game.autoHeld = false;
+        if (state.gripping) { state.gripping = false; game.gripUp(role()); }
       });
       return state;
     });
@@ -161,7 +155,7 @@ const SETTINGS = {
       const hand = t.el.components['hand-tracking-controls'];
       if (!hand || !hand.hasPoses || !hand.wristObject3D) return;
       // A-Frame reports the wrist in headset space, which is the same as inside the rig
-      const role = (t.side === 'left') === game.save.lefty ? game.rightEl : game.leftEl;
+      const role = game.roleEl(t.side);
       role.object3D.position.copy(hand.wristObject3D.position);
       // tip it back so a straight wrist aims the gun straight
       role.object3D.quaternion.copy(hand.wristObject3D.quaternion).multiply(tipBack);
