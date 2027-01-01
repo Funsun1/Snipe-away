@@ -4,6 +4,33 @@
 <meta charset="utf-8">
 <title>Snipe Away</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Share+Tech+Mono&display=swap">
+<script>
+// If something breaks, say what on the flat screen (a headset only shows black).
+(function () {
+  var seen = [];
+  function show(text) {
+    if (seen.length > 5 || seen.indexOf(text) > -1) return;
+    seen.push(text);
+    var draw = function () {
+      var box = document.getElementById('errorbox');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'errorbox';
+        box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:100000;background:#a01818;color:#fff;font:18px sans-serif;padding:12px;white-space:pre-wrap';
+        document.body.appendChild(box);
+      }
+      box.textContent = 'GAME ERROR - send a photo of this\n' + seen.join('\n');
+    };
+    if (document.body) draw(); else document.addEventListener('DOMContentLoaded', draw);
+  }
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window) { if (t.tagName === 'SCRIPT') show('Could not load ' + t.src); return; }
+    show(e.message + '  (' + String(e.filename).split('/').pop() + ' line ' + e.lineno + ')');
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { show(String(e.reason && e.reason.message || e.reason)); });
+})();
+</script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 <script src="audio.js"></script>
 <script src="weapon-fx.js"></script>
