@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snipe Away</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Share+Tech+Mono&display=swap">
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
 <script src="weapon-fx.js"></script>
 <script>
@@ -89,6 +90,86 @@ function paintGuy(model, shirt) {
   });
 }
 
+// ---------- Clean UI panels and materials ----------
+const HEAD = "'Roboto Condensed', 'Arial Narrow', sans-serif";
+const BODY = "'IBM Plex Sans', Arial, sans-serif";
+const MONO = "'Share Tech Mono', monospace";
+const UI = { bg: '#14171a', panel: '#1d2220', olive: '#8a9464', white: '#e9ebe4', grey: '#8f958e', blue: '#5b95d6', red: '#d2625a' };
+const redraws = [];   // run again once the fonts arrive
+
+function canvasTexture(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return { g: c.getContext('2d'), tex: t, w: w, h: h };
+}
+
+// a flat sign or button; call setAttribute('value', text) to change its words
+function panel(w, h, opts) {
+  const o = opts || {};
+  const cv = canvasTexture(Math.min(1024, Math.round(w * 320)), Math.min(1024, Math.round(h * 320)));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: cv.tex, transparent: !!o.clear, fog: false }));
+  let text = '';
+  const draw = () => {
+    const g = cv.g;
+    g.clearRect(0, 0, cv.w, cv.h);
+    if (!o.clear) {
+      g.fillStyle = UI.panel;
+      g.fillRect(0, 0, cv.w, cv.h);
+      g.strokeStyle = '#3b423a';
+      g.lineWidth = 6;
+      g.strokeRect(3, 3, cv.w - 6, cv.h - 6);
+      g.fillStyle = UI.olive;
+      g.fillRect(0, 0, o.button ? 10 : cv.w, o.button ? cv.h : 6);
+    }
+    const lines = String(text).split('\n');
+    const size = Math.min((cv.h - 16) / (lines.length * 1.25), o.size || 64);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    lines.forEach((line, i) => {
+      const font = line.includes('  K ') ? MONO : i === 0 ? HEAD : BODY;
+      g.font = (i === 0 ? 'bold ' : '') + size + 'px ' + font;
+      const wide = g.measureText(line).width;
+      if (wide > cv.w - 32) g.font = (i === 0 ? 'bold ' : '') + size * (cv.w - 32) / wide + 'px ' + font;
+      const y = cv.h / 2 + (i - (lines.length - 1) / 2) * size * 1.25;
+      if (o.clear) { g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillText(line, cv.w / 2 + 2, y + 2); }
+      g.fillStyle = i === 0 ? UI.white : '#c4c9bf';
+      g.fillText(i === 0 && o.button ? line.toUpperCase() : line, cv.w / 2, y);
+    });
+    cv.tex.needsUpdate = true;
+  };
+  redraws.push(draw);
+  return { mesh: mesh, setAttribute: (key, value) => { if (value !== text) { text = value; draw(); } } };
+}
+
+// small generated textures: no image downloads needed
+const textureCache = {};
+function surface(kind) {
+  if (textureCache[kind]) return textureCache[kind];
+  const cv = canvasTexture(256, 256), g = cv.g;
+  g.fillStyle = '#d6d6d6';
+  g.fillRect(0, 0, 256, 256);
+  const dot = (x, y, w, h, shade, alpha) => { g.fillStyle = `rgba(${shade},${shade},${shade},${alpha})`; g.fillRect(x, y, w, h); };
+  const r = n => Math.random() * n;
+  if (kind === 'concrete') {
+    for (let i = 0; i < 2600; i++) dot(r(256), r(256), 1 + r(2), 1 + r(2), Math.random() < 0.5 ? 60 : 255, 0.25);
+    for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(60,50,40,0.07)'; g.beginPath(); g.arc(r(256), r(256), 8 + r(30), 0, 7); g.fill(); }
+    dot(0, 0, 256, 2, 40, 0.5);
+    dot(0, 0, 2, 256, 40, 0.35);
+  } else if (kind === 'metal') {
+    for (let i = 0; i < 900; i++) dot(r(256), r(256), 10 + r(50), 1, Math.random() < 0.5 ? 80 : 255, 0.18);
+  } else {   // corrugated steel
+    for (let x = 0; x < 256; x += 32) { dot(x, 0, 10, 256, 255, 0.35); dot(x + 16, 0, 10, 256, 40, 0.35); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(120,70,30,0.18)'; g.fillRect(r(256), r(256), 2 + r(4), 6 + r(26)); }
+  }
+  cv.tex.wrapS = cv.tex.wrapT = THREE.RepeatWrapping;
+  return (textureCache[kind] = cv.tex);
+}
+
 // ---------- Rooftop map builder ----------
 // Everything static is merged into a few meshes so the Quest stays fast.
 function Batch() { this.pos = []; this.nor = []; this.col = []; }
@@ -103,7 +184,8 @@ Batch.prototype.add = function (geo, x, y, z, color, ry, rx, rz) {
   for (let i = 0; i < p.length; i += 3) {
     this.pos.push(p[i], p[i + 1], p[i + 2]);
     this.nor.push(n[i], n[i + 1], n[i + 2]);
-    this.col.push(c.r * shade, c.g * shade, c.b * shade);
+    const l = this.light ? this.light(p[i], p[i + 1], p[i + 2]) : [1, 1, 1];
+    this.col.push(c.r * shade * l[0], c.g * shade * l[1], c.b * shade * l[2]);
   }
 };
 Batch.prototype.mesh = function (material) {
@@ -111,6 +193,12 @@ Batch.prototype.mesh = function (material) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+  const uv = [], p = this.pos, n = this.nor;
+  for (let i = 0; i < p.length; i += 3) {
+    const ax = Math.abs(n[i]), ay = Math.abs(n[i + 1]);
+    uv.push((ax > 0.5 ? p[i + 2] : p[i]) / 2, (ay > 0.5 ? p[i + 2] : p[i + 1]) / 2);
+  }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return new THREE.Mesh(g, material);
 };
 
@@ -128,8 +216,7 @@ function buildHand(side) {
   };
   part(group, 0.08, 0.028, 0.08, 0, 0, 0, skin);                     // palm
   part(group, 0.062, 0.042, 0.04, 0, -0.004, 0.06, dark);            // wrist strap
-  part(group, 0.058, 0.046, 0.1, 0, -0.01, 0.125, skin);             // forearm
-  part(group, 0.072, 0.06, 0.14, 0, -0.016, 0.24, sleeve);
+  part(group, 0.058, 0.046, 0.09, 0, -0.01, 0.12, skin);             // wrist
   const joint = (parent, x, y, z) => {
     const j = new THREE.Group();
     j.position.set(x, y, z);
@@ -148,7 +235,8 @@ function buildHand(side) {
   thumb.rotation.y = side * 0.6;
   part(thumb, 0.02, 0.022, 0.056, 0, 0, -0.028, skin);
   const curl = (i, amount) => { fingers[i][0].rotation.x = -amount; fingers[i][1].rotation.x = -amount * 1.1; };
-  return { group: group, curl: curl, skin: skin, sleeve: sleeve };
+  const thumbCurl = amount => { thumb.rotation.x = -amount; };
+  return { group: group, curl: curl, thumb: thumbCurl, skin: skin, sleeve: sleeve };
 }
 
 function buildMap(scene, game) {
@@ -418,7 +506,7 @@ function buildMap(scene, game) {
     sign('SNIPE AWAY', '#8f2d22', '#f3e7c9', front, 10.5, z, 12, 4, ry);
   });
 
-  scene.add(lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
+  scene.add(lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: surface('concrete') })));
   scene.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   // cloudy evening sky
@@ -465,7 +553,13 @@ AFRAME.registerComponent('game', {
     const $ = id => document.getElementById(id);
     this.rig = $('rig');
     this.gun = $('gun');
-    this.hud = $('hud');
+    this.hud = panel(0.9, 0.22, { clear: true, size: 30 });
+    this.hud.mesh.position.set(0, -0.33, -1.2);
+    this.hud.mesh.material.depthTest = false;
+    this.hud.mesh.renderOrder = 10;
+    $('head').object3D.add(this.hud.mesh);
+    this.screens = [];
+    if (document.fonts) document.fonts.load("20px 'Roboto Condensed'").then(() => document.fonts.ready).then(() => redraws.forEach(d => d()));
     this.leftEl = $('left');
     this.rightEl = $('right');
     this.lens = $('lens').getObject3D('mesh');
@@ -510,13 +604,34 @@ AFRAME.registerComponent('game', {
     this.gun.object3D.add(right.group);
     left.group.rotation.x = -0.7;
     this.leftEl.object3D.add(left.group);
-    const pose = (hand, index, rest) => { hand.curl(0, index); [1, 2, 3].forEach(i => hand.curl(i, rest)); };
-    pose(right, 0.5, 1.3);
-    pose(left, 0.2, 0.35);
-    this.rightEl.addEventListener('triggerdown', () => right.curl(0, 1.1));
-    this.rightEl.addEventListener('triggerup', () => right.curl(0, 0.5));
-    this.leftEl.addEventListener('gripdown', () => pose(left, 1.2, 1.3));
-    this.leftEl.addEventListener('gripup', () => pose(left, 0.2, 0.35));
+    // left hand: grip = point, grip + trigger = fist, grip with thumb lifted = thumbs up
+    let grip = false, trigger = false;
+    const leftPose = () => {
+      left.curl(0, trigger ? 1.3 : 0.15);
+      [1, 2, 3].forEach(i => left.curl(i, grip ? 1.35 : 0.35));
+    };
+    const on = (el, name, fn) => el.addEventListener(name, fn);
+    on(this.leftEl, 'gripdown', () => { grip = true; leftPose(); });
+    on(this.leftEl, 'gripup', () => { grip = false; leftPose(); });
+    on(this.leftEl, 'triggerdown', () => { trigger = true; leftPose(); });
+    on(this.leftEl, 'triggerup', () => { trigger = false; leftPose(); });
+    on(this.leftEl, 'thumbsticktouchstart', () => left.thumb(0.8));
+    on(this.leftEl, 'thumbsticktouchend', () => left.thumb(0));
+    leftPose();
+    right.curl(0, 0.5);
+    [1, 2, 3].forEach(i => right.curl(i, 1.3));
+    on(this.rightEl, 'triggerdown', () => right.curl(0, 1.1));
+    on(this.rightEl, 'triggerup', () => right.curl(0, 0.5));
+
+    // upper arms and forearms, placed every frame
+    this.arms = [left, right].map((hand, i) => {
+      const limb = (top, bottom, mat) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(bottom, top, 1, 8), mat);
+        this.el.object3D.add(m);
+        return m;
+      };
+      return { hand: hand, side: i ? 1 : -1, upper: limb(0.06, 0.045, hand.sleeve), fore: limb(0.043, 0.031, hand.sleeve) };
+    });
 
     // screen on your left forearm
     const canvas = document.createElement('canvas');
@@ -531,6 +646,38 @@ AFRAME.registerComponent('game', {
     left.group.add(screen);
   },
 
+  armTick: function () {
+    const head = this.el.camera.getWorldPosition(new THREE.Vector3());
+    const look = this.el.camera.getWorldDirection(new THREE.Vector3());
+    look.y = 0;
+    look.normalize();
+    const side = new THREE.Vector3(-look.z, 0, look.x);
+    const up = new THREE.Vector3(0, 1, 0);
+    const place = (m, a, b) => {
+      const d = b.clone().sub(a), len = d.length();
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.scale.set(1, len, 1);
+      m.quaternion.setFromUnitVectors(up, d.normalize());
+    };
+    this.arms.forEach(arm => {
+      const shoulder = head.clone().addScaledVector(side, arm.side * 0.19).addScaledVector(look, -0.08);
+      shoulder.y -= 0.22;
+      arm.hand.group.updateWorldMatrix(true, false);
+      const wrist = arm.hand.group.localToWorld(new THREE.Vector3(0, -0.01, 0.16));
+      // two-bone bend: elbows point down and outward
+      const reach = wrist.clone().sub(shoulder);
+      const dist = Math.max(0.05, Math.min(reach.length(), 0.57));
+      reach.normalize();
+      const along = (0.3 * 0.3 - 0.28 * 0.28 + dist * dist) / (2 * dist);
+      const out = Math.sqrt(Math.max(0, 0.3 * 0.3 - along * along));
+      const pole = side.clone().multiplyScalar(arm.side * 0.7).addScaledVector(up, -1);
+      pole.addScaledVector(reach, -pole.dot(reach)).normalize();
+      const elbow = shoulder.clone().addScaledVector(reach, along).addScaledVector(pole, out);
+      place(arm.upper, shoulder, elbow);
+      place(arm.fore, elbow, wrist);
+    });
+  },
+
   level: function () { return 1 + Math.floor(this.save.xp / 100); },
 
   wrist: function () {
@@ -543,7 +690,7 @@ AFRAME.registerComponent('game', {
     g.fillStyle = me.hp > 50 ? '#3ddc55' : '#ff4136';
     g.fillRect(12, 40, 232 * Math.max(0, me.hp) / 100, 24);
     g.fillStyle = '#fff';
-    g.font = 'bold 24px sans-serif';
+    g.font = '24px ' + MONO;
     g.fillText('HP ' + Math.max(0, Math.round(me.hp)) + (this.save.armor ? '  + ARMOR' : ''), 12, 30);
     g.fillText('AMMO ' + (this.ammo || 0), 12, 98);
     g.fillText('KILL STREAK ' + me.streak, 12, 128);
@@ -554,6 +701,14 @@ AFRAME.registerComponent('game', {
     const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
     const f = this.el.camera ? this.el.camera.getWorldDirection(new THREE.Vector3()) : { x: 0, z: -1 };
     const heading = ((Math.round(Math.atan2(-f.x, -f.z) / (Math.PI / 4)) % 8) + 8) % 8 || 0;
+    g.fillStyle = '#222a20';
+    g.fillRect(190, 132, 56, 80);
+    const dot = (x, z, color) => { g.fillStyle = color; g.fillRect(216 + x * 1.7, 170 + z * 0.7, 5, 5); };
+    if (this.inArena) {
+      this.bots.forEach(b => { if (b.alive && b.team === 'blue') dot(b.el.object3D.position.x, b.el.object3D.position.z, UI.blue); });
+      dot(this.rig.object3D.position.x, this.rig.object3D.position.z, '#fff');
+    }
+    g.fillStyle = '#fff';
     g.fillText('TIME ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '   ' + dirs[heading], 12, 248);
     this.wristTex.needsUpdate = true;
   },
@@ -561,16 +716,60 @@ AFRAME.registerComponent('game', {
   // ---------- Hidden bunker: your spawn, shop and shooting range ----------
   buildLobby: function () {
     const L = LOBBY, b = new Batch(), glow = new Batch();
+    const wall = new Batch(), steel = new Batch(), metal = new Batch();
+    // baked light: warm pools under lamps, darker corners, cool glow by the screens
+    const light = (x, y, z) => {
+      const h = y - L.y;
+      let pool = 0;
+      for (let lz = 2; lz > -34; lz -= 6) [-3, 3].forEach(lx => { pool = Math.max(pool, 1 - Math.hypot(x - lx, z - lz) / 5); });
+      const corner = Math.min(1, (6.1 - Math.abs(x)) / 1.2 + 0.35) * Math.min(1, h / 0.9 + 0.55);
+      const v = (0.42 + 0.75 * pool) * (0.55 + 0.45 * Math.max(0, corner));
+      const cool = Math.max(0, 1 - Math.hypot(h - 3.3, z + 4.8) / 2.5) * 0.35;
+      return [v * 1.06, v, v * 0.9 + cool];
+    };
+    [b, wall, steel, metal].forEach(x => { x.light = light; });
+    const slab = (batch, x, y, z, w, h, d, c) => {   // subdivided so the light can vary across it
+      const n = v => Math.max(1, Math.min(80, Math.round(v / 0.6)));
+      batch.add(new THREE.BoxGeometry(w, h, d, n(w), n(h), n(d)), x, L.y + y, z, c);
+    };
+    const pipe = (x, y, z, r, len, c, along) => metal.add(new THREE.CylinderGeometry(r, r, len, 8), x, L.y + y, z, c, 0, along === 'z' ? Math.PI / 2 : 0, along === 'x' ? Math.PI / 2 : 0);
     const box = (x, y, z, w, h, d, c, ry, rx, rz) => b.add(new THREE.BoxGeometry(w, h, d), x, L.y + y, z, c, ry, rx, rz);
     const cyl = (x, y, z, r, h, c, rx, rz) => b.add(new THREE.CylinderGeometry(r, r, h, 8), x, L.y + y, z, c, 0, rx, rz);
     const lamp = (x, y, z, w, h, d, c) => glow.add(new THREE.BoxGeometry(w, h, d), x, L.y + y, z, c);
 
     // shell: room (z -5..5) and range hall (z -5..-35)
-    box(0, -0.1, -15, 12.4, 0.2, 40.4, '#55585c');
-    box(0, 4.1, -15, 12.4, 0.2, 40.4, '#3a3d42');
-    [-6.1, 6.1].forEach(x => box(x, 2, -15, 0.2, 4, 40.4, '#6b6f66'));
-    box(0, 2, 5.1, 12.4, 4, 0.2, '#5f635b');
-    box(0, 2, -35.1, 12.4, 4, 0.2, '#6a5a45');
+    slab(wall, 0, -0.1, -15, 12.4, 0.2, 40.4, '#6d6e6a');
+    slab(wall, 0, 4.1, -15, 12.4, 0.2, 40.4, '#4a4c4e');
+    [-6.1, 6.1].forEach(x => {
+      slab(wall, x, 2, 0, 0.2, 4, 10.4, '#9a9c94');
+      slab(steel, x, 2, -20, 0.2, 4, 30, '#77806c');
+    });
+    slab(wall, 0, 2, 5.1, 12.4, 4, 0.2, '#93958d');
+    slab(steel, 0, 2, -35.1, 12.4, 4, 0.2, '#8a7358');
+    [-1, 1].forEach(s => {
+      slab(wall, s * 5.94, 0.55, 0, 0.06, 1.1, 10, '#59624a');       // painted lower band
+      slab(metal, s * 5.9, 1.12, 0, 0.1, 0.06, 10, '#6f7478');       // trim and corner guards
+      slab(metal, s * 5.85, 2, -4.9, 0.3, 4, 0.3, '#5b5f63');        // pillars
+      slab(metal, s * 5.85, 2, 4.85, 0.3, 4, 0.3, '#5b5f63');
+      pipe(s * 5.8, 3.65, -15, 0.09, 40, s < 0 ? '#6a5246' : '#596066', 'z');
+      pipe(s * 5.86, 3.4, -15, 0.035, 40, '#33363a', 'z');           // conduit
+      slab(metal, s * 5.45, 3.82, 0, 0.5, 0.04, 10, '#777b7e');      // cable tray
+      [-0.12, 0, 0.12].forEach(o => pipe(s * 5.45 + o, 3.87, 0, 0.022, 10, '#1d1d1f', 'z'));
+      [-3.2, 3.2].forEach(z => {
+        slab(metal, s * 5.93, 3.05, z, 0.08, 0.35, 0.6, '#6f7478');  // vent grille
+        [-0.1, 0, 0.1].forEach(o => slab(b, s * 5.88, 3.05 + o, z, 0.02, 0.03, 0.52, '#1c1e20'));
+        slab(metal, s * 5.93, 2.65, z * 1.35, 0.08, 0.25, 0.25, '#868a82');   // junction box
+        pipe(s * 5.93, 3.0, z * 1.35, 0.018, 0.5, '#2b2d30');
+      });
+      // fire extinguisher and light switch
+      pipe(s * 5.8, 0.75, -4.4, 0.11, 0.55, '#a82a22');
+      pipe(s * 5.8, 1.08, -4.4, 0.04, 0.12, '#222', '');
+      slab(b, s * 5.93, 1.35, 4.2, 0.04, 0.18, 0.12, '#d6d3c6');
+    });
+    [-10, -18, -26].forEach(z => { slab(metal, 0, 3.86, z, 12, 0.24, 0.28, '#54585c'); [-5.9, 5.9].forEach(x => slab(metal, x, 2, z, 0.22, 4, 0.28, '#54585c')); });
+    [-1.8, 2.2].forEach(x => pipe(x, 3.8, -15, 0.13, 40, '#7c8084', 'z'));   // ducts
+    // security cameras
+    [[-5.6, 4.6], [5.6, -4.6]].forEach(([x, z]) => { slab(metal, x, 3.25, z, 0.22, 0.14, 0.32, '#c9c9c2'); pipe(x, 3.4, z, 0.025, 0.2, '#333'); lamp(x, 3.25, z - Math.sign(z) * 0.17, 0.05, 0.05, 0.02, '#ff3b30'); });
     box(0, 0.5, -5, 12, 1.0, 0.25, '#4a4d46');      // firing counter
     box(0, 1.03, -5, 12, 0.06, 0.45, '#8a6a41');
     [-4, 0, 4].forEach(x => box(x, 2, -5, 0.12, 4, 0.12, '#33363d'));
@@ -614,7 +813,27 @@ AFRAME.registerComponent('game', {
     [[-5.4, 3.6, 0.7], [5.4, 3.4, 0.6]].forEach(([x, z, n]) => { box(x, n / 2, z, n, n, n, '#8a6a41'); box(x, n, z, n + 0.04, 0.08, n + 0.04, '#5e4529'); });
 
     const root = this.el.object3D;
-    root.add(b.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    root.add(b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
+    [[wall, 'concrete'], [steel, 'corrugated'], [metal, 'metal']].forEach(([batch, kind]) =>
+      root.add(batch.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, map: surface(kind) }))));
+
+    // plaques and signs
+    const plate = (x, y, z, turn, w, h, text) => {
+      const p = panel(w, h);
+      p.mesh.position.set(x, L.y + y, z);
+      p.mesh.rotation.y = turn;
+      root.add(p.mesh);
+      p.setAttribute('value', text);
+    };
+    plate(1.5, 2.5, 4.93, Math.PI, 0.8, 0.24, 'EXIT  →');
+    plate(-5.88, 2.45, 4.2, Math.PI / 2, 0.7, 0.3, 'ROOM 01\nARMORY');
+    plate(5.88, 2.9, -4.2, -Math.PI / 2, 0.8, 0.35, 'CAUTION\nLive range');
+    plate(0, 0.75, -4.86, 0, 1.6, 0.32, 'FIRING LINE');
+
+    // monitors hanging over the firing line
+    this.screen(root, -3.05, L.y + 3.25, -4.8, 2.5, 1.15, 0, 'match');
+    this.screen(root, 0, L.y + 3.25, -4.8, 2.5, 1.15, 0, 'map');
+    this.screen(root, 3.05, L.y + 3.25, -4.8, 2.5, 1.15, 0, 'board');
     root.add(glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
 
     // wall clock showing real time
@@ -677,8 +896,9 @@ AFRAME.registerComponent('game', {
 
     // play, stats and customization (right wall)
     const side = make(this.el, 'entity', { position: `5.95 ${L.y} 0`, rotation: '0 -90 0' });
-    this.button(side, -2.3, 2.0, 0, 1.8, 0.55, 'PLAY PVE\n(vs bots)', () => this.start());
-    this.button(side, -2.3, 1.3, 0, 1.8, 0.55, 'PLAY PVP\n(next update)', () => this.say('PvP is coming in the next update'));
+    this.button(side, -2.3, 2.0, 0, 1.8, 0.55, 'Quick match\nFirst to 3 vs bots', () => this.startMatch(3));
+    this.button(side, -2.3, 1.3, 0, 1.8, 0.55, 'Classic\nFirst to 7 vs bots', () => this.startMatch(7));
+    this.button(side, -2.3, 0.65, 0, 1.8, 0.45, 'PvP\nNot built yet', () => this.say('PvP is not built yet'));
     this.board = this.button(side, 0.2, 2.1, 0, 2.8, 2.0, '', null, false, 38);
     this.custom = [
       this.button(side, 2.75, 2.75, 0, 1.9, 0.4, '', () => this.cycle('skin', SKINS.length)),
@@ -686,6 +906,87 @@ AFRAME.registerComponent('game', {
       this.button(side, 2.75, 1.75, 0, 1.9, 0.4, '', () => this.cycle('tone', TONES.length)),
       this.button(side, 2.75, 1.25, 0, 1.9, 0.4, '', () => this.cycle('sleeve', SLEEVES.length))
     ];
+  },
+
+  // a monitor with a deep bezel, bracket, side buttons and power light
+  screen: function (parent, x, y, z, w, h, turn, kind) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.y = turn;
+    const part = (pw, ph, pd, px, py, pz, color, glow) => {
+      const Mat = glow ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), new Mat({ color: color }));
+      m.position.set(px, py, pz);
+      group.add(m);
+    };
+    part(w + 0.1, h + 0.1, 0.08, 0, 0, -0.05, '#17191b');
+    part(0.16, 0.3, 0.12, 0, h / 2 + 0.16, -0.08, '#3c4044');
+    part(0.025, 0.025, 0.01, w / 2 - 0.08, -h / 2 - 0.025, -0.005, '#5dff7a', true);
+    [0, 1, 2].forEach(i => part(0.05, 0.015, 0.012, w / 2 - 0.22 - i * 0.07, -h / 2 - 0.028, -0.006, '#4a4e52'));
+    const cv = canvasTexture(640, Math.round(640 * h / w));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: cv.tex, fog: false }));
+    group.add(face);
+    parent.add(group);
+    const screen = { cv: cv, kind: kind };
+    this.screens.push(screen);
+    redraws.push(() => this.drawScreen(screen));
+  },
+
+  drawScreen: function (screen) {
+    const cv = screen.cv, g = cv.g, W = cv.w, H = cv.h, m = this.match;
+    const text = (t, x, y, size, color, font, align) => {
+      g.font = (font === MONO ? '' : 'bold ') + size + 'px ' + (font || HEAD);
+      g.fillStyle = color || UI.white;
+      g.textAlign = align || 'left';
+      g.textBaseline = 'middle';
+      g.fillText(t, x, y);
+    };
+    g.fillStyle = UI.bg;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#242b22';
+    g.fillRect(0, 0, W, 44);
+    const secs = this.playing ? Math.floor((performance.now() - this.roundStart) / 1000) : 0;
+    const clock = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+    const title = { match: 'MATCH STATUS', map: 'MAP / ROOFTOPS', board: 'LEADERBOARD' }[screen.kind];
+    text(title, 18, 23, 24, UI.olive);
+    text(this.playing ? 'LIVE MATCH' : m ? 'INTERMISSION' : 'STANDBY', W - 18, 23, 22, this.playing ? UI.red : UI.grey, HEAD, 'right');
+    if (screen.kind === 'match') {
+      text('TEAM BLUE', W * 0.25, 80, 30, UI.blue, HEAD, 'center');
+      text('TEAM RED', W * 0.75, 80, 30, UI.red, HEAD, 'center');
+      text(String(m ? m.blue : 0), W * 0.25, 145, 80, UI.white, MONO, 'center');
+      text(String(m ? m.red : 0), W * 0.75, 145, 80, UI.white, MONO, 'center');
+      text(clock, W / 2, 130, 38, UI.white, MONO, 'center');
+      text(m ? 'ROUND ' + m.round + '  /  FIRST TO ' + m.target : 'CHOOSE A MODE', W / 2, 205, 22, UI.grey, HEAD, 'center');
+      text(m ? this.bots.filter(b => b.alive && b.team === 'blue').length + (this.inArena ? 1 : 0) + ' ALIVE   VS   ' + this.bots.filter(b => b.alive && b.team === 'red').length + ' ALIVE'
+        : this.lastResult || 'NO MATCH PLAYED YET', W / 2, H - 28, 22, UI.white, BODY, 'center');
+    } else if (screen.kind === 'board') {
+      text('PLAYER', 24, 66, 18, UI.grey);
+      text('K', W - 130, 66, 18, UI.grey, HEAD, 'right');
+      text('D', W - 40, 66, 18, UI.grey, HEAD, 'right');
+      [this.me].concat(this.bots).sort((a, b) => b.kills - a.kills).slice(0, 7).forEach((p, i) => {
+        const y = 94 + i * 28;
+        if (p === this.me) { g.fillStyle = '#2d3428'; g.fillRect(12, y - 13, W - 24, 27); }
+        text(p.name, 24, y, 22, p.team === 'blue' ? UI.blue : UI.red, BODY);
+        text(String(p.kills), W - 130, y, 22, UI.white, MONO, 'right');
+        text(String(p.deaths), W - 40, y, 22, UI.white, MONO, 'right');
+      });
+    } else {
+      // top-down view built from the real cover positions
+      const sx = x => W / 2 + x * 8.5, sz = z => 44 + (H - 44) / 2 + z * 3.4;
+      g.strokeStyle = '#4b5446';
+      g.lineWidth = 2;
+      [1, -1].forEach(s => g.strokeRect(sx(-15), sz(s > 0 ? 2 : -52), 30 * 8.5, 50 * 3.4));
+      g.fillStyle = '#596052';
+      this.solids.forEach(o => g.fillRect(sx(o.x - o.w), sz(o.z - o.d), o.w * 17, o.d * 6.8));
+      this.bots.forEach(b => {
+        if (!b.alive || b.team !== 'blue') return;
+        g.fillStyle = UI.blue;
+        g.fillRect(sx(b.el.object3D.position.x) - 4, sz(b.el.object3D.position.z) - 4, 8, 8);
+      });
+      if (this.inArena) { g.fillStyle = '#ffffff'; g.fillRect(sx(this.rig.object3D.position.x) - 5, sz(this.rig.object3D.position.z) - 5, 10, 10); }
+      text('GRID ' + Math.round(this.rig.object3D.position.x || 0) + ' , ' + Math.round(this.rig.object3D.position.z || 0), 14, H - 18, 18, UI.grey, MONO);
+    }
+    cv.tex.needsUpdate = true;
   },
 
   // customization buttons
@@ -735,10 +1036,12 @@ AFRAME.registerComponent('game', {
   },
 
   button: function (parent, x, y, z, w, h, label, action, inMenu, wrap) {
-    const plane = make(parent, 'plane', { position: `${x} ${y} ${z}`, width: w, height: h, color: '#23314f', material: 'shader: flat' });
-    const text = make(plane, 'text', { value: label, align: 'center', width: w, 'wrap-count': wrap || 22, position: '0 0 0.01' });
-    if (action) this.buttons.push({ el: plane, action: action, inMenu: !!inMenu });
-    return text;
+    const p = panel(w, h, { button: !!action });
+    p.mesh.position.set(x, y, z);
+    parent.object3D.add(p.mesh);
+    p.setAttribute('value', label);
+    if (action) this.buttons.push({ mesh: p.mesh, action: action, inMenu: !!inMenu });
+    return p;
   },
 
   buildRoom: function () {
@@ -758,6 +1061,8 @@ AFRAME.registerComponent('game', {
       return room;
     };
     const room = shell(ROOM.z, 0, TEAM_SHIRT.blue);
+    this.screen(room.object3D, -3.3, 2.75, -3.8, 2.4, 0.95, 0, 'match');
+    this.screen(room.object3D, 3.3, 2.75, -3.8, 2.4, 0.95, 0, 'map');
     shell(-ROOM.z, 180, TEAM_SHIRT.red);
 
     this.button(make(room, 'entity', { position: '4.95 0 0', rotation: '0 -90 0' }), 0, 1.6, 0, 2.4, 0.6, 'BACK TO BUNKER', () => this.leave());
@@ -867,14 +1172,25 @@ AFRAME.registerComponent('game', {
   },
 
   leave: function () {
+    clearTimeout(this.nextRound);
+    this.match = null;
     if (this.inArena) { this.me.deaths++; this.me.streak = 0; }
     this.playing = false;
     this.goLobby('Back in your bunker');
   },
 
+  startMatch: function (target) {
+    clearTimeout(this.nextRound);
+    this.match = { target: target, blue: 0, red: 0, round: 0 };
+    this.playing = false;
+    this.start();
+  },
+
   start: function () {
     if (this.playing) { this.say('Round still going.\nWatch your team!'); return; }
     const now = performance.now();
+    if (!this.match) this.match = { target: 3, blue: 0, red: 0, round: 0 };
+    this.match.round++;
     this.playing = true;
     this.inArena = true;
     this.inLobby = false;
@@ -929,12 +1245,23 @@ AFRAME.registerComponent('game', {
     const blue = this.inArena || this.bots.some(b => b.team === 'blue' && b.alive);
     if (red && blue) return;
     this.playing = false;
-    if (blue) { this.save.wins++; }
-    if (blue) { this.save.coins += WIN_COINS; this.save.xp += 50; this.save.winStreak++; }
-    else this.save.winStreak = 0;
+    const m = this.match;
+    m[blue ? 'blue' : 'red']++;
+    if (blue) { this.save.coins += WIN_COINS; this.save.xp += 50; }
+    const score = 'BLUE ' + m.blue + '  -  ' + m.red + ' RED';
+    if (Math.max(m.blue, m.red) < m.target) {          // stay in the game
+      this.goRoom((blue ? 'Round won' : 'Round lost') + '\n' + score + '\nNext round in 5');
+      this.nextRound = setTimeout(() => this.start(), 5000);
+    } else {
+      const won = m.blue > m.red;
+      if (won) { this.save.wins++; this.save.winStreak++; this.save.coins += 200; }
+      else this.save.winStreak = 0;
+      this.lastResult = (won ? 'VICTORY  ' : 'DEFEAT  ') + score;
+      this.match = null;
+      this.goLobby('MATCH ' + (won ? 'WON' : 'LOST') + '\n' + score);
+    }
     this.store();
     this.refresh();
-    this.goLobby((blue ? 'BLUE' : 'RED') + ' TEAM WINS!\nPress PLAY PVE to go again');
   },
 
   // ---------- Weapons ----------
@@ -1091,10 +1418,10 @@ AFRAME.registerComponent('game', {
     o.getWorldPosition(this.ray.ray.origin);
     this.ray.ray.direction.set(0, 0, -1).transformDirection(o.matrixWorld);
     const list = this.buttons.filter(b => b.inMenu === this.menuOpen);
-    const hit = this.ray.intersectObjects(list.map(b => b.el.getObject3D('mesh')), false)[0];
+    const hit = this.ray.intersectObjects(list.map(b => b.mesh), false)[0];
     if (!hit) return false;
     this.click(600);
-    list.find(b => b.el.getObject3D('mesh') === hit.object).action();
+    list.find(b => b.mesh === hit.object).action();
     return true;
   },
 
@@ -1227,6 +1554,11 @@ AFRAME.registerComponent('game', {
 
     this.bulletTick(delta);
     this.fx.tick(delta);
+    this.armTick();
+    if (time - (this.lastScreens || 0) > 1000) {
+      this.lastScreens = time;
+      this.screens.forEach(sc => this.drawScreen(sc));
+    }
     if (time - (this.lastWrist || 0) > 500) {
       this.lastWrist = time;
       this.wrist();
@@ -1249,12 +1581,14 @@ AFRAME.registerComponent('game', {
     const xr = renderer.xr.enabled;
     const previous = renderer.getRenderTarget();
     this.gun.object3D.visible = false;
+    this.arms.forEach(a => { a.upper.visible = a.fore.visible = false; });
     renderer.xr.enabled = false;
     renderer.setRenderTarget(this.target);
     renderer.render(this.el.object3D, this.scopeCam);
     renderer.setRenderTarget(previous);
     renderer.xr.enabled = xr;
     this.gun.object3D.visible = true;
+    this.arms.forEach(a => { a.upper.visible = a.fore.visible = true; });
   }
 });
 </script>
@@ -1265,8 +1599,7 @@ AFRAME.registerComponent('game', {
   <a-entity light="type: directional; color: #ffd9b0; intensity: 1.8" position="-6 8 3"></a-entity>
 
   <a-entity id="rig">
-    <a-camera position="0 1.6 0" wasd-controls="enabled: false">
-      <a-text id="hud" position="0 -0.35 -1.2" align="center" width="1.2" color="#fff"></a-text>
+    <a-camera id="head" position="0 1.6 0" wasd-controls="enabled: false">
     </a-camera>
 
     <a-entity id="left" meta-touch-controls="hand: left; model: false">
