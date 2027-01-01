@@ -144,8 +144,8 @@ const HANDLING = {
 
   pouchNear: function () {
     const hip = this.el.camera.getWorldPosition(new THREE.Vector3());
-    hip.y -= 0.7;
-    return FPBODY.near(this, this.body.mags, 0.22) || this.handPos().distanceTo(hip) < 0.26;
+    hip.y = Math.max(hip.y - 0.7, this.rig.object3D.position.y + 0.15);   // still reachable crouched or prone
+    return FPBODY.near(this, this.body.mags, 0.24) || this.handPos().distanceTo(hip) < 0.28;
   },
 
   boltPoint: function () {
@@ -197,7 +197,7 @@ const HANDLING = {
       this.twoHand = true;   // steadying the front of the gun
       this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
       this.holdForend();
-    } else if (!this.act('grip')) FPBODY.grabStim(this);
+    } else FPBODY.grabStim(this);      // grip = stims only; mags and bolt are the trigger
   },
 
   // trigger on the free hand: light, then magazines and the action
