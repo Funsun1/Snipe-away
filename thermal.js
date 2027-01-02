@@ -3,7 +3,7 @@
 
 const THERMAL = {
   MODES: ['Red', 'Orange', 'White-hot', 'Black-hot'],
-  ZOOM: 3,
+  ZOOM: { thermal: 3, thermal2: 1 },        // the box thermal shows things life size
   // how warm things are, 0 to 1. Any object can set its own with object.userData.heat
   HEAT: { person: 0.9, body: 0.72, target: 0.55, grenade: 0.42, other: 0.26, tree: 0.12, sky: 0.02 },
 
@@ -148,7 +148,7 @@ const THERMAL = {
     if (!lit || this.odd) return;               // every other frame is plenty, and costs half as much
 
     const cam = game.scopeCam, fov = cam.fov;
-    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(OPTICS.FIELD / this.ZOOM));
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(OPTICS.FIELD / this.ZOOM[game.optic.id]));
     cam.updateProjectionMatrix();
     sight.getWorldPosition(cam.position);
     sight.getWorldQuaternion(cam.quaternion);

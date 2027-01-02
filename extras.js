@@ -33,6 +33,11 @@ const EXTRAS = {
   tick: function (game) {
     // only draw the new rooms and wall guns while you are in the bunker
     game.wing.visible = game.inLobby;
+    const fog = game.el.object3D.fog;
+    if (fog) {
+      if (game.inLobby && fog.near !== 400) { game.fogWas = [fog.near, fog.far]; fog.near = 400; fog.far = 900; }
+      else if (!game.inLobby && fog.near === 400 && game.fogWas) { fog.near = game.fogWas[0]; fog.far = game.fogWas[1]; }
+    }
     if (LOOK.outdoors) LOOK.outdoors.visible = !game.inLobby;
     game.lobbyGuns.forEach(g => { g.object3D.visible = game.inLobby; });
   }

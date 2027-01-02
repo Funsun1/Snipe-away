@@ -542,7 +542,7 @@ function arm(s, look, side, shoulder, elbow, wrist, dir, back, curl, lower) {
   const w = mid(elbow, wrist, 0.93), v = mid(elbow, wrist, 1.02);
   fore.tube([w, v], 0.037, KIT.webbing, { seg: 12, rows: 2 });
   s.cloth = 0;
-  gloveHand(fore, [0, 1, 2].map(i => wrist[i] + dir[i] * 0.055), dir, back, side, curl);
+  if (!look.noHands) gloveHand(fore, [0, 1, 2].map(i => wrist[i] + dir[i] * 0.055), dir, back, side, curl);
 }
 
 // head: balaclava, ballistic glasses, high-cut helmet with rails, mount and headset
@@ -561,6 +561,7 @@ function head(s, look) {
   s.skin((u, v) => { const a = (u * 2 - 1) * 1.08, n = Math.exp(-a * a / 0.012) * (1 - v) * 0.02, r = 1 - 0.1 * Math.abs(v - 0.5); return [Math.sin(a) * 0.088 * r, 1.688 + n + v * 0.042 * (1 - 0.35 * a * a * 0.6), 0.016 + Math.cos(a) * 0.1 * r]; }, 18, 4, KIT.lens, { from: [0, 1.7, 0] });
   s.skin((u, v) => { const a = (u * 2 - 1) * 1.12; return [Math.sin(a) * 0.09, 1.7285 - 0.009 * a * a + v * 0.007, 0.017 + Math.cos(a) * 0.101]; }, 18, 1, '#26282b', { from: [0, 1.7, 0] });
 
+  if (look.noHelmet) return;
   // helmet shell, cut high over the ears
   const H = [0.107, 0.126, 0.124], cy = 1.716, cz = -0.006;
   const rim = a => { const c = Math.cos(a); return 1.776 - 0.022 * Math.pow(Math.max(0, c), 1.3) - 0.066 * Math.pow(Math.max(0, -c), 0.9); };
@@ -569,6 +570,7 @@ function head(s, look) {
   s.skin((u, v) => { const p = shell(u * Math.PI * 2, v, 0.002 * Math.max(0, Math.cos(u * Math.PI * 12)) * Math.sin(v * Math.PI)); p.push(0.9 + 0.1 * noise3(u * 20, v * 8, 1)); return p; }, 30, 12, look.helmet, { wrap: true, from: [0, 1.74, 0] });
   s.cloth = 0;
   s.skin((u, v) => { const a = u * Math.PI * 2, p = shell(a, 0, [0.0, 0.004, 0.004, -0.014][Math.round(v * 3)]); p[1] += [-0.003, -0.004, 0.006, 0.004][Math.round(v * 3)]; return p; }, 30, 3, '#101112', { fixed: true, wrap: true, from: [0, 1.72, 0] });
+  if (look.bump) return;                 // a plain shell: no mount, rails or headset
   const stick = (a, t, out, fn) => { const p = shell(a, t, out), q = shell(a, t, out + 0.1); s.frame(p[0], p[1], p[2], Math.atan2(q[0] - p[0], q[2] - p[2]), -Math.asin(Math.max(-1, Math.min(1, (q[1] - p[1]) / 0.1))), fn); };
   stick(0, 0.3, 0.004, p => { p.slab(0, 0, 0, 0.05, 0.052, 0.012, KIT.plastic); p.slab(0, 0.004, 0.011, 0.03, 0.034, 0.016, '#2a2c30'); p.slab(0, -0.018, 0.014, 0.038, 0.012, 0.014, '#33363a'); p.rod([-0.018, 0.018, 0.012], [0.018, 0.018, 0.012], 0.004, '#3d4045'); });
   [-1, 1].forEach(k => {                                    // side rails with a light and bungees
@@ -940,6 +942,7 @@ const FPBODY = {
     dressTorso(top, look);
     frontPouches(top, look, 3);
     shoulderCaps(top, look);
+    gearPack(top, GEAR.worn(game.save, 'pack'));
     const mesh = top.mesh();
     mesh.userData.cloth = true;
     me.torso.add(mesh);
@@ -956,6 +959,7 @@ const FPBODY = {
     });
     me.chest.forEach((c, k) => c.group.position.set(SLOT_X[k], SLOT_Y - NECK, plateZ(SLOT_X[k], SLOT_Y) + (game.save.armor ? 0.062 : 0.05)));
     me.heavy = game.save.armor;
+    me.pack = GEAR.worn(game.save, 'pack');
     me.sleeve = game.save.sleeve;
   },
 
@@ -1157,7 +1161,7 @@ const FPBODY = {
   tick: function (game, time, delta) {
     const me = game.body;
     if (!me || !game.el.camera) return;
-    if (me.heavy !== game.save.armor || me.sleeve !== game.save.sleeve) FPBODY.dress(game);
+    if (me.heavy !== game.save.armor || me.sleeve !== game.save.sleeve || me.pack !== GEAR.worn(game.save, 'pack')) FPBODY.dress(game);
     if (me.gun !== FPBODY.carrying(game)) FPBODY.magazines(game);
     if (!me.legs.length) return;
     const dt = Math.min(delta, 50) / 1000;

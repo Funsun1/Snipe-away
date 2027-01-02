@@ -97,7 +97,7 @@ const HOLSTERS = {
     this.myHands[1].group.rotation.set(-0.7, 0, 0);
   },
 
-  offBusy: function () { return !!(this.holding || this.boltBy || this.bipodBy || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
+  offBusy: function () { return !!(this.holding || this.boltBy || this.bipodBy || (this.gearHeld && this.gearHeld.hand === 'off') || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
 
   // ---------- what you carry ----------
   savedLoadout: function () {
@@ -133,6 +133,7 @@ const HOLSTERS = {
 
   // full magazines for everything you carry (start of a round)
   refill: function () {
+    this.worn = null;                      // armor is whole again
     Object.values(this.loadout).forEach(i => { if (i !== null) this.freshGun(i); });
     if (this.gunOut) this.loadRounds(this.save.rifle);
     ['primary', 'sidearm'].forEach(slot => this.dropVisual(slot));
@@ -217,6 +218,7 @@ const HOLSTERS = {
     this.pull = this.locked ? TRAVEL : 0;
     if (this.extracted && !this.locked) { this.extracted = false; if (!this.chambered && this.magIn && this.ammo > 0) this.chambered = true; }
     this.keepRounds();
+    this.docked = false;
     this.gunOut = this.mainOn = false;
     this.carry = null;
     this.twoHand = false;
@@ -254,7 +256,7 @@ const HOLSTERS = {
     const a = 0.46, s = Math.sin(a) * m, c = Math.cos(a);       // across the back, butt by your shoulder, muzzle down
     basis.makeBasis(v(0, 0, -1), v(-c, s, 0), v(s, c, 0));
     const q = new THREE.Quaternion().setFromRotationMatrix(basis);
-    return { p: v(m * 0.01, -0.26, -0.205).sub(v(0, 0.03, -0.1).applyQuaternion(q)), q: q };
+    return { p: v(m * 0.01, -0.26, this.save.pack ? -0.34 : -0.205).sub(v(0, 0.03, -0.1).applyQuaternion(q)), q: q };
   },
 
   slotPose: function (slot, i) {
@@ -374,6 +376,7 @@ const HOLSTERS = {
     if (this.rack) this.rack.near(at).forEach(([reach, i]) => add(reach, () => this.takeFromRack(i, hand)));
     if (this.gunOut) {
       const r = RIFLES[this.save.rifle], gun = this.gun.object3D;
+      if (this.docked) add(far(ROOMS.nearGun(this), 0.17), () => ROOMS.take(this, hand));
       if (hand === 'main' && this.carry) add(far(gun.localToWorld(new THREE.Vector3().fromArray(r.hold)), 0.17), () => this.regrip());
       if (hand === 'off' && !this.twoHand && this.mainOn) {
         const spot = gun.localToWorld(r.pistol ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3(0, r.support[1] + 0.03, r.support[2] - 0.05));
@@ -408,9 +411,11 @@ const HOLSTERS = {
   gripDown: function (hand) {
     this.grips[hand] = true;
     if (this.menuOpen || this.spectating) return false;
+    if (ROOMS.grab(this, hand)) return true;
     if (hand === 'main') {
       if (this.held.main || (this.body.held && this.body.heldBy === 'main')) return false;
       if (this.gunOut && this.mainOn) {
+        if (!this.holdToCarry() && ROOMS.dock(this)) return true;
         const home = this.holsterReach(slotOf(this.save.rifle), 'main') < 1;
         if (this.holdToCarry()) this.sticky = false;         // from now on letting go puts it away
         else if (home) this.stow();
@@ -429,6 +434,8 @@ const HOLSTERS = {
     this.grips[hand] = false;
     if (NADE.release(this, hand)) return;
     if (FPBODY.release(this, hand)) return;
+    if (ROOMS.release(this, hand)) return;
+    if (hand === 'main' && this.holdToCarry() && ROOMS.dock(this)) return;
     if (hand === 'main') {
       if (!this.gunOut || !this.mainOn || this.sticky) return;
       if (this.twoHand) { this.passGun(); return; }

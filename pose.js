@@ -85,6 +85,7 @@ const POSE = {
       if (s) { el.object3D.position.copy(s.p); el.object3D.quaternion.copy(s.q); }
     });
     const main = this.rightEl.object3D, off = this.leftEl.object3D;
+    if (this.docked && this.gunOut) { this.settled = null; ROOMS.hold(this); return; }     // resting on the weapon stand
     if (this.carry) {                          // hanging from your front hand while the gun hand is free
       const q = off.quaternion.clone().multiply(this.carry.q), p = this.carry.p.clone().applyQuaternion(off.quaternion).add(off.position);
       const inv = main.quaternion.clone().invert();

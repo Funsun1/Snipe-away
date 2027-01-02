@@ -201,7 +201,7 @@ const MATCH = {
     this.phase = 'prep';
     this.playing = false;
     this.me.hp = 100;
-    this.stock = { frag: 2, flash: 2 };
+    this.stock = GEAR.grenades(this);
     this.medUsed = false;
     this.stimsUsed = 0;
     FPBODY.restock(this);

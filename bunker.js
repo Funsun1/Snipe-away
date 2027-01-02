@@ -6,9 +6,9 @@
 const WALK = [[-7.6, 7.6, -1.95, 4.6], [-8.5, -7.5, -0.7, 1.7], [7.5, 8.5, -0.7, 1.7], [-14.5, -8.4, -5.5, 4.6], [8.4, 14.5, -5.5, 4.6]];
 const DESKS = [-5.9, -3.2, 3.2, 5.9];
 const FURNITURE = [...DESKS.map(x => [x - 0.85, x + 0.85, 0.7, 1.7]),
-  [-14.5, -13.9, -5.5, 1.0],                       // parts bench
-  [-12.5, -10.3, -1.9, 0.9], [10.3, 12.5, -1.9, 0.9],     // the two middle tables
-  [13.8, 14.5, -4.0, 0.4]];                        // armor mannequins
+  [-14.5, -13.9, -5.5, 1.0],                       // parts wall
+  [-11.75, -11.05, -1.15, 0.15], [-11.75, -11.05, 1.05, 1.65],     // weapon stand and tool cart
+  [11.0, 11.8, -0.9, -0.1], [13.9, 14.5, -5.5, -3.7]];             // mannequins
 const openAt = (x, z) => WALK.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) && !FURNITURE.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
 const RANGE_END = -103;                            // the back wall: targets stand 100 m from the firing line
 
@@ -93,9 +93,8 @@ const BUNKER = {
     // tube lights high on the walls, as in the plan
     const tubeZ = (x, z, face) => { box(metal, x + face * 0.14, 3.35, z, 0.06, 0.14, 1.5, '#2b2e31'); lamp(x + face * 0.19, 3.35, z, 0.05, 0.08, 1.35); };
     const tubeX = (x, z, face) => { box(metal, x, 3.35, z + face * 0.14, 1.5, 0.14, 0.06, '#2b2e31'); lamp(x, 3.35, z + face * 0.19, 1.35, 0.08, 0.05); };
-    [-3.6, 3.7].forEach(z => { tubeZ(-15, z, 1); tubeZ(15, z, -1); tubeZ(-8, z, 1); tubeZ(8, z, -1); });
-    tubeZ(-15, 0, 1); tubeZ(15, 0, -1);
-    [-13, -10, 10, 13].forEach(x => tubeX(x, -6, 1));
+    [-3.6, 3.7].forEach(z => { tubeZ(-8, z, 1); tubeZ(8, z, -1); });
+    tubeZ(15, 3.7, -1);
     [-6, -3.2, 3.2, 6].forEach(x => tubeX(x, 5, -1));
     for (let z = -6; z > -100; z -= 8) [-1, 1].forEach(k => tubeZ(k * 8, z, -k));
     for (let z = -6; z > -100; z -= 8) [-5, 5].forEach(x => { box(metal, x, 3.96, z, 1.6, 0.08, 0.4, '#222528'); lamp(x, 3.91, z, 1.45, 0.03, 0.3); });
@@ -201,109 +200,7 @@ const BUNKER = {
     lamp(0, 4.35, 7.6, 1.2, 0.08, 0.1);
     sign(0, 2.95, 4.86, Math.PI, 1.6, 0.36, 'ENTRANCE');
 
-    // ---- weapon modification: rifles on the far wall, sidearms on the near one ----
-    game.shopText = [];
-    let n = 0;
-    RIFLES.forEach((r, i) => {
-      if (r.pistol) return;
-      const x = -13.4 + (n % 3) * 1.9, y = n < 3 ? 2.62 : 1.62;
-      n++;
-      box(metal, x, y, -5.86, 1.75, 0.42, 0.04, '#30343a');
-      model(r, x - 0.3, y, -5.74, '0 0 0');
-      game.shopText[i] = button(x, y - 0.4, -5.84, 0, 1.3, 0.3, '', () => game.buy(i));
-    });
-    game.custom = [];
-    game.custom[1] = button(-9.6, 1.22, -5.84, 0, 1.3, 0.3, '', () => game.cycle('ammoType', AMMO.length));
-    let p = 0;
-    RIFLES.forEach((r, i) => {
-      if (!r.pistol) return;
-      const x = -13.2 + p++ * 1.75;
-      box(metal, x, 1.9, 4.85, 1.35, 0.75, 0.05, '#3a3f4a');
-      model(r, x + 0.07, 1.95, 4.76, '0 180 0', 2.2);
-      game.shopText[i] = button(x, 1.3, 4.84, Math.PI, 1.4, 0.42, '', () => game.buy(i));
-    });
-    sign(-11.45, 2.62, 4.84, Math.PI, 2.2, 0.35, 'SIDEARMS');
-    sign(-11.5, 3.74, -5.84, 0, 3.4, 0.45, 'WEAPON MODIFICATION AREA');
-
-    // the parts bench along the outer wall (built where attach.js puts it, then moved into place)
-    const bench = new THREE.Group();
-    bench.position.set(-3, 0, -11);
-    root.add(bench);
-    game.toolRack = bench;
-    ATTACH.bench(game, bench, (x, y, z, turn, w, h, text) => {
-      const s = panel(w, h);
-      s.mesh.position.set(x, Y + y, z);
-      s.mesh.rotation.y = turn;
-      bench.add(s.mesh);
-      s.setAttribute('value', text);
-    });
-    box(flat, -14.4, 0.93, -2.0, 0.85, 0.09, 5.4, '#8a6a41');
-    [-4.6, -2.0, 0.6].forEach(z => [-14.72, -14.08].forEach(x => box(metal, x, 0.45, z, 0.09, 0.9, 0.09, '#53585c')));
-    box(flat, -14.86, 1.85, -2.0, 0.04, 1.0, 5.2, '#4d4533');
-    for (let i = 0; i < 15; i++) {
-      const z = -4.4 + i * 0.34;
-      box(metal, -14.81, 1.9, z, 0.035, 0.32 + (i % 3) * 0.08, 0.035, '#b9bec2');
-      box(flat, -14.8, 1.68, z, 0.05, 0.16, 0.055, i % 2 ? '#b23a30' : '#1d1e20');
-    }
-    game.custom[0] = button(-14.82, 3.02, -3.2, Math.PI / 2, 1.5, 0.4, '', () => game.cycle('skin', SKINS.length));
-    button(-14.82, 3.02, -1.4, Math.PI / 2, 1.5, 0.4, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); game.remag(); SFX.ratchet(game); });
-    sign(-14.82, 2.75, 1.9, Math.PI / 2, 2.6, 0.55, 'Hold your gun, put a part on it with your free hand,\nthen tighten it: tool on the screws, pull the trigger');
-
-    // the middle table, with field-stripped guns laid out on a mat
-    const table = x => {
-      box(flat, x, 0.9, -0.5, 1.8, 0.1, 2.4, '#33363a');
-      box(flat, x, 0.955, -0.5, 1.55, 0.012, 2.15, '#22252a');
-      [-0.78, 0.78].forEach(o => [-1.05, 1.05].forEach(q => box(metal, x + o, 0.43, -0.5 + q, 0.1, 0.86, 0.1, '#222528')));
-      box(metal, x, 0.3, -0.5, 1.6, 0.05, 2.2, '#2b2e31');
-    };
-    table(-11.4);
-    [[-11.8, -1.25, 0.05], [-11.15, -0.55, -0.08], [-11.7, 0.15, 0.1]].forEach(([x, z, t]) => {
-      box(metal, x, 0.99, z, 0.66, 0.05, 0.07, '#17181a', t);                     // receiver
-      box(metal, x + 0.47, 0.99, z, 0.3, 0.025, 0.025, '#2b2d30', t);             // barrel
-      box(flat, x - 0.38, 0.99, z + 0.02, 0.2, 0.045, 0.11, '#5a4a33', t);        // stock
-      box(metal, x - 0.04, 0.99, z + 0.09, 0.07, 0.045, 0.12, '#17181a', t);      // magazine
-      for (let i = 0; i < 6; i++) cyl(flat, x + 0.22 + i * 0.03, 0.975, z + 0.2, 0.008, 0.09, '#c9a14a', Math.PI / 2);
-    });
-    // red tool chest and crates in the corners
-    box(flat, -14.4, 0.55, 3.6, 0.6, 1.1, 1.0, '#8c2f26');
-    [0.3, 0.55, 0.8].forEach(y => box(flat, -14.09, y, 3.6, 0.02, 0.025, 0.8, '#c9ccd0'));
-    box(flat, -9.0, 0.35, -5.4, 0.7, 0.7, 0.7, '#6a5a3c');
-
-    // ---- armor: shelves of vests and helmets, a table of kit, mannequins ----
-    table(11.4);
-    const vest = (x, y, z, c) => {
-      box(flat, x, y, z, 0.3, 0.34, 0.13, c);
-      [-0.09, 0.09].forEach(o => box(flat, x + o, y + 0.21, z, 0.07, 0.1, 0.1, c));
-      [-0.08, 0.02, 0.1].forEach(o => box(flat, x + o, y - 0.07, z + 0.085, 0.07, 0.12, 0.04, '#23261f'));
-    };
-    const helmet = (x, y, z, c) => {
-      flat.add(new THREE.SphereGeometry(0.14, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), x, Y + y, z, c);
-      box(flat, x, y, z, 0.28, 0.025, 0.28, '#23261f');
-    };
-    for (let i = 0; i < 8; i++) vest(10.95 + (i % 2) * 0.9, 1.14, -1.35 + Math.floor(i / 2) * 0.57, i % 3 ? '#3d4430' : '#2d3033');
-    [1.75, 2.55].forEach(y => box(metal, 11.5, y - 0.24, -5.68, 6.4, 0.05, 0.4, '#3f4240'));
-    [9.2, 10.35, 11.5, 12.65, 13.8].forEach((x, i) => { helmet(x, 2.4, -5.68, i % 2 ? '#3d4430' : '#2d3033'); if (i !== 2) vest(x, 1.76, -5.7, i % 2 ? '#2d3033' : '#3d4430'); });
-    [8.25, 10, 13, 14.75].forEach(x => box(metal, x, 1.4, -5.68, 0.07, 2.8, 0.4, '#2e3032'));
-    game.armorText = button(11.5, 1.75, -5.45, 0, 1.25, 0.34, '', () => game.buyArmor());
-    sign(11.5, 3.74, -5.84, 0, 2.4, 0.45, 'ARMOR AREA');
-    game.stands = [];
-    [[-3.0, false], [-0.6, true]].forEach(([z, red]) => {
-      box(metal, 14.35, 0.03, z, 0.7, 0.06, 0.7, '#3f4346');
-      const stand = make(game.el, 'entity', { position: `14.35 ${Y + 0.06} ${z}`, rotation: '0 -90 0' });
-      stand.object3D.add(makeSoldier(1, null, red, '#8b8a82', 'stand'));
-      game.stands.push(stand);
-    });
-    for (let i = 0; i < 4; i++) {                                                  // lockers
-      const z = 1.2 + i * 0.9;
-      box(metal, 14.6, 1.1, z, 0.55, 2.2, 0.84, '#56606a');
-      box(flat, 14.31, 1.2, z + 0.26, 0.02, 0.2, 0.04, '#d0d3d6');
-      [1.75, 1.85, 1.95].forEach(y => box(flat, 14.31, y, z - 0.1, 0.02, 0.03, 0.4, '#24282c'));
-    }
-    game.custom[2] = button(9.9, 2.15, 4.84, Math.PI, 1.5, 0.34, '', () => game.cycle('tone', TONES.length));
-    game.custom[3] = button(11.6, 2.15, 4.84, Math.PI, 1.5, 0.34, '', () => game.cycle('sleeve', SLEEVES.length));
-    game.gloveText = button(9.9, 1.7, 4.84, Math.PI, 1.5, 0.34, '', () => { game.save.glove = (game.save.glove + 1) % GLOVES.length; EXTRAS.look(game); });
-    game.cutText = button(11.6, 1.7, 4.84, Math.PI, 1.5, 0.34, '', () => { game.save.fingerless = !game.save.fingerless; EXTRAS.look(game); });
-    sign(10.75, 2.62, 4.84, Math.PI, 2, 0.35, 'UNIFORM');
+    ROOMS.build(game, { box: box, cyl: cyl, sign: sign, button: button, model: model, flat: flat, metal: metal, glow: glow, root: root });
 
     // merge it all into a few meshes. No outdoor haze in here, or the far targets would fade away
     const mesh = (batch, map) => root.add(batch.mesh(new THREE.MeshBasicMaterial(map ? { vertexColors: true, map: surface(map), fog: false } : { vertexColors: true, fog: false })));

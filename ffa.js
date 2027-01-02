@@ -103,7 +103,7 @@ const FFA = {
     RAGDOLL.warm(this.bots);
     this.me.hp = 100;
     this.me.alive = true;
-    this.stock = { frag: 2, flash: 2 };
+    this.stock = GEAR.grenades(this);
     this.medUsed = false;
     this.stimsUsed = 0;
     FPBODY.restock(this);
