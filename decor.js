@@ -369,7 +369,7 @@ const DECOR = {
   setup: function (game) {
     game.clockHands = [];
     game.beacons = [];
-    game.bunkerDecor = DECOR.bunker(game);
+    game.bunkerDecor = new THREE.Group();      // the bunker dresses itself now (bunker.js)
     DECOR.roof(game);
   },
 

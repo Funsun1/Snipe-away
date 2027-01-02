@@ -470,7 +470,7 @@ const ATTACH = {
     if (game.tool) {
       const t = game.tool;
       game.tool = null;
-      game.wing.add(t.mesh);
+      game.toolRack.add(t.mesh);
       t.mesh.position.copy(t.home);
       t.mesh.rotation.set(0, 0, 0);
     }
