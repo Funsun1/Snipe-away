@@ -191,6 +191,7 @@ const FFA = {
       const p = this.camGhost().group.position;
       this.camDeath(victim, killer, hit || this.hitFrom(killer, p), null);
       this.ffaSpectate(killer);
+      this.camMine = performance.now() + 250;
     }
     else {
       hit = hit || this.hitFrom(killer, victim.el.object3D.position);
@@ -210,7 +211,8 @@ const FFA = {
     this.lastResult = (winner === this.me ? 'YOU WIN THE ROUND' : winner.name.toUpperCase() + ' WINS THE ROUND') + ' - last one standing';
     if (winner === this.me) { this.save.coins += WIN_COINS; this.save.xp += 50; }
     // a moment to see it happen, then the replay
-    this.camAt = performance.now() + 900;
+    this.camAt = performance.now() + 350;
+    this.camMine = 0;
     this.overUntil = Infinity;
     this.winner = winner;
     if (winner.wins >= FFA_ROUNDS) {
@@ -359,7 +361,8 @@ const FFA = {
     const to = at.clone().setY(at.y - drop);
     if (!shot.hit) to.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(2.2));
     const dir = to.clone().sub(from).normalize();
-    this.camShot(from, to);
+    this.shotPath = [from, to];          // their rounds land at once, so this line is the whole flight
+    this.shotSpeed = 700;
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from.clone().lerp(to, 0.08), to]), new THREE.LineBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.8 }));
     this.el.object3D.add(line);
     (this.botTracers = this.botTracers || []).push({ line: line, life: 0.09 });
@@ -372,9 +375,11 @@ const FFA = {
     }
     if (!shot.hit) {                  // a near miss still tells them where it came from
       if (foe !== this.me) BOTS.attacked(foe, from, performance.now());
+      this.shotPath = null;
       return;
     }
     this.damage(foe, b, shot.damage, shot.part === 'head', { point: to, dir: dir });
+    this.shotPath = null;
   },
 
   tracerTick: function (dt) {
@@ -392,6 +397,7 @@ const FFA = {
     const dt = Math.min(delta, 50) / 1000, now = performance.now();
     WOODS.tick(this, dt);
     if (this.replay) { this.camTick(dt); return; }
+    if (this.camMine && now > this.camMine) { this.camMine = 0; if (this.playing && this.camStart()) return; }
     if (this.spectating) this.ffaCamera(dt);
     this.outLabel();
     if (this.phase === 'over' && this.camAt && now > this.camAt) {

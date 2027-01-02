@@ -1,5 +1,5 @@
-// Weapon attachments and the workbench: optics, muzzle devices, lasers, lights, grips, wraps,
-// hand tools, screws, and what each part does to the gun.
+// Weapon attachments: optics, muzzle devices, barrels, lasers, lights, grips, wraps, what each part does to
+// the gun and what level unlocks it. They are picked on the armory screen (rooms.js).
 // Parts are built pointing down -z, the same way as your rifle.
 
 const PARTS = [
@@ -22,8 +22,15 @@ const PARTS = [
   { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: 7 },
   { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: 7 },
   { id: 'thermal', slot: 'optic', name: 'Thermal sight' },
-  { id: 'thermal2', slot: 'optic', name: 'Box thermal' }
+  { id: 'thermal2', slot: 'optic', name: 'Box thermal' },
+  { id: 'longbar', slot: 'barrel', name: 'Long barrel', speed: 1.1, kick: 0.95 },
+  { id: 'heavybar', slot: 'barrel', name: 'Heavy barrel', kick: 0.85 },
+  { id: 'griprub', slot: 'pgrip', name: 'Rubber grip', kick: 0.94 },
+  { id: 'griptape', slot: 'pgrip', name: 'Tape wrap', kick: 0.96 }
 ];
+// level that unlocks each part (1 if not listed)
+const PART_LEVEL = { kobra: 2, okp: 2, thermal2: 4, thermal: 5, brake: 2, suppressor: 3, comp: 4, glaser: 2, bipod: 2, mag40: 3, stockp: 3, heavybar: 2, longbar: 3 };
+const BARREL_EXTRA = 0.12;      // what a long barrel adds, in metres
 const partOf = id => PARTS.find(p => p.id === id);
 
 // measured on each model so parts sit flush, same order as RIFLES (the pistols take less, see PISTOL_OPTIC)
@@ -75,7 +82,26 @@ const ATTACH = {
       [-1, 1].forEach(k => [-len * 0.3, len * 0.3].forEach(z => tube(0.0032, 0.004, steel, k * ((w || 0.032) / 2 + 0.001), 0.003, z, 8).rotation.set(0, 0, Math.PI / 2)));
     };
 
-    if (id === 'thermal') {                       // tan thermal weapon sight: guarded lens, battery box, rubber eyecup
+    if (id === 'longbar') {                       // carries the bore on past the muzzle
+      tube(0.0115, BARREL_EXTRA + 0.02, black, 0, 0, -BARREL_EXTRA / 2 + 0.01);
+      tube(0.015, 0.018, dark, 0, 0, -BARREL_EXTRA + 0.009);
+      tube(0.0145, 0.022, steel, 0, 0, 0);
+    } else if (id === 'heavybar') {               // thick fluted sleeve over the front of the barrel
+      tube(0.0165, 0.17, dark, 0, 0, 0.095);
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; box(0.0035, 0.0035, 0.14, black, Math.cos(a) * 0.0162, Math.sin(a) * 0.0162, 0.095); }
+      [0.012, 0.178].forEach(z => tube(0.0185, 0.012, black, 0, 0, z));
+    } else if (id === 'griprub' || id === 'griptape') {
+      const m = id === 'griprub' ? black : M.tan;
+      const wrap = new THREE.Group();
+      wrap.rotation.x = -0.3;
+      for (let k = 0; k < 7; k++) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.035, id === 'griprub' ? 0.0075 : 0.009, 0.037), m);
+        band.position.y = 0.028 - k * 0.0095;
+        if (id === 'griptape') band.rotation.x = 0.12;
+        wrap.add(band);
+      }
+      g.add(wrap);
+    } else if (id === 'thermal') {                       // tan thermal weapon sight: guarded lens, battery box, rubber eyecup
       const sand = M.sand, y = 0.045;
       const ring = (r, t, m, z) => add(new THREE.TorusGeometry(r, t, 10, 32), m, 0, y, z);
       clamp(0.1, 0.036);
@@ -245,6 +271,8 @@ const ATTACH = {
 
   // where a slot sits on a gun, or null if that gun can't take it
   mount: function (i, slot) {
+    if (slot === 'barrel') return [0, RIFLES[i].muzzle[1], RIFLES[i].muzzle[2]];
+    if (slot === 'pgrip') return RIFLES[i].hold;
     const r = RIFLES[i];
     if (slot === 'muzzle') return [0, r.muzzle[1], r.muzzle[2] + (r.device || 0)];      // takes the place of the factory device
     if (!r.pistol) return RIFLE_MOUNTS[i][slot] || null;
@@ -274,7 +302,8 @@ const ATTACH = {
       mesh.userData.id = part.id;
       mesh.position.fromArray(ATTACH.mount(i, slot));
       if (slot === 'optic') mesh.add(OPTICS.reticle(part.id));
-      if (r.pistol) mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
+      if (r.pistol && slot !== 'pgrip') mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
+      if (slot === 'pgrip') mesh.scale.x = r.half / 0.016;
       mesh.userData.slot = slot;
       ATTACH.screws(mesh, part, 1);
       game.mods.add(mesh);
@@ -301,7 +330,10 @@ const ATTACH = {
       eye.position.set(0, at[1] + OPTICS.WINDOWS[optic.id].y * k, at[2] + (OPTICS.WINDOWS[optic.id].eye || 0));
     } else eye.position.fromArray(r.eye);
     const muzzle = ATTACH.on(game, 'muzzle');
-    const tip = muzzle ? ATTACH.mount(i, 'muzzle') : r.muzzle.slice();
+    const tip = muzzle ? ATTACH.mount(i, 'muzzle').slice() : r.muzzle.slice();
+    const barrel = ATTACH.on(game, 'barrel'), ext = barrel && barrel.id === 'longbar' ? BARREL_EXTRA * (r.pistol ? 0.65 : 1) : 0;
+    tip[2] -= ext;
+    game.mods.children.forEach(m => { if (m.userData.slot === 'muzzle') m.position.z -= ext; });
     if (muzzle) tip[2] -= (muzzle.id === 'suppressor' ? 0.17 : 0.075) * (r.pistol ? 0.65 : 1);
     game.fx.muzzle.fromArray(tip);
     game.fx.flash.position.fromArray(tip);
@@ -333,43 +365,23 @@ const ATTACH = {
     });
   },
 
-  // ---------- the workbench ----------
-  bench: function (game, wing, sign) {
-    const Y = LOBBY.y;
-    game.bench = PARTS.map((part, k) => {
-      const mesh = ATTACH.build(part.id);
-      const z = 7.02 + k * 0.232;
-      mesh.position.set(-11.15, Y + (part.id === 'foregrip' ? 1.075 : part.slot === 'optic' ? 0.978 : 1.0), z);
-      if (part.slot === 'muzzle') { mesh.rotation.y = Math.PI / 2; mesh.position.x -= 0.07; }
-      mesh.scale.setScalar(1.5);        // shown a bit large so they are easy to pick out
-      wing.add(mesh);
-      sign(-10.955, k % 2 ? 0.72 : 0.83, z, Math.PI / 2, 0.31, 0.1, part.name);
-      return { part: part, mesh: mesh };
-    });
-    // a drill and a screwdriver lying on the bench
-    game.tools = [['drill', 11.5], ['driver', 11.75]].map(([kind, z], k) => {
-      const mesh = ATTACH.tool(kind);
-      const home = new THREE.Vector3(-11.25, Y + (kind === 'drill' ? 1.085 : 0.995), 6.75 - k * 0.22);
-      mesh.position.copy(home);
-      wing.add(mesh);
-      return { kind: kind, mesh: mesh, home: home };
-    });
-    // drawers, a task lamp and parts bins
-    const s = new Sculpt();
-    const box = (x, y, z, w, h, d, c) => s.box(x, Y + y, z, w, h, d, c);
-    [7.65, 9.1, 10.55].forEach(z => {
-      box(-11.5, 0.62, z, 0.55, 0.5, 1.25, '#5d6a55');
-      [0.78, 0.62, 0.46].forEach(y => { box(-11.215, y, z, 0.02, 0.13, 1.18, '#6d7b63'); box(-11.19, y + 0.02, z, 0.025, 0.02, 0.3, '#c3c7ca'); });
-    });
-    for (let i = 0; i < 9; i++) {
-      box(-11.72, 1.05, 7.3 + i * 0.46, 0.18, 0.13, 0.36, i % 3 === 0 ? '#8a3b32' : i % 3 === 1 ? '#33566f' : '#8a7a3a');
-      box(-11.625, 1.07, 7.3 + i * 0.46, 0.012, 0.035, 0.16, '#e4e0d2');
-    }
-    box(-11.75, 2.62, 9.1, 0.2, 0.07, 2.6, '#2b2e31');
-    box(-11.7, 2.575, 9.1, 0.1, 0.02, 2.5, '#fff4d0');
-    const mesh = s.mesh();
-    mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#1c1a17' });
-    wing.add(mesh, DECOR.pools([[-11.25, Y + 0.982, 9.1, 1.2, 3.8, '#5a4a2a', -Math.PI / 2], [-11.86, Y + 1.9, 9.1, 3.4, 1.6, '#4a3c20', 0, Math.PI / 2]], 0.5));
+  // ---------- choosing parts (the armory screen) ----------
+  unlocked: function (game, part) { return game.level() >= (PART_LEVEL[part.id] || 1) || (game.save.partsOwned || []).includes(part.id); },
+
+  // put a part in a slot of the gun you have equipped, or empty the slot (id = null)
+  set: function (game, slot, id) {
+    const i = game.save.rifle, mods = game.save.mods[i] = game.save.mods[i] || {};
+    if (id) {
+      const part = partOf(id);
+      if (!ATTACH.allowed(i, part) || !ATTACH.unlocked(game, part)) { game.deny(); return false; }
+      mods[slot] = id;
+    } else delete mods[slot];
+    game.store();
+    ATTACH.fit(game);
+    game.dropVisual(slotOf(i));
+    if (slot === 'mag') game.remag();
+    SFX.ratchet(game);
+    return true;
   },
 
   tool: function (kind) {
@@ -412,8 +424,8 @@ const ATTACH = {
     [beam, dot, spot, cone].forEach(o => { o.visible = false; game.el.object3D.add(o); });
     game.beamFx = { beam: beam, dot: dot, spot: spot, cone: cone };
     game.devicesOn = true;
-    game.tool = null;
-    game.pending = null;
+    // parts already on your guns stay yours, whatever your level
+    if (!game.save.partsOwned) game.save.partsOwned = [].concat(...Object.values(game.save.mods || {}).map(m => Object.values(m)));
     ATTACH.fit(game);
   },
 
@@ -425,119 +437,8 @@ const ATTACH = {
     SFX.click(game, 700);
   },
 
-  // ---------- picking things up with your free hand ----------
-  grab: function (game) {
-    if (!game.inLobby) return false;
-    const hand = game.handPos(), me = game.rig.object3D.position;
-    const near = (o, d) => hand.distanceTo(o.getWorldPosition(new THREE.Vector3())) < d;
-    const tool = game.tools.find(t => near(t.mesh, 0.16));
-    if (tool) {
-      game.tool = tool;
-      game.leftEl.object3D.add(tool.mesh);
-      tool.mesh.position.set(0, tool.kind === 'drill' ? 0.05 : 0, tool.kind === 'drill' ? -0.02 : -0.05);
-      tool.mesh.rotation.set(0, 0, 0);
-      SFX.click(game, 600);
-      return true;
-    }
-    const found = game.bench.find(b => near(b.mesh, 0.14));
-    let id = found && found.part.id;
-    if (!id && me.x < -8.5 && game.gunOut) {                // at the bench you can also take parts off your gun
-      if (game.pending && near(game.pending.mesh, 0.1)) { id = game.pending.part.id; ATTACH.drop(game); }
-      const on = !id && game.mods.children.find(m => m.userData.slot && near(m, 0.09));
-      if (on) {
-        id = on.userData.id;
-        delete game.save.mods[game.save.rifle][on.userData.slot];
-        game.store();
-        ATTACH.fit(game);
-        if (partOf(id).slot === 'mag') game.remag();
-        SFX.ratchet(game);
-      }
-    }
-    if (!id) return false;
-    game.carried = { id: id, mesh: ATTACH.build(id) };
-    game.leftEl.object3D.add(game.carried.mesh);
-    SFX.click(game, 800);
-    return true;
-  },
-
-  drop: function (game) {
-    if (!game.pending) return;
-    game.pending.mesh.parent.remove(game.pending.mesh);
-    game.pending = null;
-  },
-
-  release: function (game) {
-    if (game.tool) {
-      const t = game.tool;
-      game.tool = null;
-      game.toolRack.add(t.mesh);
-      t.mesh.position.copy(t.home);
-      t.mesh.rotation.set(0, 0, 0);
-    }
-    const carried = game.carried;
-    if (!carried) return;
-    game.carried = null;
-    game.leftEl.object3D.remove(carried.mesh);
-    const part = partOf(carried.id), i = game.save.rifle;
-    const at = ATTACH.mount(i, part.slot);
-    if (!at || !game.gunOut) return;
-    const spot = game.gun.object3D.localToWorld(new THREE.Vector3().fromArray(at));
-    if (game.handPos().distanceTo(spot) > 0.22) return;
-    if (!ATTACH.allowed(i, part)) { game.deny('off'); return; }
-    ATTACH.drop(game);
-    const mesh = ATTACH.build(part.id);
-    mesh.position.fromArray(at);
-    if (RIFLES[i].pistol) mesh.scale.setScalar(part.slot === 'side' ? 0.6 : part.slot === 'optic' ? 0.85 : 0.65);
-    document.getElementById('viz').object3D.add(mesh);
-    SFX.click(game, 500);
-    // muzzle devices twist on by themselves; everything else needs its screws tightened
-    if (SNAPS.includes(part.slot)) {
-      game.pending = { part: part, mesh: mesh, gun: i, progress: 0, turning: true };
-      SFX.ratchet(game);
-    } else {
-      ATTACH.screws(mesh, part, 0);
-      game.pending = { part: part, mesh: mesh, gun: i, progress: 0, turning: false };
-    }
-  },
-
-  // trigger on the tool hand
-  trigger: function (game) {
-    const tool = game.tool;
-    if (!tool) return false;
-    tool.spin = 0.9;
-    const pending = game.pending;
-    if (tool.kind === 'drill') SFX.drill(game); else SFX.ratchet(game);
-    if (pending && !pending.turning && game.handPos().distanceTo(pending.mesh.getWorldPosition(new THREE.Vector3())) < 0.24) pending.turning = true;
-    return true;
-  },
-
-  tick: function (game, time, delta) {
-    if (!game.mods) return;
-    const dt = Math.min(delta, 50) / 1000;
-    const tool = game.tool;
-    if (tool && tool.spin > 0) {
-      tool.spin -= dt;
-      tool.mesh.userData.bit.rotation.z += dt * (tool.kind === 'drill' ? 38 : 9);
-    }
-    const p = game.pending;
-    if (p) {
-      if (p.gun !== game.save.rifle || !game.gunOut) ATTACH.drop(game);
-      else if (p.turning) {
-        p.progress = Math.min(1, p.progress + dt / 0.8);
-        if (p.part.slot === 'muzzle') { p.mesh.rotation.z = p.progress * 18; p.mesh.position.z = ATTACH.mount(p.gun, 'muzzle')[2] - (1 - p.progress) * 0.04; }
-        else ATTACH.screws(p.mesh, p.part, p.progress);
-        if (p.progress >= 1) {
-          (game.save.mods[p.gun] = game.save.mods[p.gun] || {})[p.part.slot] = p.part.id;
-          game.store();
-          ATTACH.drop(game);
-          ATTACH.fit(game);
-          if (p.part.slot === 'mag') game.remag();
-          SFX.click(game, 900, 0.8);
-          NADE.buzz(game, 'main', 0.7, 120);
-        }
-      }
-    }
-    ATTACH.devices(game, time);
+  tick: function (game, time) {
+    if (game.mods) ATTACH.devices(game, time);
   },
 
   devices: function (game, time) {

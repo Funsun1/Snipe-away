@@ -88,7 +88,7 @@ function gearPack(s, v) {
 
 const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4];      // kg, same order as RIFLES
 const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, reflex: 0.05, suppressor: 0.5, brake: 0.12, comp: 0.2, laser: 0.1, glaser: 0.1,
-  light: 0.15, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
+  light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
 
 const STAND = { x: -11.4, y: 1.2, z: -0.5 };          // weapon holder: middle of the cradle
 const DUMMY = { x: 11.4, z: -0.5 };                   // the mannequin you dress
@@ -114,25 +114,15 @@ const ROOMS = {
     game.custom[1] = button(-9.2, 1.76, 4.82, Math.PI, 1.35, 0.28, '', () => game.cycle('ammoType', AMMO.length));
     sign(-11.5, 3.74, 4.84, Math.PI, 3.4, 0.4, 'WEAPON MODIFICATION');
 
-    // the parts wall: a steel shelf along the outer wall. attach.js lays the parts out, then they move here
-    const bench = new THREE.Group();
-    bench.position.set(-3, 0, -11);
-    root.add(bench);
-    game.toolRack = bench;
-    ATTACH.bench(game, bench, (x, y, z, turn, w, h, text) => {
-      const s = panel(w, h);
-      s.mesh.position.set(x, Y + y, z);
-      s.mesh.rotation.y = turn;
-      bench.add(s.mesh);
-      s.setAttribute('value', text);
-    });
+    // the work shelf along the outer wall
     box(metal, -14.42, 0.94, -2.0, 0.86, 0.04, 5.4, '#6c7277');
     box(metal, -14.04, 0.93, -2.0, 0.04, 0.08, 5.4, '#c9a227');
     for (let z = -4.6; z <= 0.65; z += 1.05) box(metal, -14.62, 0.8, z, 0.5, 0.05, 0.05, '#2b2e31', 0, 0, 0.5);
-    box(flat, -14.86, 1.36, -2.0, 0.04, 0.72, 5.4, '#2f3336');
-    game.custom[0] = button(-14.8, 3.2, -3.0, Math.PI / 2, 1.6, 0.34, '', () => game.cycle('skin', SKINS.length));
-    button(-14.8, 3.2, -0.8, Math.PI / 2, 1.6, 0.34, 'Strip gun', () => { game.save.mods[game.save.rifle] = {}; game.store(); ATTACH.drop(game); ATTACH.fit(game); game.remag(); SFX.ratchet(game); });
-    sign(-14.8, 2.3, 2.1, Math.PI / 2, 2.4, 0.8, 'Set your gun on the stand to work on it.\nPut a part on with your free hand,\nthen tighten it: tool on the screws,\npull the trigger');
+    box(flat, -14.86, 0.6, -2.0, 0.04, 0.6, 5.4, '#2f3336');
+    for (let k = 0; k < 9; k++) box(flat, -14.6, 1.03, -4.4 + k * 0.6, 0.3, 0.13, 0.4, ['#8a3b32', '#33566f', '#8a7a3a'][k % 3]);
+    ARMORY.build(game, root);
+    game.custom[0] = button(-14.8, 3.2, -3.2, Math.PI / 2, 1.6, 0.34, '', () => game.cycle('skin', SKINS.length));
+    sign(-14.8, 2.3, 2.1, Math.PI / 2, 2.4, 0.8, 'Point at the screen and pull the trigger\nto change parts.\nThe stand just holds your gun\nso you can look at it');
 
     // the holding stand: a plinth, a column, a rail and two cradles that slide to fit the gun
     box(metal, STAND.x, 0.03, STAND.z, 0.75, 0.06, 1.1, '#3f4346');
@@ -160,15 +150,15 @@ const ROOMS = {
     box(metal, STAND.x, 0.65, cart, 0.26, 0.025, 0.03, '#c9ccd0');
     [0, 1, 2, 3].forEach(k => { cyl(flat, STAND.x - 0.2 + k * 0.045, 0.9, cart + 0.17, 0.012, 0.08, ['#b23a30', '#d0a020', '#33566f', '#b23a30'][k], Math.PI / 2); cyl(metal, STAND.x - 0.2 + k * 0.045, 0.9, cart + 0.08, 0.004, 0.1, '#c9ccd0', Math.PI / 2); });
     cyl(flat, STAND.x + 0.2, 0.95, cart + 0.17, 0.035, 0.13, '#3d4430');
-    game.tools.forEach((t, k) => {
-      t.home.set(STAND.x + 0.12 - k * 0.2, Y + (t.kind === 'drill' ? 1.0 : 0.91), cart - 0.1).sub(bench.position);
-      t.mesh.position.copy(t.home);
+    ['drill', 'driver'].forEach((kind, k) => {
+      const t = ATTACH.tool(kind);
+      t.position.set(STAND.x + 0.12 - k * 0.2, Y + (kind === 'drill' ? 1.0 : 0.91), cart - 0.1);
+      root.add(t);
     });
 
     // screens: the weapon in front of you, what fits it, and your record on the right-hand wall
     game.roomScreens = [
-      ROOMS.panelScreen(kit, -14.8, 2.28, -3.0, Math.PI / 2, 2.0, 1.25, 'weapon'),
-      ROOMS.panelScreen(kit, -14.8, 2.28, -0.8, Math.PI / 2, 2.0, 1.25, 'parts'),
+      ROOMS.panelScreen(kit, -14.8, 2.28, -3.2, Math.PI / 2, 2.0, 1.25, 'weapon'),
       ROOMS.panelScreen(kit, -11.5, 2.05, -5.8, 0, 4.2, 2.1, 'career'),
       ROOMS.panelScreen(kit, 14.8, 2.3, -1.5, -Math.PI / 2, 2.9, 1.7, 'armor')
     ];
@@ -377,8 +367,8 @@ const ROOMS = {
 
     if (scr.kind === 'weapon') {
       const ammo = AMMO[sv.ammoType];
-      const kick = ['muzzle', 'grip', 'buttstock'].reduce((k, s) => { const p = chosen[s] && partOf(chosen[s]); return k * (p && p.kick ? p.kick : 1); }, 1);
-      const speed = Math.round(r.speed * ammo.speed), fall = 0.5 * r.drop * Math.pow(100 / speed, 2) * 100;
+      const kick = ['muzzle', 'grip', 'buttstock', 'barrel', 'pgrip'].reduce((k, s) => { const p = chosen[s] && partOf(chosen[s]); return k * (p && p.kick ? p.kick : 1); }, 1);
+      const speed = Math.round(r.speed * ammo.speed * ((chosen.barrel && partOf(chosen.barrel).speed) || 1)), fall = 0.5 * r.drop * Math.pow(100 / speed, 2) * 100;
       title(r.name.toUpperCase());
       ROOMS.silhouette(game, g, i, 40, 92, W - 80, 190);
       rows([['DAMAGE (body)', String(Math.round(r.damage * ammo.damage))],
@@ -387,14 +377,6 @@ const ROOMS = {
         ['RECOIL (muzzle climb)', (FEEL[i].rise * kick * 57.3).toFixed(1) + ' degrees'],
         ['WEIGHT', (WEIGHT[i] + fitted.reduce((s, p) => s + (PART_WEIGHT[p.id] || 0), 0)).toFixed(2) + ' kg'],
         ['FITTED', fitted.length ? fitted.map(p => p.name).join(', ').slice(0, 44) : 'Nothing']], 318, 50, 31);
-    } else if (scr.kind === 'parts') {
-      title('ATTACHMENTS FOR THE ' + r.name.toUpperCase());
-      PARTS.filter(p => ATTACH.allowed(i, p)).forEach((p, n) => {
-        const x = 30 + (n % 2) * 500, y = 112 + Math.floor(n / 2) * 46, on = chosen[p.slot] === p.id;
-        text((on ? '\u25cf ' : '\u25cb ') + p.name, x, y, 30, on ? green : '#e8ecef');
-        text(p.slot, x + 450, y, 22, grey, 'right');
-      });
-      text('Finish: ' + SKINS[sv.skin].name + '     Ammo: ' + AMMO[sv.ammoType].name, 30, H - 40, 30, blue);
     } else if (scr.kind === 'career') {
       title('SERVICE RECORD');
       const big = [['LEVEL', game.level()], ['CAREER KILLS', sv.totalKills], ['WINS', sv.wins], ['WIN STREAK', sv.winStreak]];
@@ -432,6 +414,11 @@ const ROOMS = {
     const at = game.gun.object3D.localToWorld(new THREE.Vector3().fromArray(RIFLES[game.save.rifle].hold));
     const d = at.sub(new THREE.Vector3(STAND.x, LOBBY.y + STAND.y, STAND.z));
     if (Math.abs(d.x) > 0.3 || Math.abs(d.y) > 0.3 || Math.abs(d.z) > 0.65) return false;
+    ROOMS.park(game);
+    return true;
+  },
+
+  park: function (game) {
     game.boltBy = null;
     game.docked = true;
     game.mainOn = game.twoHand = game.autoHeld = false;
@@ -441,7 +428,6 @@ const ROOMS = {
     ROOMS.hold(game);
     SFX.click(game, 500);
     game.pulse('main', 0.6, 50);
-    return true;
   },
 
   take: function (game, hand) {
@@ -504,8 +490,9 @@ const ROOMS = {
       g.position.z += (STAND.z - c + want[k][0] - g.position.z) * 0.15;
       g.position.y += (base + want[k][1] - g.position.y) * 0.15;
     });
-    if (time - (game.roomAt || 0) < 300) return;
+    if (time - (game.roomAt || 0) < 150) return;
     game.roomAt = time;
+    ARMORY.tick(game);
     ROOMS.dressDummy(game);
     game.gearItems.forEach(it => {
       if (!it.label) return;
@@ -514,5 +501,97 @@ const ROOMS = {
       if (it.words !== words) { it.words = words; it.label.setAttribute('value', words); }
     });
     game.roomScreens.some(s => ROOMS.draw(game, s));        // one redraw at a time
+  }
+};
+
+// the customisation screen: pick the gun, a category, then the part. Every control is a real button you
+// point at. Presets remember a whole build for each gun.
+const ARMORY = {
+  CATS: [['Optics', ['optic']], ['Muzzle', ['muzzle']], ['Barrel', ['barrel']], ['Underbarrel', ['grip']],
+    ['Magazine', ['mag']], ['Stock', ['buttstock']], ['Grip', ['pgrip']], ['Other', ['side', 'stock']]],
+
+  build: function (game, root) {
+    const holder = new THREE.Group();
+    holder.position.set(-14.8, LOBBY.y + 2.2, -0.7);
+    holder.rotation.y = Math.PI / 2;
+    root.add(holder);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.14), new THREE.MeshBasicMaterial({ color: '#0f1418', fog: false }));
+    back.position.z = -0.01;
+    holder.add(back);
+    const button = (x, y, w, h, action) => game.button({ object3D: holder }, x, y, 0, w, h, '', action);
+    const a = game.armory = { cat: 0, items: [], cats: [], presets: [] };
+    a.prev = button(-1.08, 0.88, 0.4, 0.22, () => ARMORY.gun(game, -1));
+    a.name = game.button({ object3D: holder }, 0, 0.88, 0, 1.6, 0.22, '', null);
+    a.next = button(1.08, 0.88, 0.4, 0.22, () => ARMORY.gun(game, 1));
+    ARMORY.CATS.forEach(([label], k) => {
+      a.cats.push(button(-0.975 + (k % 4) * 0.65, 0.6 - Math.floor(k / 4) * 0.25, 0.62, 0.22, () => { a.cat = k; }));
+    });
+    for (let k = 0; k < 8; k++) a.items.push(button(-0.65 + (k % 2) * 1.3, 0.06 - Math.floor(k / 2) * 0.24, 1.26, 0.22, () => ARMORY.pick(game, k)));
+    for (let n = 1; n <= 3; n++) {
+      const x = -0.875 + (n - 1) * 0.875;
+      button(x - 0.21, -0.92, 0.4, 0.2, () => ARMORY.save(game, n)).setAttribute('value', 'Save ' + n);
+      a.presets.push(button(x + 0.21, -0.92, 0.4, 0.2, () => ARMORY.load(game, n)));
+    }
+  },
+
+  // the parts on offer in the open category, for the gun in your hands
+  offer: function (game) {
+    const slots = ARMORY.CATS[game.armory.cat][1];
+    return PARTS.filter(p => slots.includes(p.slot) && ATTACH.allowed(game.save.rifle, p));
+  },
+
+  pick: function (game, k) {
+    const list = ARMORY.offer(game), mods = game.save.mods[game.save.rifle] || {};
+    if (k === 7) { ARMORY.CATS[game.armory.cat][1].forEach(slot => { if (mods[slot]) ATTACH.set(game, slot, null); }); return; }
+    const p = list[k];
+    if (p) ATTACH.set(game, p.slot, mods[p.slot] === p.id ? null : p.id);
+  },
+
+  // the next gun you own. One resting on the stand is swapped for the new one
+  gun: function (game, step) {
+    const owned = game.save.owned.slice().sort((x, y) => x - y), docked = game.docked;
+    game.equip(owned[(owned.indexOf(game.save.rifle) + step + owned.length) % owned.length]);
+    if (docked) ROOMS.park(game);
+  },
+
+  save: function (game, n) {
+    const sv = game.save, i = sv.rifle;
+    const all = sv.gunPresets = sv.gunPresets || {};
+    (all[i] = all[i] || {})[n] = { mods: Object.assign({}, sv.mods[i]), skin: sv.skin, ammoType: sv.ammoType };
+    game.store();
+    game.click(1100);
+  },
+
+  load: function (game, n) {
+    const sv = game.save, i = sv.rifle, p = ((sv.gunPresets || {})[i] || {})[n];
+    if (!p) { game.deny(); return; }
+    sv.mods[i] = Object.assign({}, p.mods);
+    sv.skin = p.skin;
+    sv.ammoType = p.ammoType;
+    game.store();
+    game.applyLook();
+    ATTACH.fit(game);
+    game.remag();
+    game.dropVisual(slotOf(i));
+    game.refresh();
+    SFX.ratchet(game);
+  },
+
+  tick: function (game) {
+    const a = game.armory, sv = game.save, i = sv.rifle, mods = sv.mods[i] || {};
+    const say = (b, text, show) => { b.mesh.visible = show !== false; if (b.words !== text) { b.words = text; b.setAttribute('value', text); } };
+    say(a.prev, '<');
+    say(a.next, '>');
+    say(a.name, RIFLES[i].name);
+    ARMORY.CATS.forEach(([label, slots], k) => say(a.cats[k], (k === a.cat ? '[ ' + label + ' ]' : label) + (slots.some(s => mods[s]) ? ' \u25cf' : '')));
+    const list = ARMORY.offer(game);
+    for (let k = 0; k < 7; k++) {
+      const p = list[k];
+      if (!p) { say(a.items[k], k ? '' : 'Nothing for this gun', !k); continue; }
+      const on = mods[p.slot] === p.id;
+      say(a.items[k], (on ? '\u2713 ' : '') + p.name + (ATTACH.unlocked(game, p) ? on ? '  FITTED' : '' : '  (level ' + (PART_LEVEL[p.id] || 1) + ')'));
+    }
+    say(a.items[7], ARMORY.CATS[a.cat][1].some(s => mods[s]) ? 'Remove' : 'Nothing fitted', list.length > 0);
+    a.presets.forEach((b, k) => say(b, 'Load ' + (k + 1) + (((sv.gunPresets || {})[i] || {})[k + 1] ? ' \u25cf' : '')));
   }
 };

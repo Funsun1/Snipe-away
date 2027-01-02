@@ -231,6 +231,7 @@ const POSE = {
     const feel = FEEL[this.save.rifle];
     const muzzle = ATTACH.on(this, 'muzzle'), fore = ATTACH.on(this, 'grip'), butt = ATTACH.on(this, 'buttstock');
     let k = (muzzle ? muzzle.kick : 1) * (fore && fore.kick ? fore.kick : 1) * (butt && butt.kick ? butt.kick : 1);
+    ['barrel', 'pgrip'].forEach(slot => { const p = ATTACH.on(this, slot); if (p && p.kick) k *= p.kick; });
     k *= this.stockOn > 0.5 ? 0.45 : this.twoHand ? 0.65 : 1;
     if (BIPOD.resting(this)) k *= 0.45;                 // the bipod soaks up much of it
     const jolt = (name, peak) => { this.springs[name][1] += peak * feel.snap * 2.4; };

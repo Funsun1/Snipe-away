@@ -314,7 +314,7 @@ const HANDLING = {
 
   // trigger on the free hand: light, then magazines and the action
   offTrigger: function () {
-    if (this.replay) return;
+    if (this.replay) { this.camSkip(); return; }
     if (this.spectating && !this.menuOpen) { this.ffaNext(1); return; }
     if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
     if (this.mainHandAction('off')) return;
@@ -358,7 +358,6 @@ const HANDLING = {
   letGo: function () {                  // grip released (also used to reset everything)
     this.release('grip');
     this.twoHand = false;
-    if (this.bench) ATTACH.release(this);
     if (this.myHands && !this.boltBy) this.freeHand();
   },
 

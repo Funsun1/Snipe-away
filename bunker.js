@@ -1,9 +1,9 @@
 // The bunker, laid out to the floor plan: 30 m wide. Presets area where you start, the 100 m range in
-// front of you, weapon modification to your left, armor to your right, and the entrance stairs behind.
+// front of you, weapon modification to your left, armor to your right, and the entrance behind.
 // You face -z when you arrive. All positions are metres; heights are above the bunker floor (LOBBY.y).
 
 // places you can walk: [x0, x1, z0, z1]
-const WALK = [[-7.6, 7.6, -1.95, 4.6], [-8.5, -7.5, -0.7, 1.7], [7.5, 8.5, -0.7, 1.7], [-14.5, -8.4, -5.5, 4.6], [8.4, 14.5, -5.5, 4.6]];
+const WALK = [[-1.35, 1.35, 4.4, 7.8], [-7.6, 7.6, -1.95, 4.6], [-8.5, -7.5, -0.7, 1.7], [7.5, 8.5, -0.7, 1.7], [-14.5, -8.4, -5.5, 4.6], [8.4, 14.5, -5.5, 4.6]];
 const DESKS = [-5.9, -3.2, 3.2, 5.9];
 const FURNITURE = [...DESKS.map(x => [x - 0.85, x + 0.85, 0.7, 1.7]),
   [-14.5, -13.9, -5.5, 1.0],                       // parts wall
@@ -24,7 +24,7 @@ const BUNKER = {
     for (let z = -6; z > -100; z -= 8) [-5, 5].forEach(x => lamps.push([x, z]));
     [-5.5, 0, 5.5].forEach(x => lamps.push([x, 0], [x, 4.2]));
     [-13, -10, 10, 13].forEach(x => lamps.push([x, -4.5], [x, 0], [x, 3.8]));
-    lamps.push([-5, -101], [0, -101], [5, -101]);
+    lamps.push([-5, -101], [0, -101], [5, -101], [0, 6.6]);
     const light = (x, y, z) => {
       let pool = 0;
       for (const [lx, lz] of lamps) {
@@ -140,6 +140,8 @@ const BUNKER = {
     game.targets = [];
     for (let i = 0; i < 10; i++) game.targets.push(silhouette(-6.75 + i * 1.5, -102.5));
     [[-6.9, -17.5], [6.9, -32.5], [-6.9, -52.5]].forEach(([x, z]) => game.targets.push(silhouette(x, z)));
+    for (let i = 0; i < 10; i++) lamp(-6.75 + i * 1.5, 2.55, -102.6, 1.1, 0.06, 0.06);     // a light over each far target
+    RANGE.build(game, { root: root, button: button });
 
     // ---- presets area: desks, game modes, stats screens ----
     DESKS.forEach((x, i) => {
@@ -183,22 +185,22 @@ const BUNKER = {
     });
     root.add(clock);
 
-    // plants either side of the stairs
+    // plants either side of the entrance
     [-2.05, 2.05].forEach(x => {
       cyl(flat, x, 0.22, 4.55, 0.2, 0.44, '#2e2f31');
       for (let i = 0; i < 9; i++) flat.add(new THREE.ConeGeometry(0.06, 0.55, 5), x + Math.cos(i * 0.7) * 0.11, Y + 0.68 + (i % 3) * 0.08, 4.55 + Math.sin(i * 0.7) * 0.11,
         i % 2 ? '#2f4a2a' : '#3d5c33', 0, Math.sin(i * 0.7) * 0.5, -Math.cos(i * 0.7) * 0.5);
     });
 
-    // ---- the entrance: stairs up to a steel door ----
-    for (let i = 0; i < 10; i++) box(wall, 0, (i + 1) * 0.09, 5.15 + i * 0.28, 3, (i + 1) * 0.18, 0.28, i % 2 ? '#6f6c66' : '#7b7871');
-    [-1.65, 1.65].forEach(x => box(wall, x, 2.3, 6.6, 0.3, 4.6, 3.2, C));
-    box(wall, 0, 4.7, 6.6, 3.6, 0.2, 3.2, '#3f4144');
-    box(wall, 0, 3.2, 8.2, 3.2, 2.8, 0.2, C);
-    box(metal, 0, 2.9, 8.07, 1.3, 2.2, 0.08, '#4d555c');
-    box(flat, 0.45, 2.85, 8.0, 0.06, 0.18, 0.06, '#c9ccd0');
-    lamp(0, 4.35, 7.6, 1.2, 0.08, 0.1);
-    sign(0, 2.95, 4.86, Math.PI, 1.6, 0.36, 'ENTRANCE');
+    // ---- the entrance: a level lobby through to the steel door ----
+    box(wall, 0, -0.1, 6.6, 3.2, 0.2, 3.2, '#8a847a');
+    [-1.65, 1.65].forEach(x => { box(wall, x, 2, 6.6, 0.3, 4, 3.2, C); box(metal, x * 0.9, 0.16, 6.6, 0.05, 0.32, 3.2, '#4a4c4e'); });
+    box(wall, 0, 4.1, 6.6, 3.6, 0.2, 3.2, '#3f4144');
+    box(wall, 0, 2, 8.2, 3.6, 4, 0.2, C);
+    box(metal, 0, 1.15, 8.07, 1.6, 2.3, 0.08, '#4d555c');
+    box(flat, 0.55, 1.1, 8.0, 0.06, 0.18, 0.06, '#c9ccd0');
+    lamp(0, 3.9, 6.6, 1.2, 0.08, 0.1);
+    sign(0, 3.2, 4.86, Math.PI, 1.6, 0.36, 'ENTRANCE');
 
     ROOMS.build(game, { box: box, cyl: cyl, sign: sign, button: button, model: model, flat: flat, metal: metal, glow: glow, root: root });
 

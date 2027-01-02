@@ -424,7 +424,6 @@ const HOLSTERS = {
     } else {
       if (this.offBusy() || this.twoHand) return false;
       if (BIPOD.grab(this, 'grip')) return true;
-      if (ATTACH.grab(this)) return true;
     }
     const best = this.grabbable(hand)[0];
     return !!(best && best.go());
