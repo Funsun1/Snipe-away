@@ -39,6 +39,13 @@ const EXTRAS = {
       else if (!game.inLobby && fog.near === 400 && game.fogWas) { fog.near = game.fogWas[0]; fog.far = game.fogWas[1]; }
     }
     if (LOOK.outdoors) LOOK.outdoors.visible = !game.inLobby;
+    // nor are the rooftops or the players standing on them drawn from down here
+    if (!game.woods) {
+      game.roofsRoot.visible = !game.inLobby;
+      const away = game.inLobby && !game.match;
+      if (away) { game.bots.forEach(b => { b.el.object3D.visible = false; }); game.botsAway = true; }
+      else if (game.botsAway) { game.bots.forEach(b => { b.el.object3D.visible = true; }); game.botsAway = false; }
+    }
     if (!game.inLobby) { game.lobbyGuns.forEach(g => { g.object3D.visible = false; }); return; }
     const eye = game.el.camera.getWorldPosition(EXTRAS.eye || (EXTRAS.eye = new THREE.Vector3()));
     game.lobbyGuns.forEach(g => { const p = g.object3D.position; g.object3D.visible = BUNKER.sees(eye, p.x, p.z, 1.2); });

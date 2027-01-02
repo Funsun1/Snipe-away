@@ -206,6 +206,7 @@ const BUNKER = {
   sort: function (game, root) {
     game.culls = [];
     root.updateMatrixWorld(true);
+    BUNKER.weld(game, root);
     root.children.slice().forEach(o => {
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty()) return;
@@ -216,6 +217,38 @@ const BUNKER = {
       wrap.add(o);
       root.add(wrap);
       game.culls.push({ wrap: wrap, o: o, off: box.getCenter(new THREE.Vector3()).sub(o.position), r: r + 0.3 });
+    });
+  },
+
+  // Plain one-colour pieces that always move together (a can, a bottle, a target, the range stands)
+  // are drawn as one. The originals stay, unseen, so bullets still hit exactly what they did.
+  weld: function (game, root) {
+    const skip = new Set(game.buttons.map(b => b.mesh).concat(game.blockers));
+    const groups = [];
+    root.traverse(o => { if (!o.isMesh && o.children.length > 1) groups.push(o); });
+    groups.forEach(parent => {
+      const parts = parent.children.filter(o => {
+        const m = o.material;
+        return o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible && !o.children.length && !skip.has(o) &&
+          m && m.isMeshBasicMaterial && !m.map && !m.transparent && !m.vertexColors && m.fog === false && m.side === THREE.FrontSide;
+      });
+      if (parts.length < 2) return;
+      const pos = [], col = [];
+      parts.forEach(o => {
+        o.updateMatrix();
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(o.matrix);
+        const p = g.attributes.position.array, c = o.material.color;
+        for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); col.push(c.r, c.g, c.b); }
+        g.dispose();
+        o.visible = false;
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const one = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+      one.raycast = () => {};
+      parent.add(one);
     });
   },
 

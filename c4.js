@@ -95,7 +95,10 @@ const C4 = (() => {
   const tip = (game, hand) => {
     const h = game.myHands && game.myHands[hand === 'off' ? 1 : 0];
     if (!h) return NADE.handAt(game, hand);
-    const bones = h.mesh.skeleton.bones;
+    // the jointed hand hangs inside the hand's group; until it has loaded, go by the simple one
+    const skin = h.group.getObjectByProperty('isSkinnedMesh', true);
+    if (!skin) { h.group.updateWorldMatrix(true, false); return h.group.localToWorld(new THREE.Vector3(-h.side * 0.03, 0, -0.125)); }
+    const bones = skin.skeleton.bones;
     const a = bones[2].getWorldPosition(new THREE.Vector3()), b = bones[3].getWorldPosition(new THREE.Vector3());
     return b.add(b.clone().sub(a).multiplyScalar(0.9));
   };
@@ -582,7 +585,7 @@ const C4 = (() => {
 
       // the one on your belt is a low-detail copy, since it is always there
       [['C4.glb', model], ['C4_belt.glb', beltModel]].forEach(([file, into]) => {
-        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=36)', visible: 'false' });
+        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=38)', visible: 'false' });
         loader.addEventListener('model-loaded', e => {
           const loaded = e.detail.model;
           loaded.removeFromParent();
