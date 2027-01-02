@@ -280,6 +280,7 @@ const SFX = {
     const a = SFX.ctx, l = a.listener, cam = game.el.camera;
     const at = cam.getWorldPosition(SFX.head), q = cam.getWorldQuaternion(new THREE.Quaternion());
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    if (![at.x, at.y, at.z, f.x, f.y, f.z, up.x, up.y, up.z].every(Number.isFinite)) return;      // never hand the browser a broken number
     if (l.positionX) {
       [['positionX', at.x], ['positionY', at.y], ['positionZ', at.z], ['forwardX', f.x], ['forwardY', f.y], ['forwardZ', f.z], ['upX', up.x], ['upY', up.y], ['upZ', up.z]]
         .forEach(([k, v]) => { l[k].value = v; });
