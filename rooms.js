@@ -313,10 +313,18 @@ const ROOMS = {
   },
 
   // a side view of the gun as it is now, parts and all
+  // Drawing it means filling every triangle, which is slow, so each build of each gun is drawn once and kept
   silhouette: function (game, g, i, x, y, w, h) {
-    const copy = game.gunCopy(i);
-    if (!copy) return false;
-    ROOMS.shape(g, copy, x, y, w, h, '#b9d8ea');
+    const key = JSON.stringify([i, game.save.mods[i] || {}, w, h]), kept = ROOMS.pictures || (ROOMS.pictures = {});
+    if (!kept[key]) {
+      const copy = game.gunCopy(i);
+      if (!copy) return false;
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      ROOMS.shape(cv.getContext('2d'), copy, 0, 0, w, h, '#b9d8ea');
+      kept[key] = cv;
+    }
+    g.drawImage(kept[key], x, y);
     return true;
   },
 
@@ -344,6 +352,7 @@ const ROOMS = {
       g.moveTo(ax, ay);
       if ((bx - ax) * (cy - ay) - (cx - ax) * (by - ay) > 0) { g.lineTo(bx, by); g.lineTo(cx, cy); } else { g.lineTo(cx, cy); g.lineTo(bx, by); }
       g.closePath();
+      if (t % 1800 === 1794) { g.fill(); g.beginPath(); }     // many small fills are far quicker than one huge one
     }
     g.fill();
   },

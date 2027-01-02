@@ -94,7 +94,7 @@ const SFX = {
   // fetched as soon as the page opens, unpacked once sound is allowed to start
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   packs: null,
-  fetchExtra: fetch('extra.ogg?v=41').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  fetchExtra: fetch('extra.ogg?v=43').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   bus: {},
   takes: {},             // which take of each sound played last
