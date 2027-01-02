@@ -362,14 +362,15 @@ const HOLSTERS = {
   grabbable: function (hand) {
     const at = NADE.handAt(this, hand), list = [], far = (p, r) => p.distanceTo(at) / r;
     const add = (reach, go) => { if (reach < 1) list.push({ reach: reach, go: go }); };
+    const pouch = (p, r) => far(FPBODY.pouchAt(this, p), r / FPBODY.pouchScale(this));      // belt and vest: easier to find lying down
     const other = this.held[NADE.other(hand)], me = this.body;
     if (other) add(far(other.mesh.getWorldPosition(new THREE.Vector3()), 0.14), () => NADE.swap(this, hand));
     C4.grab(this, hand, add, far);
     PACKS.grab(this, hand, add, far);
-    me.nades.forEach(n => { if (this.out) return; if (!this.inArena || this.stock[n.type] > 0) add(far(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
+    me.nades.forEach(n => { if (this.out) return; if (!this.inArena || this.stock[n.type] > 0) add(pouch(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
     if (!this.out && !me.held) {
-      me.chest.forEach((c, k) => { if (me.filled[k]) add(far(c.group.getWorldPosition(new THREE.Vector3()), 0.1), () => FPBODY.grabStim(this, hand, k)); });
-      if (FPBODY.inKit(this) > 0) add(far(me.med.getWorldPosition(new THREE.Vector3()), 0.15), () => FPBODY.grabStim(this, hand));
+      me.chest.forEach((c, k) => { if (me.filled[k]) add(pouch(c.group.getWorldPosition(new THREE.Vector3()), 0.1), () => FPBODY.grabStim(this, hand, k)); });
+      if (FPBODY.inKit(this) > 0) add(pouch(me.med.getWorldPosition(new THREE.Vector3()), 0.15), () => FPBODY.grabStim(this, hand));
     }
     ['primary', 'sidearm'].forEach(slot => {
       if (this.loadout[slot] === null || (this.gunOut && slotOf(this.save.rifle) === slot)) return;

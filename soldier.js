@@ -1039,10 +1039,22 @@ const FPBODY = {
     me.gun = want;
   },
 
+  // lying down (prone, or flat on the button): your belt and vest lie behind and under you
+  lying: game => game.el.camera.getWorldPosition(new THREE.Vector3()).y - game.floorY < 0.85,
+
+  // where a pouch can be reached, and how generous the reach is. Lying down the pouches come up beside your chest
+  // and the reach doubles, so mags and stims are still under your hands without twisting behind you
+  pouchAt: function (game, p) {
+    const at = p.clone();
+    if (FPBODY.lying(game)) at.lerp(game.el.camera.getWorldPosition(new THREE.Vector3()), 0.6);
+    at.y = Math.max(at.y, game.floorY + (FPBODY.lying(game) ? 0.12 : 0.15));
+    return at;
+  },
+  pouchScale: game => FPBODY.lying(game) ? 2.3 : 1,
+
   near: function (game, group, distance, hand) {
-    const at = group.getWorldPosition(new THREE.Vector3());
-    at.y = Math.max(at.y, game.rig.object3D.position.y + 0.15);   // pouches sink to the floor when prone
-    return NADE.handAt(game, hand || 'off').distanceTo(at) < distance;
+    const at = FPBODY.pouchAt(game, group.getWorldPosition(new THREE.Vector3()));
+    return NADE.handAt(game, hand || 'off').distanceTo(at) < distance * FPBODY.pouchScale(game);
   },
 
   // Stims: grip one from your chest rig or med kit, hold its tip to a thigh or your other arm, pull that hand's

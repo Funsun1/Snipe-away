@@ -325,8 +325,8 @@ const HANDLING = {
 
   pouchNear: function () {
     const hip = this.el.camera.getWorldPosition(new THREE.Vector3());
-    hip.y = Math.max(hip.y - 0.7, this.rig.object3D.position.y + 0.15);   // still reachable crouched or prone
-    return FPBODY.near(this, this.body.mags, 0.28) || this.handPos().distanceTo(hip) < 0.32;
+    hip.y = Math.max(hip.y - 0.7, this.floorY + 0.15);   // still reachable crouched or prone
+    return FPBODY.near(this, this.body.mags, 0.28) || this.handPos().distanceTo(hip) < 0.32 * FPBODY.pouchScale(this);
   },
 
   boltPoint: function () {
