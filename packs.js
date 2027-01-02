@@ -367,19 +367,19 @@ const PACKS = (() => {
   const paint = game => cards.forEach(c => c.button.setAttribute('value', (kit(game) === c.key ? '\u2713 SELECTED: ' : '') + INFO[c.key][0] + '\n' + INFO[c.key][1]));
   const buildWall = game => {
     const root = new THREE.Group();               // the equipment cards
-    root.position.set(-14.8, LOBBY.y, -3.65);      // beside the weapon modification screen
-    root.rotation.y = Math.PI / 2;
+    root.position.set(-8.14, LOBBY.y, 3.3);         // west wing side of the doorway wall, right of the door
+    root.rotation.y = -Math.PI / 2;
     game.wing.add(root);
     const yard = new THREE.Group();                 // the woodwork stays where it was, by the back wall
     yard.position.set(-11.5, LOBBY.y, -4.82);
     game.wing.add(yard);
     const title = panel(2.4, 0.26, {});
     title.mesh.position.set(0, 2.55, 0);
-    title.setAttribute('value', 'EQUIPMENT PACKAGE - pick one');
+    title.setAttribute('value', 'SPECIAL EQUIPMENT - pick one');
     root.add(title.mesh);
     ['c4', 'fire'].forEach((key, n) => {
-      const x = n ? 0.74 : -0.74;
-      const button = game.button({ object3D: root }, x, 1.25, 0.02, 1.5, 0.34, '', () => choose(game, key));
+      const x = n ? 0.64 : -0.64;
+      const button = game.button({ object3D: root }, x, 1.25, 0.02, 1.2, 0.34, '', () => choose(game, key));
       cards.push({ key: key, button: button });
       const show = (name, dx, y, z, scale, turn) => {
         const g = model(name, new THREE.Group());
