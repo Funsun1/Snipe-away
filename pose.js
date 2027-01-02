@@ -81,6 +81,7 @@ const POSE = {
     const dt = Math.max(0.001, Math.min(delta, 50) / 1000);
     const i = this.save.rifle, r = RIFLES[i], feel = FEEL[i], gun = this.gun.object3D;
     const xr = this.xrHands();
+    this.offAim = xr && xr.off ? xr.off.aim : null;
     if (xr) [[xr.main, this.rightEl], [xr.off, this.leftEl]].forEach(([s, el]) => {
       if (s) { el.object3D.position.copy(s.p); el.object3D.quaternion.copy(s.q); }
     });

@@ -184,12 +184,6 @@ WeaponFX.prototype.magOut = function () {
   if (m && m.mag) m.mag.visible = false;
 };
 
-WeaponFX.prototype.magazine = function (goingIn) {
-  this.emit(goingIn ? 'magin' : 'magout');
-  this.magGoingIn = goingIn;
-  this.magTime = 0;
-};
-
 WeaponFX.prototype.inspect = function () { if (this.inspectTime < 0) this.inspectTime = 0; };
 
 WeaponFX.prototype.cancelInspect = function () {
@@ -245,14 +239,6 @@ WeaponFX.prototype.tick = function (delta) {
   // magazine and action
   const m = this.models[this.rifle];
   if (m) {
-    if (m.mag && this.magTime >= 0) {
-      this.magTime += dt / 0.25;
-      const t = Math.min(1, this.magTime);
-      m.mag.visible = this.magGoingIn || t < 1;
-      m.mag.position.y = -0.14 * (this.magGoingIn ? 1 - t : t * t);
-      m.mag.position.x = m.mag.position.y * (RIFLES[this.rifle].lean || 0);      // along the magazine well
-      if (t >= 1) this.magTime = -1;
-    }
     let slide = this.pull;
     if (this.cycleTime >= 0) {
       const [seconds, travel] = WEAPON_FX[this.rifle].cycle;

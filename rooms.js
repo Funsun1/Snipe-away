@@ -483,7 +483,11 @@ const ROOMS = {
     if (!found) return false;
     const mesh = ROOMS.gearMesh(found.slot, found.v);
     mesh.position.set(0, found.slot === 'helmet' ? -0.06 : -0.2, -0.05);
-    (hand === 'off' ? game.leftEl : game.rightEl).object3D.add(mesh);
+    const holder = (hand === 'off' ? game.leftEl : game.rightEl).object3D;
+    holder.add(mesh);
+    // picked up by its top edge, which rests against your palm
+    const box = GRIP.bounds(mesh, holder), top = box.getCenter(new THREE.Vector3()).setY(box.max.y);
+    mesh.position.add(new THREE.Vector3(0, -0.016, -0.025).sub(top));
     game.gearHeld = { hand: hand, slot: found.slot, v: found.v, mesh: mesh, off: found.off };
     if (found.off) GEAR.equip(game, found.slot, 0);
     game.pulse(hand, 0.5, 35);

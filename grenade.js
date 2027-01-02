@@ -169,8 +169,10 @@ const NADE = {
     game.held[hand] = nade;
     const el = NADE.hands(game)[hand];
     el.object3D.add(nade.mesh);
-    nade.mesh.position.set(0, 0.005, -0.015);
     nade.mesh.rotation.set(-0.5, hand === 'main' ? Math.PI : 0, 0);
+    // against the palm: out from it by half the grenade's width
+    const round = nade.type === 'frag' ? 0.033 : 0.026;
+    nade.mesh.position.set(0, -(0.014 + round), -0.028).applyEuler(new THREE.Euler(hand === 'main' ? -0.4 : -0.7, 0, 0));
     game.trails[hand].length = 0;
     if (game.myHands && hand === 'off') [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.95));
     NADE.wrap(game, hand, true);

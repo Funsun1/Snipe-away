@@ -800,6 +800,8 @@ function buildHand(side) {
   return {
     group: group, sleeve: sleeve, side: side,
     setLook: (tone, glove, fingerless) => { look = [tone, glove, fingerless]; if (real) real.look(tone, glove, fingerless); else setLook(tone, glove, fingerless); },
+    data: () => (real ? { head: real.head, side: side } : null),
+    joints: (i, a) => { if (real) real.joints(i, a); },
     curl: (i, amount) => {
       bent[i] = amount;
       if (real) return real.curl(i, amount);
@@ -1041,6 +1043,7 @@ const FPBODY = {
     me.heldBy = hand;
     me.inject = null;
     me.ready = false;
+    me.held.position.set(0, -0.026, -0.03).applyEuler(new THREE.Euler(hand === 'main' ? -0.4 : -0.7, 0, 0));
     NADE.hands(game)[hand].object3D.add(me.held);
     game.click(900);
     NADE.buzz(game, hand, 0.35, 40);

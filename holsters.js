@@ -97,7 +97,7 @@ const HOLSTERS = {
     this.myHands[1].group.rotation.set(-0.7, 0, 0);
   },
 
-  offBusy: function () { return !!(this.holding || this.boltBy || this.bipodBy || (this.gearHeld && this.gearHeld.hand === 'off') || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
+  offBusy: function () { return !!(this.holding || this.slide || this.boltBy || this.bipodBy || (this.gearHeld && this.gearHeld.hand === 'off') || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
 
   // ---------- what you carry ----------
   savedLoadout: function () {

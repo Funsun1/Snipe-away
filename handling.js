@@ -72,8 +72,9 @@ const HANDLING = {
     const slot = document.getElementById('handmag').object3D;
     slot.visible = true;
     slot.add(mag.mesh);
-    mag.mesh.position.set(0, -0.01, 0);
+    if (mag.grab) mag.mesh.position.copy(mag.grab); else mag.mesh.position.set(0, -0.01, 0);
     mag.mesh.rotation.set(0, 0, 0);
+    mag.last = null;
     mag.by = by;
     mag.armed = away;            // a magazine you just pulled out must leave the gun before it can go back
     this.holding = mag;
@@ -93,23 +94,17 @@ const HANDLING = {
     this.loose.forEach(m => this.el.object3D.remove(m.mesh));
     this.loose = [];
     if (this.holding) {
+      if (this.myHands && this.myHands[1].group.parent === this.holding.mesh) this.freeHand();
       this.holding.mesh.parent.remove(this.holding.mesh);
       this.holding = null;
     }
   },
 
-  takeOut: function (by) {               // pull the magazine out of the gun by hand
-    const mag = this.makeMag(this.ammo - (this.chambered ? 1 : 0));
-    if (!mag) return false;
-    this.magIn = false;
-    this.ammo = this.chambered ? 1 : 0;
-    this.fx.magOut();
-    this.holdMag(mag, by, false);
-    this.status();
-    return true;
-  },
+  takeOut: function () { return false; },      // magazines only ever leave by being drawn out, below
 
-  // ---------- a magazine part way in or out follows your hand along the well ----------
+  // ---------- putting a magazine in, and drawing it out ----------
+  // Nothing here moves by itself. The magazine is where your controller puts it; the well only stops it
+  // going sideways or through the gun, and it is home when you have pushed it all the way.
   seatedMag: function () {
     const model = this.fx.models[this.fx.rifle];
     return model && model.mag;
@@ -117,28 +112,78 @@ const HANDLING = {
 
   wellAxis: function () { return new THREE.Vector3(0, -1, RIFLES[this.save.rifle].lean || 0).normalize(); },
 
-  // where your free hand is compared with the well: how far down it, and how far off to the side
-  alongWell: function () {
-    const p = this.gun.object3D.worldToLocal(this.handPos()).sub(document.getElementById('magwell').object3D.position);
-    const down = p.dot(this.wellAxis());
-    return { down: down, aside: p.addScaledVector(this.wellAxis(), -down).length() };
+  // the middle of the magazine when it is seated (gun space), and its height
+  magSeat: function () {
+    const part = magPart(this, this.save.rifle), key = this.save.rifle + '/' + (part ? part.stretch : 1), model = this.seatedMag();
+    this.seats = this.seats || {};
+    if (!this.seats[key]) {
+      if (!model) return null;
+      const was = model.position.clone();
+      model.position.set(0, 0, 0);
+      const box = GRIP.bounds(model, this.gun.object3D);
+      model.position.copy(was);
+      model.updateWorldMatrix(true, true);
+      this.seats[key] = { c: box.getCenter(new THREE.Vector3()), h: box.max.y - box.min.y };
+    }
+    return this.seats[key];
+  },
+
+  // where your controller is holding the magazine, in the gun's space
+  freePose: function (mag) {
+    const slot = document.getElementById('handmag').object3D, gun = this.gun.object3D;
+    slot.updateWorldMatrix(true, false);
+    gun.updateWorldMatrix(true, false);
+    const p = gun.worldToLocal(slot.localToWorld(mag.grab ? mag.grab.clone() : new THREE.Vector3(0, -0.01, 0)));
+    const q = gun.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(slot.getWorldQuaternion(new THREE.Quaternion()));
+    return { p: p, q: q };
+  },
+
+  // how a magazine held like that compares with the well
+  fit: function (pose) {
+    const seat = this.magSeat(), a = this.wellAxis(), rel = pose.p.clone().sub(seat.c), along = rel.dot(a);
+    // 'up' is the way the magazine goes in: on the pistols that is at the angle of the grip, not straight up
+    const up = a.clone().negate().applyQuaternion(pose.q), fore = new THREE.Vector3(0, 0, -1).applyQuaternion(pose.q);
+    // the same for the end that goes in first
+    const top = rel.clone().addScaledVector(up, seat.h / 2).addScaledVector(a, seat.h / 2), depth = top.dot(a);
+    return { along: along, aside: rel.addScaledVector(a, -along).length(), depth: depth, off: top.addScaledVector(a, -depth).length(),
+      tilt: up.angleTo(a.clone().negate()), yaw: Math.abs(Math.atan2(fore.x, -fore.z)) };
   },
 
   startSlide: function (by) {
-    if (!this.seatedMag()) return false;
-    this.slide = { by: by, gun: this.save.rifle, d: 0, off: this.alongWell().down, rounds: this.ammo - (this.chambered ? 1 : 0), step: 0 };
+    const model = this.seatedMag(), seat = this.magSeat();
+    if (!model || !seat) return false;
+    const mag = this.makeMag(this.ammo - (this.chambered ? 1 : 0));
+    if (!mag) return false;
+    // your grip is remembered where the magazine is, so taking hold moves nothing
+    const slot = document.getElementById('handmag').object3D, gun = this.gun.object3D;
+    slot.updateWorldMatrix(true, false);
+    mag.grab = slot.worldToLocal(gun.localToWorld(seat.c.clone())).clampLength(0, 0.14);
+    mag.by = by;
+    gun.add(mag.mesh);
+    mag.mesh.position.copy(seat.c);
+    mag.mesh.quaternion.set(0, 0, 0, 1);
+    model.visible = false;
+    this.slide = { by: by, gun: this.save.rifle, mag: mag, d: 0, off: this.fit(this.freePose(mag)).along, rounds: mag.rounds, step: 0, jam: false };
     this.pulse('off', 0.3, 20);
     return true;
   },
 
-  enterSlide: function (down) {          // the magazine in your hand meets the mouth of the well
-    const mag = this.holding;
+  enterSlide: function () {          // the end of the magazine in your hand is inside the mouth of the well
+    const mag = this.holding, d = WELL - 0.008;
     this.holding = null;
-    mag.mesh.parent.remove(mag.mesh);
-    this.slide = { by: mag.by, gun: this.save.rifle, d: WELL, off: down - WELL, rounds: mag.rounds, step: WELL };
+    this.gun.object3D.attach(mag.mesh);
+    this.slide = { by: mag.by, gun: this.save.rifle, mag: mag, d: d, off: this.fit(this.freePose(mag)).along - d, rounds: mag.rounds, step: d, jam: false };
     this.gunSound('up', 0.3, 300);
     this.pulse('off', 0.35, 25);
     this.pulse('main', 0.2, 20);
+  },
+
+  // take the sliding magazine off the gun again; your hand leaves it first
+  clearSlide: function () {
+    const s = this.slide;
+    this.slide = null;
+    if (this.myHands && this.myHands[1].group.parent === s.mag.mesh) this.freeHand();
+    if (s.mag.mesh.parent) s.mag.mesh.parent.remove(s.mag.mesh);
   },
 
   slideTick: function () {
@@ -146,13 +191,24 @@ const HANDLING = {
     if (!s) return;
     const model = this.seatedMag();
     if (!this.gunOut || s.gun !== this.save.rifle || !model) { this.endSlide(); return; }
-    const at = this.alongWell();
-    const d = THREE.MathUtils.clamp(at.down - s.off, 0, WELL + 0.02);     // the well only lets it move in and out
+    const seat = this.magSeat(), pose = this.freePose(s.mag), at = this.fit(pose);
+    const aligned = at.tilt < 0.45 && at.yaw < 0.7 && at.aside < 0.075;
+    let d = THREE.MathUtils.clamp(at.along - s.off, 0, WELL + 0.02);
     const was = s.d;
+    if (!aligned && d < was) {                 // crooked: it binds and will not go further in
+      d = was;
+      if (!s.jam) { s.jam = true; SFX.click(this, 180, 0.2); this.pulse('off', 0.5, 25); }
+    } else if (aligned && s.jam) {             // straight again: carry on from where it stopped, without a jump
+      s.jam = false;
+      s.off = at.along - was;
+      d = was;
+    }
     s.d = d;
-    this.fx.magTime = -1;
-    model.visible = true;
-    model.position.set(-d * (RIFLES[this.save.rifle].lean || 0), -d, 0);
+    // held by the well once it is in; free in your hand at the mouth
+    const held = THREE.MathUtils.clamp((WELL - d) / 0.03, 0, 1);
+    s.mag.mesh.position.copy(pose.p).lerp(seat.c.clone().addScaledVector(this.wellAxis(), d), held);
+    s.mag.mesh.quaternion.copy(pose.q).slerp(new THREE.Quaternion(), held);
+    model.visible = false;
     if (Math.abs(d - s.step) > 0.018) {       // it drags a little as it moves
       s.step = d;
       SFX.click(this, 260, 0.08);
@@ -166,49 +222,43 @@ const HANDLING = {
       this.pulse('main', 0.3, 30);
       this.status();
     }
-    if (!this.magIn && was > 0.006 && d <= 0.006) {     // home, and the catch snaps over
-      this.slide = null;
+    if (!this.magIn && was > 0.006 && d <= 0.006) {     // pushed home, and the catch snaps over
+      const rounds = s.rounds;
+      this.clearSlide();
       model.position.set(0, 0, 0);
+      model.visible = true;
       this.magIn = true;
-      this.ammo = s.rounds + (this.chambered ? 1 : 0);
+      this.ammo = rounds + (this.chambered ? 1 : 0);
+      this.fx.emit('magin');
       this.gunSound('in', 0.85, 500);
-      this.pulse('off', 0.8, 60);
-      this.pulse('main', 0.65, 55);
-      this.freeHand();
+      this.pulse('off', 1.0, 70);
+      this.pulse('main', 0.75, 60);
       this.status();
       return;
     }
-    if (d >= WELL + 0.015) {                  // right out: now it is loose in your hand
+    if (d >= WELL + 0.015) {                  // right out: it is free in your hand
       this.slide = null;
       this.fx.magOut();
-      const mag = this.makeMag(s.rounds);
-      if (mag) { this.holdMag(mag, s.by, true); mag.armed = false; }
+      const mag = s.mag;
+      this.holdMag(mag, s.by, true);
+      mag.armed = true;                       // you can push it straight back in
+      mag.last = null;
       this.pulse('off', 0.35, 30);
-      this.freeHand();
-      return;
     }
-    const where = document.getElementById('magwell').object3D.position.clone().addScaledVector(this.wellAxis(), d + 0.075);
-    where.x -= 0.012 * this.mirror();
-    this.setHand(this.gun.object3D, where, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, -0.65 * this.mirror(), Math.PI * this.mirror(), 'YXZ')));
   },
 
-  // you let go part way: if the catch still holds it stays in, otherwise it falls out
+  // you let go part way: if the catch still holds it stays in, otherwise it falls from where it is
   endSlide: function () {
     const s = this.slide, was = this.fx.models[s.gun];
-    this.slide = null;
-    if (was && was.mag) was.mag.position.set(0, 0, 0);
-    if (this.magIn) return;                   // never left the catch
-    if (s.gun === this.save.rifle) this.fx.magOut();
-    const mag = this.makeMag(s.rounds, s.gun);
-    if (mag) {
-      const well = document.getElementById('magwell').object3D;
-      this.el.object3D.add(mag.mesh);
-      well.getWorldPosition(mag.mesh.position);
-      well.getWorldQuaternion(mag.mesh.quaternion);
-      mag.mesh.position.y -= 0.05 + s.d;
-      this.dropMag(mag, this.handSpeed);
+    if (this.magIn && s.gun === this.save.rifle) {           // never left the catch
+      this.clearSlide();
+      if (was && was.mag) { was.mag.position.set(0, 0, 0); was.mag.visible = true; }
+      return;
     }
-    if (this.myHands && !this.twoHand) this.freeHand();
+    this.slide = null;
+    if (this.myHands && this.myHands[1].group.parent === s.mag.mesh) this.freeHand();
+    if (s.gun === this.save.rifle) this.fx.magOut();
+    this.dropMag(s.mag, this.handSpeed);
   },
 
   eject: function () {                   // release button: the magazine drops out
@@ -227,19 +277,6 @@ const HANDLING = {
       this.dropMag(mag, new THREE.Vector3(0, -0.6, 0));
     }
     this.gunSound('out', 0.6, 300);
-    this.status();
-  },
-
-  insert: function () {
-    const mag = this.holding;
-    this.holding = null;
-    mag.mesh.parent.remove(mag.mesh);
-    this.magIn = true;
-    this.ammo = mag.rounds + (this.chambered ? 1 : 0);
-    this.fx.magazine(true);
-    this.gunSound('in', 0.75, 500);
-    this.pulse('off', 0.8, 60);
-    this.pulse('main', 0.65, 55);
     this.status();
   },
 
@@ -262,22 +299,33 @@ const HANDLING = {
     return this.gun.object3D.localToWorld(p);
   },
 
+  // how far your free hand is from the outside of the magazine in the gun
+  magReach: function () {
+    if (!this.gunOut || !this.magIn) return Infinity;
+    const seat = this.magSeat();
+    if (!seat) return Infinity;
+    const p = this.gun.object3D.worldToLocal(this.handPos()).sub(seat.c);
+    return Math.hypot(Math.max(0, Math.abs(p.x) - 0.02), Math.max(0, Math.abs(p.y) - seat.h / 2), Math.max(0, Math.abs(p.z) - 0.035));
+  },
+
   // magazines and the action; `by` is 'trigger' or 'grip'
   act: function (by) {
     if (this.holding || this.slide || this.boltBy || this.twoHand || this.bipodBy) return false;
     const hand = this.handPos();
     const loose = this.looseNear();
     if (loose) {
+      delete loose.grab;
       this.loose.splice(this.loose.indexOf(loose), 1);
       this.holdMag(loose, by, true);
       return true;
     }
-    const toWell = this.magIn ? hand.distanceTo(this.wellPoint()) : Infinity;
+    const toWell = this.magIn ? Math.min(hand.distanceTo(this.wellPoint()), this.magReach()) : Infinity;
     const toBolt = hand.distanceTo(this.boltPoint());
     // only the trigger can pull out the magazine, and only with your hand right on it
-    const onMag = by === 'trigger' && toWell < 0.09 && toWell < toBolt;
+    // the trigger takes the magazine; on a long gun the grip button does too, with your hand right on it
+    const onMag = (by === 'trigger' ? toWell < 0.09 : !RIFLES[this.save.rifle].pistol && toWell < 0.04) && toWell < toBolt;
     if (!onMag && toBolt < 0.11) { this.grabBolt(by); return true; }
-    if (onMag) return this.startSlide(by) || this.takeOut(by);
+    if (onMag) return this.startSlide(by);
     if (this.pouchNear()) {
       // spares for the gun in your hand; with empty hands, for your primary
       const i = this.gunOut ? this.save.rifle : this.loadout.primary === null ? this.loadout.sidearm : this.loadout.primary;
@@ -364,7 +412,7 @@ const HANDLING = {
 
   resetHands: function () {
     this.clearLoose();
-    if (this.slide) { const m = this.seatedMag(); if (m) m.position.set(0, 0, 0); this.slide = null; }
+    if (this.slide) { const m = this.seatedMag(); if (m) { m.position.set(0, 0, 0); m.visible = this.magIn; } this.clearSlide(); }
     this.boltBy = null;
     this.twoHand = false;
     this.autoHeld = false;
@@ -443,17 +491,32 @@ const HANDLING = {
     this.viz = this.viz || document.getElementById('viz').object3D;
     this.viz.position.z = this.pull * 0.12 - this.bump;
 
+    // your other controller holds a magazine the way your gun hand holds the gun, so the two line up naturally
+    const slot = document.getElementById('handmag').object3D;
+    slot.quaternion.copy(this.leftEl.object3D.quaternion).invert().multiply(this.offAim
+      ? this.offAim.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(this.save.gunAngle)))
+      : this.leftEl.object3D.quaternion.clone().multiply(OLD_ANGLE));
+
     const mag = this.holding;
     if (mag && this.gunOut) {
       const far = hand.distanceTo(this.wellPoint());
       if (far > 0.17) mag.armed = true;
-      if (mag.armed && !this.magIn && !this.slide && far < 0.2) {
-        const at = this.alongWell();
-        if (at.down > 0.05 && at.down < 0.16 && at.aside < 0.075) {      // brought to the mouth from below
-          if (mag.gun !== this.save.rifle) { if (!mag.told) { mag.told = true; this.deny('off'); } }
-          else if (this.seatedMag()) this.enterSlide(at.down);
-          else this.insert();
-        }
+      const base = mag.grab ? mag.grab.clone() : new THREE.Vector3(0, -0.01, 0);
+      mag.mesh.position.copy(base);
+      if (mag.armed && !this.magIn && !this.slide && far < 0.3 && this.magSeat()) {
+        const pose = this.freePose(mag), at = this.fit(pose);
+        const straight = at.tilt < 0.4 && at.yaw < 0.6 && at.off < 0.03, inside = at.depth < WELL - 0.006 && at.depth > -0.03;
+        if (mag.gun !== this.save.rifle) { if (!mag.told && inside && at.off < 0.04) { mag.told = true; this.deny('off'); } }
+        else if (straight && inside && mag.last !== null && mag.last >= WELL - 0.006) this.enterSlide();
+        mag.last = at.off < 0.06 ? at.depth : null;
+        // crooked or the wrong magazine: it stops against the mouth of the well instead of passing into the gun
+        if (this.holding && inside && at.off < 0.04 && !(straight && mag.gun === this.save.rifle)) {
+          const stop = pose.p.addScaledVector(this.wellAxis(), Math.min(WELL - 0.006 - at.depth, 0.07));
+          slot.updateWorldMatrix(true, false);
+          mag.mesh.position.copy(slot.worldToLocal(this.gun.object3D.localToWorld(stop)));
+          mag.last = WELL;
+          if (!mag.bumped) { mag.bumped = true; SFX.click(this, 220, 0.15); this.pulse('off', 0.45, 20); }
+        } else mag.bumped = false;
       }
     }
     this.slideTick();
@@ -497,7 +560,13 @@ const HANDLING = {
     const m = this.mirror();
     at.x *= m;
     at.z -= gripTweak(this.save, this.save.rifle).support * (r.pistol ? 0.006 : 0.025);      // your support hand further out or closer in
-    this.setHand(this.gun.object3D, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1] * m, turn[2] * m, 'YXZ')));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1] * m, turn[2] * m, 'YXZ'));
+    const fore = !r.pistol && (ATTACH.on(this, 'grip') || {}).id !== 'foregrip' && GRIP.forend(this, at.z);
+    if (fore) {                       // lower the hand until the whole palm is outside the real forend
+      const palm = [[0, -0.014, 0.02], [0, -0.012, -0.01], [0, -0.012, -0.035], [0.025, -0.012, -0.02], [-0.025, -0.012, -0.02]].map(v => new THREE.Vector3(...v));
+      for (let i = 0; i < 20 && palm.some(v => GRIP.distance(v.clone().applyQuaternion(q).add(at).applyMatrix4(fore.to), fore) < 0.002); i++) at.y -= 0.003;
+    }
+    this.setHand(this.gun.object3D, at, q);
     this.fx.cancelInspect();
   },
 
@@ -520,13 +589,16 @@ const HANDLING = {
         this.handGoal = { position: at.sub(hook), quaternion: q };
       }
     }
-    // a magazine you are carrying: your hand is wrapped round its lower end, and stays there
-    const slot = document.getElementById('handmag').object3D;
-    if (this.holding && !this.boltBy && !this.slide) {
-      const size = this.holding.mesh.userData.size, side = this.myHands[1].side;
-      this.setHand(slot, new THREE.Vector3(side * (size[0] / 2 + 0.0155), -0.01 - size[1] * 0.22, 0),
+    // a magazine: your hand stays on the outside of it, carrying it, pushing it home or drawing it out
+    const mag = this.holding || (this.slide && this.slide.mag);
+    if (mag && !this.boltBy) {
+      const size = mag.mesh.userData.size, side = this.myHands[1].side, high = size[1] * mag.mesh.scale.y;
+      const low = RIFLES[mag.gun].pistol ? -high / 2 + 0.002 : Math.min(-0.01 - high * 0.22, -high / 2 + 0.035);
+      // palm flat on its side, knuckles level with its front edge
+      this.setHand(mag.mesh, new THREE.Vector3(side * (size[0] / 2 + 0.0155), low / mag.mesh.scale.y, THREE.MathUtils.clamp(0.035 - size[2] / 2, -0.02, 0.025)),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -side * Math.PI / 2)));
-    } else if (group.parent === slot) this.freeHand();
+      group.scale.set(1 / mag.mesh.scale.y, 1, 1);           // (the hand is turned on its side on the magazine)
+    } else if (group.parent && group.parent.userData.size) this.freeHand();
     const goal = this.handGoal;
     if (goal) {
       const left = this.handBlend || 0, k = left > dt ? dt / left : 1;       // exactly on it once the glide is over
@@ -550,6 +622,7 @@ const HANDLING = {
       [a.trigger, a.grip, a.thumb].forEach((want, i) => { f[i] += (want - f[i]) * ease; });
       const [index, grip, thumb] = f;
       let one, rest, top = thumb * 0.8;
+      const shaped = this.wrapFor(side, n);         // fitted to the shape of what is in this hand
       if (this.held && this.held[side]) { one = rest = 0.65 + 0.4 * grip; }            // round a grenade
       else if (side === 'main' && this.mainOn) {                                      // on this gun's grip
         const fit = GRIPS[this.save.rifle];
@@ -576,7 +649,60 @@ const HANDLING = {
       hand.thumb(real && !wrapped ? real[4] : top);
       const along = side === 'main' ? this.mainOn && !this.held.main : this.twoHand && RIFLES[this.save.rifle].pistol;
       hand.lean(along ? 0.08 : 0.6);          // on a pistol grip the thumb lies along the frame, clear of the sights
+      if (shaped) {
+        const now = this.shown = this.shown || {}, loose = 0.06 * (1 - Math.max(grip, this.analog[side].trigger));   // opens a touch when you squeeze less
+        Object.keys(shaped.fingers).forEach(i => {
+          const key = side + i, want = shaped.fingers[i].map(a => Math.max(0, a - loose));
+          now[key] = (now[key] || want).map((a, k) => a + (want[k] - a) * ease);
+          hand.joints(+i, now[key]);
+        });
+        if (shaped.thumb) { hand.thumb(shaped.thumb.bend); hand.lean(shaped.thumb.lean); }
+      } else [0, 1, 2, 3].forEach(i => { if (this.shown) delete this.shown[side + i]; });
     });
+  },
+
+  // what is in this hand, and the finger angles that wrap it. Worked out once for each new hold.
+  wrapFor: function (side, n) {
+    const hand = this.myHands[n], data = hand.data && hand.data(), group = hand.group;
+    if (!data || (this.save.handTracking && this.realCurl && this.realCurl[side])) return null;
+    let key = null, shape = null, list = [0, 1, 2, 3], thumb = true, M = null;
+    const held = this.held && this.held[side], gear = this.gearHeld && this.gearHeld.hand === side && this.gearHeld.mesh;
+    const stim = this.body && this.body.held && this.body.heldBy === side && this.body.held;
+    const rest = () => { const g = this.handGoal && n === 1 ? this.handGoal : group; return new THREE.Matrix4().compose(g.position, g.quaternion, new THREE.Vector3(1, 1, 1)); };
+    const object = held ? held.mesh : gear || stim;
+    if (object) {
+      key = 'object/' + object.uuid; M = rest;
+      shape = () => {
+        if (!held) return GRIP.object(object);
+        // a grenade is its body, not its ring and lever
+        const round = held.type === 'frag' ? 0.033 : 0.025, p = object.position;
+        return { to: new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z), h: new THREE.Vector3(round, held.type === 'frag' ? round : 0.05, round), r: round };
+      };
+    }
+    else if (side === 'main' && this.mainOn && this.gunOut) {
+      key = 'grip/' + this.save.rifle + '/' + group.position.toArray().map(v => v.toFixed(3));
+      shape = () => GRIP.pistolGrip(this); list = [1, 2, 3]; thumb = false;      // trigger finger and thumb keep their own places
+      M = rest;
+    } else if (side === 'off' && (this.holding || this.slide) && !this.boltBy) {
+      const mag = this.holding || this.slide.mag, size = mag.mesh.userData.size, tall = mag.mesh.scale.y;
+      key = 'mag/' + mag.gun + '/' + size[1] * tall;
+      M = () => { const g = new THREE.Vector3(0, 0, 0), m = rest(); if (this.handGoal) g.copy(this.handGoal.position); m.setPosition(g.x, g.y * tall, g.z); return m; };
+      shape = () => ({ to: new THREE.Matrix4(), h: new THREE.Vector3(size[0] / 2, size[1] * tall / 2, size[2] / 2), r: 0.005 });
+    } else if (side === 'off' && this.twoHand && this.handGoal && !RIFLES[this.save.rifle].pistol && (ATTACH.on(this, 'grip') || {}).id !== 'foregrip') {
+      const z = this.handGoal.position.z;
+      key = 'fore/' + this.save.rifle + '/' + z.toFixed(3);
+      shape = () => GRIP.forend(this, z); thumb = false; M = rest;
+    }
+    if (!key) return null;
+    key += '/' + hand.side;
+    this.wraps = this.wraps || {};
+    if (this.wraps[key] === undefined) {
+      const s = shape();
+      if (!s) return null;                          // the model is still loading
+      const m = M(), at = { head: data.head, side: data.side };
+      this.wraps[key] = { fingers: GRIP.wrap(at, m, s, list), thumb: thumb ? GRIP.thumbWrap(at, m, s) : null };
+    }
+    return this.wraps[key];
   },
 
   // ammunition shows on the magazine itself (ammo.js); this only keeps the gun's parts in step

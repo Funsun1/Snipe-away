@@ -190,6 +190,9 @@ const HANDMESH = {
     const skin = new THREE.Color().fromArray(h.skin);
     return {
       mesh: mesh,
+      head: h,
+      // each joint of one finger on its own, for wrapping round a real shape
+      joints: (i, a) => a.forEach((angle, k) => bend(1 + i * 3 + k, angle - h.rest[1 + i * 3 + k])),
       // i: 0 = index finger. amount: how far the first joint bends, in radians; the other joints follow
       curl: (i, a) => [1, 1.1, 0.6].forEach((share, k) => { const b = 1 + i * 3 + k; bend(b, a * share - h.rest[b]); }),
       thumb: a => { thumbBend = a; thumb(); },
