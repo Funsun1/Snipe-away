@@ -1,7 +1,7 @@
 // Helicopter support, snow map only. Fire the flare gun and the SH-60 flies in, circles the map for exactly
 // 30 seconds and leaves. Whoever fires the flare is put straight behind the door gun, standing. One call each round.
 const HELI = (() => {
-  const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 38, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
+  const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 55, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
   // helicopter space: you stand in the open door on the inner side, facing out (+x)
   const EYE = [1.1, 2.05, 0.4], PIVOT = [1.72, 1.6, 0.4];
   // your eyes start at EYE whatever your height (the platform goes under your feet), so the handles are always mid-chest
@@ -9,7 +9,7 @@ const HELI = (() => {
   const SIGHT = [0, 0.19, 0.1];             // the EOTech on its riser, clear over the top of the gun
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const models = {}, waiting = {}, smoke = [];
-  let stature = 1.6, heights = [], flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
+  let beam, dot, stature = 1.6, heights = [], flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
   const on = { off: null, main: null };      // which handle each hand has hold of
   const was = { off: false, main: false };
   let state = null, called = 0, trigWas = false, press = false, nextShot = 0, spin = 0, puff = 0, noteLeft = 0;
@@ -119,7 +119,7 @@ const HELI = (() => {
     leave(game, game.woods && !game.replay && game.me.alive !== false && !game.spectating);
     state = null;
     stopSound();
-    heli.visible = shadow.visible = flare.visible = button.mesh.visible = false;
+    heli.visible = shadow.visible = flare.visible = button.mesh.visible = beam.visible = dot.visible = false;
   };
 
   const fireFlare = game => {
@@ -269,6 +269,16 @@ const HELI = (() => {
       const riser = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.06), steel);
       riser.position.set(0, SIGHT[1] - 0.08, SIGHT[2]);
       gun.add(grips, riser, sight);
+      // the door gun's laser: a small box under the barrels, and a beam three times as thick as a rifle's. Always on
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.09), steel);
+      box.position.set(0, -0.068, -0.36);
+      gun.add(box);
+      const red = () => new THREE.MeshBasicMaterial({ color: '#ff2a20', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), red());
+      dot = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), red());
+      beam.frustumCulled = false;
+      beam.visible = dot.visible = false;
+      game.el.object3D.add(beam, dot);
       // the pintle: a post up from the cabin floor to the pivot
       bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
       // your platform in the door, with a waist rail behind you and uprights holding it
@@ -381,6 +391,16 @@ const HELI = (() => {
       tail.rotation.x += dt * 45;
       shadow.position.set(at.p.x, WOODS.height(at.p.x, at.p.z) + 0.2, at.p.z);
       hear(game);
+      // the laser follows the barrels and stops at whatever they are pointing at
+      mount.updateWorldMatrix(true, true);
+      const from = gun.localToWorld(V().set(0, -0.068, -0.41)), aim = V().set(0, 0, -1).applyQuaternion(gun.getWorldQuaternion(Q()));
+      const reach = Math.min(200, WOODS.ray(from, aim, 200));
+      beam.position.copy(from);
+      beam.quaternion.copy(gun.getWorldQuaternion(Q()));
+      beam.scale.z = reach;
+      dot.position.copy(from).addScaledVector(aim, reach);
+      dot.scale.setScalar(0.03 + reach * 0.004);
+      beam.visible = dot.visible = true;
 
       const station = state.t >= IN && state.t < IN + ORBIT;
       if (HELI.aboard && (state.t >= IN + ORBIT || game.me.alive === false || game.spectating)) leave(game, game.me.alive !== false && !game.spectating);
