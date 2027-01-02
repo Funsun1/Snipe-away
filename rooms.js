@@ -86,7 +86,7 @@ function gearPack(s, v) {
   s.cloth = 0;
 }
 
-const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4];      // kg, same order as RIFLES
+const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4, 7.5, 3.8];      // kg, same order as RIFLES
 const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, reflex: 0.05, suppressor: 0.5, brake: 0.12, comp: 0.2, laser: 0.1, glaser: 0.1,
   light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
 
@@ -106,8 +106,8 @@ const ROOMS = {
     let n = 0, p = 0;
     RIFLES.forEach((r, i) => {
       const pistol = !!r.pistol, k = pistol ? p++ : n++;
-      const x = -13.8 + (k % 3) * 2.3, y = pistol ? 1.22 : k < 3 ? 3.05 : 2.14;
-      box(metal, x, y, 4.85, 1.9, pistol ? 0.4 : 0.36, 0.05, '#30343a');
+      const x = pistol ? -13.8 + (k % 3) * 2.3 : -13.95 + (k % 4) * 1.68, y = pistol ? 1.22 : k < 4 ? 3.05 : 2.14;
+      box(metal, x, y, 4.85, pistol ? 1.9 : 1.6, pistol ? 0.4 : 0.36, 0.05, '#30343a');
       model(r, x + (pistol ? 0.07 : 0.3), y, 4.75, '0 180 0', pistol ? 2.2 : 0);
       game.shopText[i] = button(x, y - 0.38, 4.82, Math.PI, 1.35, 0.28, '', () => game.buy(i));
     });

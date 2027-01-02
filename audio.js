@@ -52,10 +52,10 @@ const MIXER = [['mine', 'My gun'], ['others', 'Other guns'], ['mech', 'Gun parts
   ['flyby', 'Bullet flybys'], ['ambience', 'Outdoors'], ['echo', 'Echo / rooms'], ['ui', 'Clicks / gear']];
 
 // how loud each gun is, unsuppressed and suppressed
-const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.75, 0.3], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32]];
+const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.75, 0.3], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4], [0.85, 0.36]];
 
 // extra low end for each gun: [below this pitch (Hz), boost (dB)]
-const GUN_BODY = [[150, 8], [180, 6], [120, 10], [200, 5], [260, 4], [240, 4], [170, 8], [210, 6]];
+const GUN_BODY = [[150, 8], [180, 6], [120, 10], [200, 5], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9], [180, 7]];
 
 // stand-ins if the recordings have not loaded. per gun, same order as RIFLES: boom pitch (Hz), crack level, body length (s), echo length (s), loudness
 const SHOT_VOICES = [
@@ -66,8 +66,27 @@ const SHOT_VOICES = [
   { pitch: 150, crack: 0.9, body: 0.13, echo: 0.6, gain: 0.6 },   // Glock
   { pitch: 130, crack: 0.8, body: 0.15, echo: 0.7, gain: 0.62 },  // Luger
   { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 },     // Desert Eagle
-  { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 }   // M4A1
+  { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 },  // M4A1
+  { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 },  // M249
+  { pitch: 72, crack: 1.0, body: 0.26, echo: 1.5, gain: 0.9 }     // MCX Spear
 ];
+
+const EXTRA_CLIPS = {
+  '8shot': [[0.0, 1.3441], [1.3941, 1.3889], [2.8329, 1.2953]],
+  '8quiet': [[4.1783, 0.4946]],
+  '8out': [[4.7229, 0.6311]],
+  '8in': [[5.404, 0.7698]],
+  '8back': [[6.2238, 0.4798]],
+  '8home': [[6.7537, 0.8261]],
+  '8dry': [[7.6297, 0.3461]],
+  '9shot': [[8.0259, 1.5244], [9.6002, 1.5715], [11.2218, 1.4728]],
+  '9quiet': [[12.7446, 0.6315]],
+  '9out': [[13.4261, 0.4125]],
+  '9in': [[13.8886, 0.6844]],
+  '9back': [[14.623, 0.4905]],
+  '9home': [[15.1635, 0.479]],
+  '9dry': [[15.6925, 0.3805]]
+};
 
 const SFX = {
   ctx: null,
@@ -77,6 +96,7 @@ const SFX = {
   // fetched as soon as the page opens, unpacked once sound is allowed to start
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   packs: null,
+  fetchExtra: fetch('extra.ogg?v=32').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   bus: {},
   takes: {},             // which take of each sound played last
@@ -101,11 +121,17 @@ const SFX = {
     SFX.open = SFX.space(2.0, [[0.14, 0.35], [0.31, 0.25], [0.55, 0.18], [0.9, 0.11]], 3, 0.12);
     SFX.fetchGuns.then(data => data && a.decodeAudioData(data)).then(b => { SFX.guns = b || null; }).catch(() => {});
     SFX.fetchPacks.then(data => data && a.decodeAudioData(data)).then(b => { SFX.packs = b || null; }).catch(() => {});
+    SFX.fetchExtra.then(data => data && a.decodeAudioData(data)).then(b => { SFX.extra = b || null; }).catch(() => {});
     return a;
   },
 
   // where to find one sound of gun i: your recording if there is one, otherwise the old library one
   find: function (i, name) {
+    const extra = SFX.extra && EXTRA_CLIPS[i + name];          // M249 and MCX Spear (extra.ogg)
+    if (extra) {
+      const [at, length] = extra[Math.floor(Math.random() * extra.length)];
+      return { buffer: SFX.extra, at: at, length: length };
+    }
     const takes = SFX.packs && PACK_CLIPS[i + name];
     if (takes) {
       let k = Math.floor(Math.random() * takes.length);

@@ -19,8 +19,8 @@ const PARTS = [
   { id: 'wrap', slot: 'stock', name: 'Cheek wrap' },
   { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
   { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
-  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: 7 },
-  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: 7 },
+  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: [7, 9] },
+  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: [7, 9] },
   { id: 'thermal', slot: 'optic', name: 'Thermal sight' },
   { id: 'thermal2', slot: 'optic', name: 'Box thermal' },
   { id: 'longbar', slot: 'barrel', name: 'Long barrel', speed: 1.1, kick: 0.95 },
@@ -41,7 +41,9 @@ const RIFLE_MOUNTS = [
   { grip: [0, -0.0115, -0.32], side: [0.0335, 0.012, -0.34], stock: [0, 0.0585, 0.165], optic: [0, 0.0588, -0.07] },
   null, null, null,
   { grip: [0, 0.0084, -0.34], side: [0.037, 0.036, -0.4], stock: [0, 0.0565, 0.2], optic: [0, 0.0653, -0.05],
-    mag: [0, -0.09, -0.125], buttstock: [0, 0.035, 0.185] }
+    mag: [0, -0.09, -0.125], buttstock: [0, 0.035, 0.185] },
+  { grip: [0, -0.044, -0.27], side: [0.036, -0.022, -0.33], optic: [0, 0.079, -0.06] },                          // M249
+  { grip: [0, -0.016, -0.3], side: [0.03, 0.036, -0.38], optic: [0, 0.084, -0.05], buttstock: [0, 0.028, 0.18] }   // MCX Spear
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
 const PISTOL_OPTIC = [[0, 0.0545, 0.012], [0, 0.0512, -0.036], [0, 0.0525, -0.105]];   // Glock slide, Luger receiver, Eagle's barrel rail
@@ -281,7 +283,7 @@ const ATTACH = {
   },
 
   allowed: function (i, part) {
-    if (!ATTACH.mount(i, part.slot) || (part.only !== undefined && part.only !== i)) return false;
+    if (!ATTACH.mount(i, part.slot) || (part.only !== undefined && ![].concat(part.only).includes(i))) return false;
     return !(RIFLES[i].pistol && part.slot === 'optic' && part.id !== 'reflex');   // pistols take the mini reflex
   },
 

@@ -9,9 +9,10 @@ const SHELLS = {
   '762R':  { rim: 14.48, thick: 1.63, base: 12.42, shoulder: [39.45, 11.73], neck: [43.4, 8.6], mouth: 8.6, caseLen: 53.7, oal: 77.16, bullet: 7.92 },
   '338':   { rim: 14.93, thick: 1.5, groove: 13.2, groveEnd: 3.9, base: 14.91, shoulder: [54.9, 13.8], neck: [60.6, 9.41], mouth: 9.41, caseLen: 69.2, oal: 93.5, bullet: 8.61 },
   '50BMG': { rim: 20.4, thick: 2.1, groove: 17.3, groveEnd: 5.3, base: 20.4, shoulder: [76.4, 18.1], neck: [84, 14.2], mouth: 14.2, caseLen: 99.3, oal: 138, bullet: 12.96 },
-  '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 }
+  '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 },
+  '68':    { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.5], neck: [43.5, 7.9], mouth: 7.9, caseLen: 51, oal: 71, bullet: 7.04 }
 };
-const SHELL_OF = ['338', '762R', '50BMG', '308', '9x19', '9x19', '50AE', '556'];
+const SHELL_OF = ['338', '762R', '50BMG', '308', '9x19', '9x19', '50AE', '556', '556', '68'];
 // cartridge length and radius per gun (metres), same order as RIFLES
 const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
 
@@ -26,7 +27,10 @@ const STACKS = [
   { rim: 0.0125, drop: 0.003, line: [[-0.006, 0.008], [-0.0333, -0.054]], double: true, inner: 0.0098, fit: 1 },        // Glock
   { rim: 0.0246, drop: 0.006, line: [[-0.0062, 0.019], [-0.0517, -0.072]], double: false, inner: 0.006, fit: 0.94 },    // Luger
   { rim: 0.0119, drop: 0.0025, line: [[-0.0122, 0.004], [-0.0176, -0.077]], double: false, inner: 0.0092, fit: 0.88 },  // Desert Eagle
-  { rim: 0.0152, drop: 0, line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103, fit: 1 }   // M4A1
+  { rim: 0.0152, drop: 0, line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103, fit: 1 },  // M4A1
+  // M249: the box is closed, so what you see is the belt: from the feed tray down the left side into the box [x, y, z]
+  { belt: [[0.147, 0.047, -0.019], [0.147, 0.044, -0.029], [0.147, 0.035, -0.035], [0.147, 0.0237, -0.0372], [0.147, 0.0122, -0.0378], [0.147, 0.0007, -0.0376], [0.147, -0.0108, -0.0366], [0.147, -0.0222, -0.035], [0.147, -0.0334, -0.0325]] },
+  { rim: -0.028, drop: 0, line: [[0.146, -0.035], [0.146, -0.11]], double: true, inner: 0.012, fit: 1 }                   // MCX Spear
 ];
 
 const ROUNDS = {
@@ -58,11 +62,11 @@ const ROUNDS = {
     const brass = '#c7a24c', copper = '#b66a3a';
     turn([[0, 0], [0, s.rim * 0.5]], '#d8d4c8');                                  // primer face
     turn([[0, s.rim * 0.5], [0, s.rim * 0.56]], '#3a2c14');                       // its pocket
-    turn([[0, s.rim * 0.56], [0, s.rim - 0.5], [0.25, s.rim], [s.thick, s.rim]], brass);
+    turn([[0, s.rim * 0.56], [0, s.rim - 0.5], [0.25, s.rim], [s.thick, s.rim]], id === '68' ? '#b9bec4' : brass);     // the 6.8 has a steel base
     const body = s.groove
       ? [[s.thick, s.rim], [s.thick, s.groove], [s.groveEnd - 0.7, s.groove], [s.groveEnd, s.base]]
       : [[s.thick, s.rim], [s.thick, s.base]];                                     // rimmed: no groove
-    turn(body, '#a8873c');
+    turn(body, id === '68' ? '#8e949b' : '#a8873c');
     const from = s.groove ? s.groveEnd : s.thick;
     turn(s.shoulder ? [[from, s.base], s.shoulder, s.neck, [s.caseLen, s.mouth]] : [[from, s.base], [s.caseLen, s.mouth]], brass);
     turn([[s.caseLen, s.mouth], [s.caseLen, s.bullet]], '#6d5524');
@@ -85,11 +89,12 @@ const ROUNDS = {
     set = new THREE.Group();
     set.name = 'rounds';
     const shells = new THREE.InstancedMesh(ROUNDS.geometry(i), ROUNDS.material(), 40);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(len, 0.07) * 0.82, 0.0035, Math.min(radius * 2.2, stack.inner * 1.8)),
+    const plate = stack.belt ? new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.0045, 0.0132),       // the links
+      new THREE.MeshStandardMaterial({ color: '#2c2e30', metalness: 0.6, roughness: 0.5 }), stack.belt.length) : new THREE.Mesh(new THREE.BoxGeometry(Math.min(len, 0.07) * 0.82, 0.0035, Math.min(radius * 2.2, stack.inner * 1.8)),
       new THREE.MeshStandardMaterial({ color: '#4a4d50', roughness: 0.6 }));
     plate.material.name = 'Dot';
     shells.name = plate.name = 'rounds';
-    shells.frustumCulled = false;
+    shells.frustumCulled = plate.frustumCulled = false;
     set.add(shells, plate);
     set.userData.gun = i;
     node.add(set);
@@ -106,6 +111,17 @@ const ROUNDS = {
     const key = [i, n, cap, stretch].join('/');
     if (set.userData.key === key) return;
     set.userData.key = key;
+    if (STACKS[i].belt) {                // one cartridge and link per round left, until the box hides the rest
+      const path = STACKS[i].belt, on = Math.min(n, path.length), m = new THREE.Matrix4(), from = path.length - on;
+      for (let k = 0; k < on; k++) {                 // a short belt is the end still hanging from the tray
+        const [x, y, z] = path[k];
+        shells.setMatrixAt(k, m.makeTranslation(x, y, z));
+        plate.setMatrixAt(k, m.makeTranslation(x - 0.012, y - 0.004, z));
+      }
+      shells.count = plate.count = on;
+      shells.instanceMatrix.needsUpdate = plate.instanceMatrix.needsUpdate = true;
+      return;
+    }
     const stack = STACKS[i], line = stack.line, [len, radius] = CARTRIDGE[i], d = radius * 2;
     const bottom = line[line.length - 1][1];
     const floor = stack.rim - (stack.drop + d + 0.0008);           // the solid body starts here

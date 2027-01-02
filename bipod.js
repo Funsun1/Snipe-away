@@ -10,7 +10,8 @@ const BIPODS = {
   0: { hip: [0.023, -0.028, -0.424], len: 0.255, fold: -1, open: 1.4, grab: [0.45, 1] },       // AWM
   1: { hip: [0.021, -0.024, -0.4], len: 0.235, fold: -1, open: 1.4, grab: [0.45, 1], part: true },  // SVD, clamp-on
   2: { hip: [0.027, -0.036, -0.464], len: 0.285, fold: -1, open: 1.4, grab: [0.45, 1] },       // TAC-50
-  3: { hip: [0.022, -0.006, -0.385], len: 0.21, fold: 1, open: 1.74, grab: [0, 0.22] }          // Scout, in the forend
+  3: { hip: [0.022, -0.006, -0.385], len: 0.21, fold: 1, open: 1.74, grab: [0, 0.22] },         // Scout, in the forend
+  8: { hip: [0.031, -0.008, -0.432], len: 0.21, fold: 1, open: 1.7, grab: [0.3, 1] }         // M249
 };
 const FOOT = 0.009;            // radius of a rubber foot
 const SPLAY = 0.27;            // how far the legs spread sideways when down (radians)

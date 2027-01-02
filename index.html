@@ -32,37 +32,37 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=31"></script>
-<script src="weapon-fx.js?v=31"></script>
-<script src="ammo.js?v=31"></script>
-<script src="grenade.js?v=31"></script>
-<script src="optics.js?v=31"></script>
-<script src="thermal.js?v=31"></script>
-<script src="attach.js?v=31"></script>
-<script src="settings.js?v=31"></script>
-<script src="grip.js?v=31"></script>
-<script src="handling.js?v=31"></script>
-<script src="bipod.js?v=31"></script>
-<script src="pose.js?v=31"></script>
-<script src="holsters.js?v=31"></script>
-<script src="match.js?v=31"></script>
-<script src="extras.js?v=31"></script>
-<script src="bunker.js?v=31"></script>
-<script src="rooms.js?v=31"></script>
-<script src="range.js?v=31"></script>
-<script src="pointer.js?v=31"></script>
-<script src="hands.js?v=31"></script>
-<script src="soldier.js?v=31"></script>
-<script src="screens.js?v=31"></script>
-<script src="decor.js?v=31"></script>
-<script src="interiors.js?v=31"></script>
-<script src="woodland.js?v=31"></script>
-<script src="ffa.js?v=31"></script>
-<script src="version.js?v=31"></script>
-<script src="rig.js?v=31"></script>
-<script src="killcam.js?v=31"></script>
-<script src="ragdoll.js?v=31"></script>
-<script src="bots.js?v=31"></script>
+<script src="audio.js?v=32"></script>
+<script src="weapon-fx.js?v=32"></script>
+<script src="ammo.js?v=32"></script>
+<script src="grenade.js?v=32"></script>
+<script src="optics.js?v=32"></script>
+<script src="thermal.js?v=32"></script>
+<script src="attach.js?v=32"></script>
+<script src="settings.js?v=32"></script>
+<script src="grip.js?v=32"></script>
+<script src="handling.js?v=32"></script>
+<script src="bipod.js?v=32"></script>
+<script src="pose.js?v=32"></script>
+<script src="holsters.js?v=32"></script>
+<script src="match.js?v=32"></script>
+<script src="extras.js?v=32"></script>
+<script src="bunker.js?v=32"></script>
+<script src="rooms.js?v=32"></script>
+<script src="range.js?v=32"></script>
+<script src="pointer.js?v=32"></script>
+<script src="hands.js?v=32"></script>
+<script src="soldier.js?v=32"></script>
+<script src="screens.js?v=32"></script>
+<script src="decor.js?v=32"></script>
+<script src="interiors.js?v=32"></script>
+<script src="woodland.js?v=32"></script>
+<script src="ffa.js?v=32"></script>
+<script src="version.js?v=32"></script>
+<script src="rig.js?v=32"></script>
+<script src="killcam.js?v=32"></script>
+<script src="ragdoll.js?v=32"></script>
+<script src="bots.js?v=32"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -98,7 +98,13 @@ const RIFLES = [
     knob: [0, 0.042, 0.026], rack: [-0.029, 0.022, -0.03], well: [0, -0.09, 0.014], lean: 0.05, rail: [0, -0.0135, -0.15], chamber: [0.0025, 0.0475, -0.012] },
   { name: 'M4A1', round: '5.56x45mm', irons: true, auto: true, price: 250, zoom: 1, reload: 0.075, mag: 30, bolt: false, level: 2, damage: 34, speed: 905, drop: 9.81, boom: 2400, file: 'M4A1.glb', furniture: true,
     hold: [0, -0.056, 0.004], half: 0.0153, butt: [0, -0.009, 0.273], support: [0.003, -0.008, -0.3], muzzle: [0, 0.035, -0.592], device: 0.04, eye: [0, 0.1015, 0.012],
-    knob: [0, 0.052, 0.037], rack: [-0.04, 0.004, 0.012], well: [0, -0.06, -0.125], lean: 0.1, chamber: [0.0048, 0.0375, -0.12] }
+    knob: [0, 0.052, 0.037], rack: [-0.04, 0.004, 0.012], well: [0, -0.06, -0.125], lean: 0.1, chamber: [0.0048, 0.0375, -0.12] },
+  { name: 'M249 SAW', round: '5.56x45mm belt', irons: true, auto: true, price: 0, zoom: 1, reload: 0.08, mag: 100, bolt: false, level: 1, damage: 31, speed: 915, drop: 9.81, boom: 2400, file: 'M249.glb', furniture: true,
+    hold: [0, -0.065, -0.003], half: 0.0155, butt: [0, 0.007, 0.321], support: [0.003, -0.068, -0.28], muzzle: [0, 0.035, -0.613], device: 0.053, eye: [0, 0.09, 0.033],
+    knob: [0.045, 0.018, -0.141], rack: [0.03, 0.004, 0.012], well: [0, -0.045, -0.144], lean: 0.1, chamber: [0.023, 0.018, -0.12] },
+  { name: 'MCX Spear', round: '6.8x51mm', irons: true, auto: true, price: 0, zoom: 1, reload: 0.09, mag: 20, bolt: false, level: 1, damage: 44, speed: 880, drop: 9.81, boom: 2500, file: 'Spear.glb', furniture: true,
+    hold: [0, -0.068, 0.008], half: 0.0148, butt: [0, 0.01, 0.261], support: [0.003, -0.041, -0.31], muzzle: [0, 0.035, -0.655], device: 0.059, eye: [0, 0.1175, 0.037],
+    knob: [-0.028, 0.054, -0.137], rack: [-0.04, 0.004, 0.012], well: [0, -0.06, -0.148], lean: 0.1, chamber: [0.018, 0.04, -0.12] }
 ];
 const ROOM = { y: 5, z: 44 };              // knocked-out boxes on the map
 const LOBBY = { y: -200 };                  // your hidden bunker
@@ -122,7 +128,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=31)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=32)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -1484,7 +1490,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=31"></script>
+<script src="graphics.js?v=32"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>
