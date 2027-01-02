@@ -97,7 +97,7 @@ const HOLSTERS = {
     this.myHands[1].group.rotation.set(-0.7, 0, 0);
   },
 
-  offBusy: function () { return !!(this.holding || this.boltBy || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
+  offBusy: function () { return !!(this.holding || this.boltBy || this.bipodBy || this.carried || this.tool || this.held.off || (this.body.held && this.body.heldBy === 'off')); },
 
   // ---------- what you carry ----------
   savedLoadout: function () {
@@ -213,6 +213,7 @@ const HOLSTERS = {
     gun.updateWorldMatrix(true, false);
     const from = { p: gun.getWorldPosition(new THREE.Vector3()), q: gun.getWorldQuaternion(new THREE.Quaternion()) };
     this.boltBy = null;
+    BIPOD.stow(this, i);
     this.pull = this.locked ? TRAVEL : 0;
     if (this.extracted && !this.locked) { this.extracted = false; if (!this.chambered && this.magIn && this.ammo > 0) this.chambered = true; }
     this.keepRounds();
@@ -417,6 +418,7 @@ const HOLSTERS = {
       }
     } else {
       if (this.offBusy() || this.twoHand) return false;
+      if (BIPOD.grab(this, 'grip')) return true;
       if (ATTACH.grab(this)) return true;
     }
     const best = this.grabbable(hand)[0];

@@ -15,6 +15,7 @@ const PARTS = [
   { id: 'glaser', slot: 'side', name: 'Green laser', laser: '#3dff5a' },
   { id: 'light', slot: 'side', name: 'Flashlight', light: true },
   { id: 'foregrip', slot: 'grip', name: 'Foregrip', kick: 0.85 },
+  { id: 'bipod', slot: 'grip', name: 'Bipod', only: 1 },       // the SVD has none of its own
   { id: 'wrap', slot: 'stock', name: 'Cheek wrap' },
   { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
   { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
@@ -212,6 +213,9 @@ const ATTACH = {
       add(new THREE.CircleGeometry(0.0145, 20), lamp, 0, 0, -0.0535, Math.PI);
       tube(0.008, 0.008, steel, 0, 0, 0.044);
       box(0.012, 0.012, 0.03, dark, -0.012, 0, 0.005);
+    } else if (id === 'bipod') {                  // as it looks on the bench, legs folded
+      box(0.038, 0.017, 0.044, black, 0, -0.005, 0);
+      [-1, 1].forEach(k => { tube(0.0064, 0.22, black, k * 0.022, -0.012, -0.11, 12); tube(0.009, 0.022, dark, k * 0.022, -0.012, -0.222, 12); });
     } else if (id === 'foregrip') {
       box(0.028, 0.012, 0.05, steel, 0, -0.006, 0);
       add(new THREE.CylinderGeometry(0.015, 0.013, 0.078, 12), black, 0, -0.05, 0);
@@ -266,7 +270,8 @@ const ATTACH = {
     Object.keys(chosen).forEach(slot => {
       const part = partOf(chosen[slot]);
       if (!part || !ATTACH.allowed(i, part) || slot === 'mag') return;     // a magazine is the gun's own, reshaped
-      const mesh = ATTACH.build(part.id);
+      const mesh = part.id === 'bipod' ? new THREE.Group() : ATTACH.build(part.id);     // BIPOD.fit draws the working one
+      mesh.userData.id = part.id;
       mesh.position.fromArray(ATTACH.mount(i, slot));
       if (slot === 'optic') mesh.add(OPTICS.reticle(part.id));
       if (r.pistol) mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
@@ -300,6 +305,7 @@ const ATTACH = {
     if (muzzle) tip[2] -= (muzzle.id === 'suppressor' ? 0.17 : 0.075) * (r.pistol ? 0.65 : 1);
     game.fx.muzzle.fromArray(tip);
     game.fx.flash.position.fromArray(tip);
+    BIPOD.fit(game, i);
   },
 
   screws: function (mesh, part, depth) {
@@ -332,7 +338,7 @@ const ATTACH = {
     const Y = LOBBY.y;
     game.bench = PARTS.map((part, k) => {
       const mesh = ATTACH.build(part.id);
-      const z = 7.02 + k * 0.244;
+      const z = 7.02 + k * 0.232;
       mesh.position.set(-11.15, Y + (part.id === 'foregrip' ? 1.075 : part.slot === 'optic' ? 0.978 : 1.0), z);
       if (part.slot === 'muzzle') { mesh.rotation.y = Math.PI / 2; mesh.position.x -= 0.07; }
       mesh.scale.setScalar(1.5);        // shown a bit large so they are easy to pick out
@@ -437,7 +443,7 @@ const ATTACH = {
     let id = found && found.part.id;
     if (!id && me.x < -8.5 && game.gunOut) {                // at the bench you can also take parts off your gun
       if (game.pending && near(game.pending.mesh, 0.1)) { id = game.pending.part.id; ATTACH.drop(game); }
-      const on = !id && game.mods.children.find(m => near(m, 0.09));
+      const on = !id && game.mods.children.find(m => m.userData.slot && near(m, 0.09));
       if (on) {
         id = on.userData.id;
         delete game.save.mods[game.save.rifle][on.userData.slot];

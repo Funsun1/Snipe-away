@@ -264,7 +264,7 @@ const HANDLING = {
 
   // magazines and the action; `by` is 'trigger' or 'grip'
   act: function (by) {
-    if (this.holding || this.slide || this.boltBy || this.twoHand) return false;
+    if (this.holding || this.slide || this.boltBy || this.twoHand || this.bipodBy) return false;
     const hand = this.handPos();
     const loose = this.looseNear();
     if (loose) {
@@ -319,6 +319,7 @@ const HANDLING = {
     if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
     if (this.mainHandAction('off')) return;
     if (this.held.off || this.carried || this.tool || this.carry) return;
+    if (BIPOD.grab(this, 'trigger')) return;
     if (THERMAL.touched(this)) { THERMAL.cycle(this); return; }      // the mode button on the thermal sight
     const side = ATTACH.on(this, 'side');
     if (side && this.gunOut) {
@@ -344,6 +345,7 @@ const HANDLING = {
     }
     if (this.slide && this.slide.by === by) this.endSlide();
     if (this.boltBy === by) this.releaseBolt();
+    if (this.bipodBy === by) BIPOD.letGo(this);
   },
 
   releaseBolt: function () {
@@ -487,7 +489,7 @@ const HANDLING = {
     const r = RIFLES[this.save.rifle];
     const at = new THREE.Vector3().fromArray(r.support || [0.003, -0.03, -0.3]);
     let turn = r.supportRot || [0.45, -0.65, Math.PI];      // wrist low and back, palm under the forend
-    if (!r.pistol && ATTACH.on(this, 'grip')) {      // hold the foregrip instead
+    if (!r.pistol && (ATTACH.on(this, 'grip') || {}).id === 'foregrip') {      // hold the foregrip instead
       const mount = ATTACH.mount(this.save.rifle, 'grip');
       at.set(-0.032, mount[1] - 0.05, mount[2] + 0.015);
       turn = [0, -0.25, 1.57];
@@ -554,7 +556,7 @@ const HANDLING = {
         one = fit.trigger + 0.9 * index;
         rest = fit.wrap + 0.2 * grip + gripTweak(this.save, this.save.rifle).wrap * 0.08;
       }
-      else if (side === 'off' && (this.holding || this.slide || this.tool || this.carried)) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
+      else if (side === 'off' && (this.holding || this.slide || this.tool || this.carried || this.bipodBy)) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
       else if (side === 'off' && this.boltBy) {
         rest = RIFLES[this.save.rifle].rack ? 0.55 + 0.7 * Math.max(grip, index) : 1.25;
         one = rest;
@@ -568,7 +570,7 @@ const HANDLING = {
       else { one = 0.12 + Math.max(1.2 * index, 0.25 * grip); rest = 0.15 + 1.25 * grip; }
       // with hand tracking, each finger does what your own finger is doing (round a gun only the trigger finger is free)
       const real = this.save.handTracking && this.realCurl && this.realCurl[side];
-      const wrapped = (side === 'main' && this.mainOn) || (side === 'off' && (this.twoHand || this.boltBy || this.holding || this.slide || this.tool || this.carried)) || (this.held && this.held[side]);
+      const wrapped = (side === 'main' && this.mainOn) || (side === 'off' && (this.twoHand || this.boltBy || this.holding || this.slide || this.tool || this.carried || this.bipodBy)) || (this.held && this.held[side]);
       hand.curl(0, real && !(this.held && this.held[side]) ? real[0] : one);
       [1, 2, 3].forEach(i => hand.curl(i, real && !wrapped ? real[i] : rest));
       hand.thumb(real && !wrapped ? real[4] : top);

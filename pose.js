@@ -140,6 +140,12 @@ const POSE = {
     q = this.settled.q.clone();
     grip = this.settled.grip.clone();
 
+    // a bipod resting on something takes over from your hands; the kick still goes on top
+    if (pointed && this.gunOut) {
+      const rest = BIPOD.solve(this, dt, q, grip, hold);
+      if (rest) { q = rest.q; grip = rest.grip; }
+    }
+
     // 5. this gun's kick, springing back
     const s = this.springs, snap = feel.snap;
     for (let left = dt; left > 0; left -= 1 / 240) {
@@ -225,6 +231,7 @@ const POSE = {
     const muzzle = ATTACH.on(this, 'muzzle'), fore = ATTACH.on(this, 'grip'), butt = ATTACH.on(this, 'buttstock');
     let k = (muzzle ? muzzle.kick : 1) * (fore && fore.kick ? fore.kick : 1) * (butt && butt.kick ? butt.kick : 1);
     k *= this.stockOn > 0.5 ? 0.45 : this.twoHand ? 0.65 : 1;
+    if (BIPOD.resting(this)) k *= 0.45;                 // the bipod soaks up much of it
     const jolt = (name, peak) => { this.springs[name][1] += peak * feel.snap * 2.4; };
     const any = () => Math.random() * 2 - 1;
     this.pulse('main', feel.buzz[0], feel.buzz[1]);
