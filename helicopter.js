@@ -399,7 +399,7 @@ const HELI = (() => {
         }
         rig.position.copy(heli.localToWorld(state.fix.p.clone()));
         rig.rotation.y = at.yaw + state.fix.yaw;
-        game.floorY = rig.y;
+        game.floorY = rig.position.y;
         doorGun(game, dt);
       }
 
