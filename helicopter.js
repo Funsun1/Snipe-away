@@ -1,0 +1,319 @@
+// Helicopter support, snow map only. Fire the flare gun and the SH-60 flies in, circles the map for exactly
+// 30 seconds and leaves. While it is on station you can take the door gun. One call each round.
+const HELI = (() => {
+  const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 38, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
+  const SEAT = [0.72, 2.05, 0.4], GUN = [1.32, 1.62, 0.4];       // in the open door on the helicopter's inner side
+  const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+  const models = {}, waiting = {}, smoke = [];
+  let flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound;
+  let state = null, called = 0, trigWas = false, press = false, nextShot = 0, spin = 0, puff = 0, noteLeft = 0;
+
+  const model = (name, into) => { if (models[name]) into.add(models[name].clone(true)); else waiting[name].push(into); return into; };
+  const load = (game, name) => {
+    waiting[name] = [];
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=50)', visible: 'false' });
+    e.addEventListener('model-loaded', ev => {
+      const m = ev.detail.model;
+      m.removeFromParent();
+      m.traverse(o => { if (o.isMesh) { o.material.metalness = Math.min(o.material.metalness, 0.3); o.material.emissive.set('#101214'); o.userData.shared = true; } });
+      models[name] = m;
+      waiting[name].splice(0).forEach(into => into.add(m.clone(true)));
+    });
+  };
+
+  let soft;
+  const glow = (color, size, additive, opacity) => {
+    if (!soft) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+      soft = new THREE.CanvasTexture(c);
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: color, transparent: true, depthWrite: false, fog: false,
+      opacity: opacity === undefined ? 1 : opacity, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    s.scale.setScalar(size);
+    return s;
+  };
+
+  // ---------- the engine and rotor, made in code and placed by distance and direction ----------
+  const startSound = () => {
+    const a = SFX.ctx;
+    if (!a || sound) return;
+    const noise = a.createBuffer(1, a.sampleRate, a.sampleRate), d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(); src.buffer = noise; src.loop = true;
+    const low = a.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 280;
+    const chop = a.createGain(); chop.gain.value = 0.6;
+    const lfo = a.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 17;        // four blades going round
+    const depth = a.createGain(); depth.gain.value = 0.55;
+    lfo.connect(depth).connect(chop.gain);
+    const whine = a.createOscillator(); whine.type = 'triangle'; whine.frequency.value = 640;
+    const soften = a.createGain(); soften.gain.value = 0.045;
+    const pan = a.createStereoPanner(), level = a.createGain(); level.gain.value = 0;
+    src.connect(low).connect(chop).connect(pan);
+    whine.connect(soften).connect(pan);
+    pan.connect(level).connect(SFX.bus.others);
+    [src, lfo, whine].forEach(n => n.start());
+    sound = { nodes: [src, lfo, whine], pan: pan, level: level };
+  };
+  const stopSound = () => {
+    if (!sound) return;
+    sound.nodes.forEach(n => n.stop());
+    sound.level.disconnect();
+    sound = null;
+  };
+  const hear = game => {
+    if (!sound) return;
+    const cam = game.el.camera, at = heli.position.clone().applyMatrix4(cam.matrixWorldInverse), dist = at.length();
+    sound.pan.pan.value = HELI.aboard ? 0 : THREE.MathUtils.clamp(at.x / Math.max(1, dist), -0.9, 0.9);
+    sound.level.gain.value = game.save.sound ? (HELI.aboard ? 0.5 : 2.2 / (1 + dist / 22)) : 0;
+  };
+
+  // ---------- where the helicopter is, t seconds after the call ----------
+  const path = t => {
+    const p = V(), v = V();
+    const s = THREE.MathUtils.clamp(t - IN, 0, ORBIT), a = state.start - s * (Math.PI * 2 / ORBIT);     // clockwise, so the door faces in
+    p.set(Math.cos(a) * RADIUS, state.height, Math.sin(a) * RADIUS);
+    v.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(SPEED);
+    const away = t < IN ? IN - t : t > IN + ORBIT ? t - IN - ORBIT : 0;
+    if (away) {                          // straight in from, and out to, far beyond the boundary
+      const dir = v.clone().normalize();
+      p.addScaledVector(dir, (t < IN ? -1 : 1) * (SPEED * away + 3 * away * away));
+      p.y += away * away * 0.35;
+    }
+    return { p: p, yaw: Math.atan2(v.x, v.z) };
+  };
+
+  const board = game => {
+    if (game.gunOut) game.stow();
+    if (game.gunOut) return;
+    const head = game.el.camera.getWorldPosition(V());
+    state.back = { x: head.x, z: head.z };
+    HELI.aboard = true;
+    state.yaw = null;
+    game.stance = 0; game.drop = 0;
+    SFX.touch(game, 300);
+  };
+  const leave = (game, alive) => {
+    if (!HELI.aboard) return;
+    HELI.aboard = false;
+    if (alive && state && state.back) game.teleport(state.back.x, WOODS.height(state.back.x, state.back.z), state.back.z);
+  };
+  const end = game => {
+    leave(game, game.woods && !game.replay && game.me.alive !== false && !game.spectating);
+    state = null;
+    stopSound();
+    heli.visible = shadow.visible = flare.visible = button.mesh.visible = false;
+  };
+
+  const fireFlare = game => {
+    const held = holder(game), mesh = game.held[held].mesh;
+    mesh.updateWorldMatrix(true, false);
+    const from = mesh.localToWorld(V().set(0, 0.06, -0.2));
+    if (!(game.woods && game.inArena && game.playing) || state || called === game.roundStart) { SFX.touch(game, 180, 0.35); game.pulse(held, 0.25, 40); return; }
+    called = game.roundStart;
+    const dir = V().set(0, 0, -1).applyQuaternion(mesh.getWorldQuaternion(Q()));
+    dir.y = Math.max(dir.y, 0.35);                  // it always climbs
+    flare.position.copy(from);
+    flare.visible = true;
+    const start = Math.random() * Math.PI * 2;
+    let ground = 0;
+    for (let k = 0; k < 24; k++) ground = Math.max(ground, WOODS.height(Math.cos(k / 24 * Math.PI * 2) * RADIUS, Math.sin(k / 24 * Math.PI * 2) * RADIUS));
+    state = { t: 0, start: start, height: ground + HEIGHT, vel: dir.normalize().multiplyScalar(30), age: 0 };
+    SFX.touch(game, 90, 1); SFX.touch(game, 900, 0.5);
+    game.pulse(held, 1, 120);
+    BOTS.noise(from.x, from.z, 120, game.me);
+    note.mesh.visible = true;
+    noteLeft = 3.5;
+    startSound();
+  };
+
+  // ---------- the door gun ----------
+  const doorGun = (game, dt) => {
+    const main = game.analog.main.trigger, off = game.analog.off.trigger, hand = off > 0.5 && main <= 0.5 ? 'off' : 'main';
+    const el = NADE.hands(game)[hand].object3D;
+    el.updateWorldMatrix(true, false);
+    const xr = game.xrHands(), ray = xr && xr[hand] && xr[hand].aim;
+    const aim = ray ? game.rig.object3D.getWorldQuaternion(Q()).multiply(ray) : el.getWorldQuaternion(Q()).multiply(OLD_ANGLE);
+    const d = V().set(0, 0, -1).applyQuaternion(aim).applyQuaternion(heli.quaternion.clone().invert());
+    const yaw = THREE.MathUtils.clamp(Math.atan2(d.z, d.x), -1.2, 1.2), pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)), -1.25, 0.25);
+    const want = Q().setFromEuler(new THREE.Euler(pitch, Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), 0, 'YXZ'));
+    gun.quaternion.slerp(want, 1 - Math.exp(-dt * 18));
+    const firing = Math.max(main, off) > 0.5 && !game.menuOpen;
+    spin += ((firing ? 40 : 0) - spin) * Math.min(1, dt * 6);
+    barrels.rotation.z += spin * dt;
+    const now = performance.now();
+    if (!firing || now < nextShot || spin < 20) return;
+    nextShot = now + 60;
+    mount.updateWorldMatrix(true, true);
+    const q = gun.getWorldQuaternion(Q()), muzzle = gun.localToWorld(V().set(0, 0, -0.62));
+    const vel = V().set((Math.random() - 0.5) * 0.024, (Math.random() - 0.5) * 0.024, -1).applyQuaternion(q).multiplyScalar(700);
+    const mesh = new THREE.Mesh(tracerGeo, tracerMat);
+    mesh.position.copy(muzzle);
+    mesh.lookAt(muzzle.clone().add(vel));
+    game.el.object3D.add(mesh);
+    game.bullets.push({ path: [muzzle.clone()], origin: muzzle.clone(), dir0: vel.clone().normalize(), weapon: 8, ammo: 0, age: 0, pos: muzzle.clone(), vel: vel, mesh: mesh, life: 1.5, damage: 30, pierce: false, practice: false, drop: 9.81 });
+    flash.visible = true;
+    puff = 0.04;
+    game.pulse(hand, 0.5, 40);
+    game.me.firedAt = now;
+    if ((state.shots = (state.shots || 0) + 1) % 2) SFX.shot(game, 8);
+  };
+  let tracerGeo, tracerMat, flash;
+
+  const holder = game => ['off', 'main'].find(h => game.held[h] && game.held[h].type === 'flare');
+  const pose = mesh => { mesh.position.set(0, -0.015, -0.02); mesh.rotation.set(-0.55, 0, 0); };
+  const release = (game, hand) => {
+    const mesh = game.held[hand].mesh;
+    NADE.clear(game, hand);
+    mesh.removeFromParent();
+    SFX.touch(game, 260);
+    return true;
+  };
+
+  return {
+    aboard: false, pose, release,
+    state: () => state,
+
+    setup: function (game) {
+      ['Heli', 'Minigun', 'Flaregun'].forEach(n => load(game, n));
+      flareGun = model('Flaregun', new THREE.Group());
+      beltGun = model('Flaregun', new THREE.Group());
+      beltGun.position.set(-0.14, -0.4, 0.2);
+      beltGun.rotation.set(-Math.PI / 2, 0, 0);
+      game.body.torso.add(beltGun);
+
+      heli = new THREE.Group();
+      const air = model('Heli', new THREE.Group());
+      heli.add(air);
+      mount = new THREE.Group();
+      mount.position.set(...GUN);
+      gun = model('Minigun', new THREE.Group());
+      gun.rotation.y = -Math.PI / 2;
+      mount.add(gun);
+      flash = glow('#ffcf70', 0.35, true);
+      flash.position.set(0, 0, -0.68);
+      flash.visible = false;
+      gun.add(flash);
+      heli.add(mount);
+      [['#ff3020', 1.5], ['#30ff60', -1.5]].forEach(([c, x]) => { const l = glow(c, 0.5, true); l.position.set(x, 1.6, 0.4); heli.add(l); });
+      tracerGeo = new THREE.BoxGeometry(0.03, 0.03, 1.6);
+      tracerMat = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
+
+      shadow = new THREE.Mesh(new THREE.CircleGeometry(6, 20), new THREE.MeshBasicMaterial({ color: '#0a0e14', transparent: true, opacity: 0.3, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2;
+      flare = new THREE.Group();
+      flare.add(glow('#ff3a20', 3.2, true, 0.85), glow('#fff0c0', 0.6, true));
+      for (let k = 0; k < 40; k++) { const s = glow('#b86a60', 0.5, false, 0); s.userData.life = 0; s.visible = false; smoke.push(s); }
+      button = panel(1.4, 0.3, {});
+      button.mesh.scale.setScalar(0.3);
+      note = panel(1.6, 0.22, {});
+      note.mesh.scale.setScalar(0.24);
+      note.setAttribute('value', 'HELICOPTER INBOUND');
+      heli.visible = shadow.visible = flare.visible = button.mesh.visible = note.mesh.visible = false;
+      game.el.object3D.add(heli, shadow, flare, button.mesh, note.mesh, ...smoke);
+    },
+
+    // grip at the back of your belt
+    grab: function (game, hand, add, far) {
+      if (!heli || game.out || game.spectating || game.held[hand] || PACKS.kit(game) !== 'heli' || holder(game)) return;
+      if (hand === 'off' && game.offBusy()) return;
+      add(far(beltGun.getWorldPosition(V()), 0.16), () => {
+        NADE.put(game, hand, { type: 'flare', armed: false, mesh: flareGun });
+        trigWas = true;
+        SFX.touch(game, 420);
+        return true;
+      });
+    },
+
+    tick: function (game, delta) {
+      if (!heli) return;
+      const dt = Math.min(delta, 50) / 1000;
+      const held = holder(game);
+      beltGun.visible = PACKS.kit(game) === 'heli' && !held && !game.out;
+      const trig = held ? game.analog[held].trigger > 0.6 : false;
+      if (trig && !trigWas && !game.menuOpen) fireFlare(game);
+      trigWas = trig;
+      if (flash.visible && (puff -= dt) <= 0) flash.visible = false;
+
+      // floating words just below your eye line
+      const cam = game.el.camera, eye = cam.getWorldPosition(V()), ahead = V().set(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(Q()));
+      ahead.y = 0; ahead.normalize();
+      if (noteLeft > 0) {
+        noteLeft -= dt;
+        note.mesh.visible = noteLeft > 0;
+        note.mesh.position.copy(eye).addScaledVector(ahead, 1.4).y -= 0.25;
+        note.mesh.lookAt(eye);
+      }
+      smoke.forEach(s => {
+        if (s.userData.life <= 0) return;
+        s.userData.life -= dt;
+        s.material.opacity = Math.max(0, s.userData.life / 2.5) * 0.5;
+        s.scale.setScalar(0.5 + (2.5 - s.userData.life) * 0.8);
+        s.visible = s.userData.life > 0;
+      });
+
+      if (!state) return;
+      if (!game.woods || !game.playing || game.replay || game.roundStart !== called) { end(game); return; }
+      state.t += dt;
+      // the flare: up fast, then drifting down on its little parachute
+      if ((state.age += dt) < 14) {
+        state.vel.multiplyScalar(Math.exp(-dt * 0.7));
+        state.vel.y -= 7 * dt;
+        state.vel.y = Math.max(state.vel.y, -1.5);
+        flare.position.addScaledVector(state.vel, dt);
+        flare.children[0].material.opacity = 0.65 + Math.random() * 0.35;
+        if ((state.smoke = (state.smoke || 0) - dt) <= 0) {
+          state.smoke = 0.12;
+          const s = smoke.find(x => x.userData.life <= 0);
+          if (s) { s.position.copy(flare.position); s.userData.life = 2.5; }
+        }
+      } else flare.visible = false;
+
+      if (state.t >= IN + ORBIT + OUT) { end(game); return; }
+      const at = path(state.t);
+      heli.visible = shadow.visible = true;
+      heli.position.copy(at.p);
+      heli.rotation.set(0, at.yaw, 0);
+      heli.updateMatrixWorld(true);
+      if (!rotor) { rotor = heli.getObjectByName('rotor'); tail = heli.getObjectByName('tail'); barrels = gun.getObjectByName('barrels'); }
+      if (!rotor || !barrels) { rotor = null; return; }
+      rotor.rotation.y += dt * 27;
+      tail.rotation.x += dt * 45;
+      shadow.position.set(at.p.x, WOODS.height(at.p.x, at.p.z) + 0.2, at.p.z);
+      hear(game);
+
+      const station = state.t >= IN && state.t < IN + ORBIT;
+      if (HELI.aboard && (!station || game.me.alive === false || game.spectating)) leave(game, game.me.alive !== false && !game.spectating);
+
+      if (HELI.aboard) {                  // you ride with it: your eyes stay at the door, and you turn as it turns
+        if (state.yaw !== null) game.swing(Math.atan2(Math.sin(at.yaw - state.yaw), Math.cos(at.yaw - state.yaw)));
+        else game.swing(at.yaw - Math.PI / 2 - Math.atan2(-ahead.x, -ahead.z));     // face out of the door
+        state.yaw = at.yaw;
+        const seat = heli.localToWorld(V().set(...SEAT)), off = game.headOffset(), rig = game.rig.object3D.position;
+        rig.set(seat.x - off.x, seat.y - cam.el.object3D.position.y, seat.z - off.z);
+        game.floorY = rig.y;
+        doorGun(game, dt);
+      }
+
+      // the seat button: touch it, or point your hand near it and pull the trigger
+      button.mesh.visible = station && !held && !game.menuOpen && game.me.alive !== false && !game.spectating;
+      if (!button.mesh.visible) return;
+      const text = HELI.aboard ? 'LEAVE SEAT' : 'GUNNER SEAT  ' + Math.ceil(IN + ORBIT - state.t) + 's';
+      if (button.shown !== text) { button.shown = text; button.setAttribute('value', text); }
+      if (HELI.aboard) {
+        const back = heli.localToWorld(V().set(SEAT[0], SEAT[1] - 0.45, SEAT[2] - 0.55));
+        button.mesh.position.copy(back);
+      } else button.mesh.position.copy(eye).addScaledVector(ahead, 0.55).y -= 0.42;
+      button.mesh.lookAt(eye);
+      const touched = ['main', 'off'].some(h => {
+        const reach = NADE.handAt(game, h).distanceTo(button.mesh.position);
+        return reach < 0.09 || (reach < 0.24 && game.analog[h].trigger > 0.6);
+      });
+      if (touched && !press) { if (HELI.aboard) leave(game, true); else board(game); }
+      press = touched;
+    }
+  };
+})();
