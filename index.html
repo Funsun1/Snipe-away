@@ -32,35 +32,36 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=28"></script>
-<script src="weapon-fx.js?v=28"></script>
-<script src="ammo.js?v=28"></script>
-<script src="grenade.js?v=28"></script>
-<script src="optics.js?v=28"></script>
-<script src="thermal.js?v=28"></script>
-<script src="attach.js?v=28"></script>
-<script src="settings.js?v=28"></script>
-<script src="handling.js?v=28"></script>
-<script src="bipod.js?v=28"></script>
-<script src="pose.js?v=28"></script>
-<script src="holsters.js?v=28"></script>
-<script src="match.js?v=28"></script>
-<script src="extras.js?v=28"></script>
-<script src="bunker.js?v=28"></script>
-<script src="rooms.js?v=28"></script>
-<script src="range.js?v=28"></script>
-<script src="pointer.js?v=28"></script>
-<script src="hands.js?v=28"></script>
-<script src="soldier.js?v=28"></script>
-<script src="screens.js?v=28"></script>
-<script src="decor.js?v=28"></script>
-<script src="woodland.js?v=28"></script>
-<script src="ffa.js?v=28"></script>
-<script src="version.js?v=28"></script>
-<script src="rig.js?v=28"></script>
-<script src="killcam.js?v=28"></script>
-<script src="ragdoll.js?v=28"></script>
-<script src="bots.js?v=28"></script>
+<script src="audio.js?v=29"></script>
+<script src="weapon-fx.js?v=29"></script>
+<script src="ammo.js?v=29"></script>
+<script src="grenade.js?v=29"></script>
+<script src="optics.js?v=29"></script>
+<script src="thermal.js?v=29"></script>
+<script src="attach.js?v=29"></script>
+<script src="settings.js?v=29"></script>
+<script src="handling.js?v=29"></script>
+<script src="bipod.js?v=29"></script>
+<script src="pose.js?v=29"></script>
+<script src="holsters.js?v=29"></script>
+<script src="match.js?v=29"></script>
+<script src="extras.js?v=29"></script>
+<script src="bunker.js?v=29"></script>
+<script src="rooms.js?v=29"></script>
+<script src="range.js?v=29"></script>
+<script src="pointer.js?v=29"></script>
+<script src="hands.js?v=29"></script>
+<script src="soldier.js?v=29"></script>
+<script src="screens.js?v=29"></script>
+<script src="decor.js?v=29"></script>
+<script src="interiors.js?v=29"></script>
+<script src="woodland.js?v=29"></script>
+<script src="ffa.js?v=29"></script>
+<script src="version.js?v=29"></script>
+<script src="rig.js?v=29"></script>
+<script src="killcam.js?v=29"></script>
+<script src="ragdoll.js?v=29"></script>
+<script src="bots.js?v=29"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -120,7 +121,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=28)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=29)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -1481,7 +1482,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=28"></script>
+<script src="graphics.js?v=29"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

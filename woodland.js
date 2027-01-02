@@ -513,15 +513,17 @@ const WOODS = (() => {
       piece(from, len / 2, 0, h);
     };
     // a walk-in building; doors is a string of the sides with a doorway: n s e w
-    const house = (x, z, w, d, h, doors, hex, rise) => {
-      const base = height(x, z);
+    const rooms = [];                                  // furnished by interiors.js
+    const house = (x, z, w, d, h, doors, hex, rise, extra) => {
+      const base = height(x, z), cut = {};
       const holes = (side, len) => {
+        if (extra && extra[side]) return cut[side] = extra[side];
         const list = [];
         if (doors.includes(side)) list.push([-1.3, 1.3]);
         const gap = Math.max(2.8, len / 4);
         if (len > 6) { list.unshift([-gap - 0.6, -gap + 0.6, 'w']); list.push([gap - 0.6, gap + 0.6, 'w']); }
         else if (!doors.includes(side)) list.push([-0.6, 0.6, 'w']);
-        return list;
+        return cut[side] = list;
       };
       wall(true, x, z - d / 2, w, h, holes('n', w), hex);
       wall(true, x, z + d / 2, w, h, holes('s', w), hex);
@@ -530,10 +532,13 @@ const WOODS = (() => {
       [-1, 1].forEach(a => [-1, 1].forEach(b => wood().box(x + a * w / 2, base + h / 2, z + b * d / 2, 0.34, h, 0.34, '#33281f')));
       rough().box(x, base + 0.02, z, w, 0.05, d, '#4a4139');
       roof(x, z, w, d, base + h, rise || 1.5, w >= d);
+      rooms.push({ x, z, w, d, h, base, rise: rise || 1.5, holes: cut });
     };
 
-    const barrel = (x, z, hex) => { const y = height(x, z); metal().rod([x, y, z], [x, y + 1, z], 0.38, hex, 9, '#5a5a5c'); rough().box(x, y + 1.02, z, 0.55, 0.05, 0.55, SNOW, 0.7); collide(x - 0.38, y, z - 0.38, x + 0.38, y + 1, z + 0.38); };
-    const crate = (x, z, s) => block('wood', x, z, s, s, s, '#6b5236', 0, SNOW);
+    // nothing gathers snow or grows grass under a roof
+    const indoors = (x, z) => rooms.some(r => Math.abs(x - r.x) < r.w / 2 + 0.2 && Math.abs(z - r.z) < r.d / 2 + 0.2) || (x > 55.7 && x < 62.3 && z > 8.7 && z < 16);
+    const barrel = (x, z, hex) => { const y = height(x, z); metal().rod([x, y, z], [x, y + 1, z], 0.38, hex, 9, '#5a5a5c'); if (!indoors(x, z)) rough().box(x, y + 1.02, z, 0.55, 0.05, 0.55, SNOW, 0.7); collide(x - 0.38, y, z - 0.38, x + 0.38, y + 1, z + 0.38); };
+    const crate = (x, z, s) => block('wood', x, z, s, s, s, '#6b5236', 0, indoors(x, z) ? undefined : SNOW);
     const stack = (x, z, len, rows, alongX) => {       // timber stacked for hauling
       const y = height(x, z), r = 0.31;
       for (let row = 0; row < rows; row++)
@@ -543,7 +548,7 @@ const WOODS = (() => {
           wood().rod(a, b, r, hex, 8, '#a8865c');
         }
       const wide = (rows + 1) * r * 2.05, high = r + (rows - 1) * r * 1.75 + r;
-      rough().box(x, y + high + 0.02, z, alongX ? len : wide * 0.4, 0.07, alongX ? wide * 0.4 : len, SNOW);
+      if (!indoors(x, z)) rough().box(x, y + high + 0.02, z, alongX ? len : wide * 0.4, 0.07, alongX ? wide * 0.4 : len, SNOW);
       [-1, 1].forEach(a => [-1, 1].forEach(b => { const px = x + (alongX ? a * len * 0.35 : b * wide / 2), pz = z + (alongX ? b * wide / 2 : a * len * 0.35); small().rod([px, y, pz], [px, y + high, pz], 0.07, '#33281f', 5); }));
       collide(x - (alongX ? len : wide) / 2, y, z - (alongX ? wide : len) / 2, x + (alongX ? len : wide) / 2, y + high, z + (alongX ? wide : len) / 2);
     };
@@ -635,7 +640,7 @@ const WOODS = (() => {
 
     // ===== C. the road checkpoint =====
     district = 'check';
-    house(2, 64, 4, 4.5, 2.8, 'es', '#5f5c52', 0.9);
+    house(2, 64, 4, 4.5, 2.8, 'es', '#5f5c52', 0.9, { n: [[-0.8, 0.8, 'w']], e: [[-2.0, -1.42, 'w'], [-1.3, 1.3], [1.42, 2.0, 'w']] });
     { const y = height(5.5, 61); metal().rod([4.8, y, 61], [4.8, y + 1.2, 61], 0.16, '#55585c', 8); for (let i = 0; i < 10; i++) metal().rod([4.8 + i * 0.46, y + 1.2 + i * 0.28, 61], [5.26 + i * 0.46, y + 1.48 + i * 0.28, 61], 0.08, i % 2 ? '#d8d4cc' : '#9a2f26', 6); collide(4.6, y, 60.8, 5.1, y + 1.3, 61.2); }
     [[2, 58.5, 3, 0.7], [13.5, 63, 0.7, 3], [13, 71, 3, 0.7], [3, 72, 2.4, 0.7]].forEach(([x, z, w, d]) => block('rough', x, z, w, 0.95, d, '#787a7c', 0, SNOW));
     { const x = 17, z = 58, y = height(x, z);
@@ -713,9 +718,11 @@ const WOODS = (() => {
       district = 'brush' + (x > 0 ? 1 : 0) + (z > 0 ? 1 : 0);
       for (let k = 0; k < 7; k++) {
         const a = rand() * 6.283, h = rnd(0.25, 0.75), r = rnd(0.05, 0.4);
-        small().tri([x - 0.02, y, z], [x + 0.02, y, z], [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r], hex);
+        if (!indoors(x, z)) small().tri([x - 0.02, y, z], [x + 0.02, y, z], [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r], hex);
       }
     }
+
+    INTERIORS.build({ height, collide, Mass, picture, world, mats, rooms, ROADS, LAKE });
 
     Object.keys(masses).forEach(k => {
       const [place, kind] = k.split('|');
@@ -835,6 +842,7 @@ const WOODS = (() => {
     lodWait -= dt;
     if (lodWait > 0) return;
     lodWait = 0.25;
+    INTERIORS.tick(eye);
     chunks.forEach(c => {
       if (!c.near) return;
       const close = Math.hypot(c.x - eye.x, c.z - eye.z) < (c.near.visible ? 52 : 46);

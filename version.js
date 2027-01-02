@@ -1,2 +1,2 @@
 // change this one line for each new build
-const GAME_VERSION = '0.10.0';
+const GAME_VERSION = '0.11.0';
