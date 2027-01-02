@@ -96,7 +96,7 @@ const SFX = {
   // fetched as soon as the page opens, unpacked once sound is allowed to start
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   packs: null,
-  fetchExtra: fetch('extra.ogg?v=32').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  fetchExtra: fetch('extra.ogg?v=33').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   bus: {},
   takes: {},             // which take of each sound played last
@@ -467,6 +467,15 @@ const SFX = {
       + (t > 0.035 ? Math.sin(6.28 * pitch * 4.3 * t) * 0.4 * Math.exp(-(t - 0.035) * 130) : 0)), level || 0.5);
   },
 
+  // something touching something: a dull, soft contact with no electronic tone. Screen buttons use click() instead
+  touch: function (game, pitch, level) {
+    if (!game.save.sound) return;
+    SFX.init();
+    const soft = Math.max(350, Math.min(2200, (pitch || 500) * 2));
+    SFX.play(game, SFX.render('touch' + Math.round(soft), 0.11, (t, n, f) => f(soft) * 2.4 * Math.min(1, t * 400) * Math.exp(-t * 55)),
+      level || 0.45, 0.94 + Math.random() * 0.12, 'mech');
+  },
+
   // a pistol clicking in or out of its moulded holster, or a rifle swinging on its sling
   holster: function (game, slot, out) {
     if (!game.save.sound) return;
@@ -474,10 +483,10 @@ const SFX = {
     const hip = slot === 'sidearm';
     SFX.play(game, hip ? SFX.render('holster' + (out ? 1 : 0), 0.26, (t, n, f) => {
       const snap = out ? 0.03 : 0.15, k = t - snap;
-      return f(2600) * 1.3 * Math.exp(-Math.pow((t - (out ? 0.12 : 0.07)) * 15, 2)) + (k > 0 ? (n() * 0.6 + Math.sin(6.28 * 1700 * k) * 0.5) * Math.exp(-k * 120) : 0);
+      return f(2000) * 1.3 * Math.exp(-Math.pow((t - (out ? 0.12 : 0.07)) * 15, 2)) + (k > 0 ? f(900) * 1.6 * Math.exp(-k * 70) : 0);
     }) : SFX.render('sling' + (out ? 1 : 0), 0.42, (t, n, f) => {
       const k = t - (out ? 0.05 : 0.24);
-      return f(1100) * 1.9 * Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.42)), 2) + (k > 0 ? (n() * 0.35 + Math.sin(6.28 * 620 * k) * 0.4) * Math.exp(-k * 75) : 0);
+      return f(1100) * 1.9 * Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.42)), 2) + (k > 0 ? f(700) * 1.4 * Math.exp(-k * 55) : 0);
     }), hip ? 0.4 : 0.34);
   },
 

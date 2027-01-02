@@ -54,7 +54,7 @@ const GEAR = {
     if (game.body && game.body.legs.length) FPBODY.dress(game);
     game.dropVisual('primary');                 // your rifle rides further out over a pack
     game.refresh();
-    SFX.click(game, 620);
+    SFX.touch(game, 620);
   },
   savePreset: function (game, n) {
     const sv = game.save;
@@ -86,9 +86,9 @@ function gearPack(s, v) {
   s.cloth = 0;
 }
 
-const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4, 7.5, 3.8];      // kg, same order as RIFLES
+const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4, 7.7, 4.17];      // kg, same order as RIFLES
 const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, reflex: 0.05, suppressor: 0.5, brake: 0.12, comp: 0.2, laser: 0.1, glaser: 0.1,
-  light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
+  light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, mag200: 2.9, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
 
 const STAND = { x: -11.4, y: 1.2, z: -0.5 };          // weapon holder: middle of the cradle
 const DUMMY = { x: 11.4, z: -0.5 };                   // the mannequin you dress
@@ -377,8 +377,9 @@ const ROOMS = {
     const sv = game.save, i = sv.rifle, r = RIFLES[i], chosen = sv.mods[i] || {};
     const fitted = Object.values(chosen).map(partOf).filter(Boolean);
     const stats = [sv.coins, sv.totalKills, sv.wins, sv.winStreak, sv.xp, sv.owned.length, game.me.kills, game.me.deaths];
+    const ammoNow = scr.kind === 'weapon' ? ROOMS.loaded(game, i) : '';
     const key = JSON.stringify(scr.kind === 'career' ? stats : scr.kind === 'armor' ? [sv.armor, sv.helmet, sv.pack, sv.sleeve, sv.tone, sv.glove, sv.fingerless, game.worn] :
-      [i, chosen, sv.skin, sv.ammoType, !!(game.models[i] && game.models[i].getObject3D('mesh'))]);
+      [i, ammoNow, chosen, sv.skin, sv.ammoType, !!(game.models[i] && game.models[i].getObject3D('mesh'))]);
     if (scr.key === key) return false;
     scr.key = key;
     const g = scr.cv.g, W = scr.cv.w, H = scr.cv.h;
@@ -397,10 +398,13 @@ const ROOMS = {
       ROOMS.silhouette(game, g, i, 40, 92, W - 80, 190);
       rows([['DAMAGE (body)', String(Math.round(r.damage * ammo.damage))],
         ['FIRE RATE', r.bolt ? 'Bolt action, you cycle it' : Math.round(60 / r.reload) + ' rounds a minute' + (r.auto ? '' : ' at most')],
+        ['HANDLING', ROOMS.handling(i, fitted) + ' / 100'],
+        ['AMMO CAPACITY', game.capacity(i) + ' rounds'],
+        ['RELOAD STATUS', ROOMS.loaded(game, i)],
         ['ACCURACY', speed + ' m/s, drops ' + fall.toFixed(0) + ' cm at 100 m'],
         ['RECOIL (muzzle climb)', (FEEL[i].rise * kick * 57.3).toFixed(1) + ' degrees'],
         ['WEIGHT', (WEIGHT[i] + fitted.reduce((s, p) => s + (PART_WEIGHT[p.id] || 0), 0)).toFixed(2) + ' kg'],
-        ['FITTED', fitted.length ? fitted.map(p => p.name).join(', ').slice(0, 44) : 'Nothing']], 318, 50, 31);
+        ['FITTED', fitted.length ? fitted.map(p => p.name).join(', ').slice(0, 44) : 'Nothing']], 305, 35, 27);
     } else if (scr.kind === 'career') {
       title('SERVICE RECORD');
       const big = [['LEVEL', game.level()], ['CAREER KILLS', sv.totalKills], ['WINS', sv.wins], ['WIN STREAK', sv.winStreak]];
@@ -418,6 +422,18 @@ const ROOMS = {
     }
     scr.cv.tex.needsUpdate = true;
     return true;
+  },
+
+  // how quick a gun is to bring up: weight (with what is fitted) and how far it lags your hand
+  handling: (i, fitted) => Math.max(5, Math.round(100 - (WEIGHT[i] + fitted.reduce((s, p) => s + (PART_WEIGHT[p.id] || 0), 0)) * 7 - FEEL[i].lag * 300)),
+
+  // what is in the gun right now
+  loaded: function (game, i) {
+    const live = game.gunOut && game.save.rifle === i, r = live ? game : (game.rounds || {})[i];
+    if (!r) return 'Loaded';
+    if (!r.magIn) return r.chambered ? 'No magazine, 1 in the chamber' : 'No magazine';
+    if (r.ammo <= 0) return 'Empty';
+    return r.ammo + ' rounds, ' + (r.chambered ? 'ready to fire' : 'pull the handle to chamber');
   },
 
   // ---------- the weapon stand ----------
@@ -450,7 +466,7 @@ const ROOMS = {
     game.seatGunHand();
     game.freeHand();
     ROOMS.hold(game);
-    SFX.click(game, 500);
+    SFX.touch(game, 500);
     game.pulse('main', 0.6, 50);
   },
 
@@ -604,7 +620,7 @@ const ARMORY = {
     game.remag();
     game.dropVisual(slotOf(i));
     game.refresh();
-    SFX.ratchet(game);
+    SFX.touch(game, 300);
   },
 
   tick: function (game) {

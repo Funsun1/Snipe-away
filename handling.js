@@ -2,6 +2,7 @@
 // These methods are mixed into the game component in index.html.
 
 const TRAVEL = 0.06;           // how far a slide, bolt or charging handle comes back
+const SEAT = 0.015;            // within this of fully home, the catch snaps over
 const WELL = 0.1;              // how far a magazine slides between the mouth of the well and seated
 
 const HANDLING = {
@@ -78,7 +79,7 @@ const HANDLING = {
     mag.by = by;
     mag.armed = away;            // a magazine you just pulled out must leave the gun before it can go back
     this.holding = mag;
-    if (away) SFX.click(this, 420, 0.3); else this.gunSound('out', 0.6, 420);
+    if (away) SFX.touch(this, 420, 0.45); else SFX.touch(this, 320, 0.5);
   },
 
   // let go of the magazine in your hand: it falls
@@ -215,12 +216,13 @@ const HANDLING = {
     const model = this.seatedMag();
     if (!this.gunOut || s.gun !== this.save.rifle || !model) { this.endSlide(); return; }
     const seat = this.magSeat(), pose = this.freePose(s.mag), at = this.fit(pose);
-    const aligned = at.tilt < 0.45 && at.yaw < 0.7 && at.aside < 0.075;
+    const aligned = at.tilt < 0.75 && at.yaw < 1.05 && at.aside < 0.115;
     let d = THREE.MathUtils.clamp(at.along - s.off, 0, WELL + 0.02);
     const was = s.d;
+    if (Math.abs(d - was) < 0.0025 && d > SEAT) d = was;        // hand tremor does not move it
     if (!aligned && d < was) {                 // crooked: it binds and will not go further in
       d = was;
-      if (!s.jam) { s.jam = true; SFX.click(this, 180, 0.2); this.pulse('off', 0.5, 25); }
+      if (!s.jam) { s.jam = true; SFX.touch(this, 180, 0.35); this.pulse('off', 0.5, 25); }
     } else if (aligned && s.jam) {             // straight again: carry on from where it stopped, without a jump
       s.jam = false;
       s.off = at.along - was;
@@ -234,10 +236,10 @@ const HANDLING = {
     model.visible = false;
     if (Math.abs(d - s.step) > 0.018) {       // it drags a little as it moves
       s.step = d;
-      SFX.click(this, 260, 0.08);
+      SFX.touch(this, 260, 0.15);
       this.pulse('off', 0.18, 12);
     }
-    if (this.magIn && d > 0.012) {            // past the catch: it no longer feeds the gun
+    if (this.magIn && d > SEAT + 0.008) {            // past the catch: it no longer feeds the gun
       this.magIn = false;
       this.ammo = this.chambered ? 1 : 0;
       this.gunSound('out', 0.7, 420);
@@ -245,7 +247,7 @@ const HANDLING = {
       this.pulse('main', 0.3, 30);
       this.status();
     }
-    if (!this.magIn && was > 0.006 && d <= 0.006) {     // pushed home, and the catch snaps over
+    if (!this.magIn && was > SEAT && d <= SEAT) {     // pushed home, and the catch snaps over
       const rounds = s.rounds;
       this.clearSlide();
       model.position.set(0, 0, 0);
@@ -256,6 +258,7 @@ const HANDLING = {
       this.gunSound('in', 0.85, 500);
       this.pulse('off', 1.0, 70);
       this.pulse('main', 0.75, 60);
+      setTimeout(() => this.pulse('off', 0.6, 35), 130);      // a second tap: it is locked in
       this.status();
       return;
     }
@@ -307,13 +310,13 @@ const HANDLING = {
   // ---------- what the free hand can take hold of ----------
   looseNear: function () {
     const at = this.handPos();
-    return this.loose.find(m => m.mesh.position.distanceTo(at) < 0.13);
+    return this.loose.find(m => m.mesh.position.distanceTo(at) < 0.17);
   },
 
   pouchNear: function () {
     const hip = this.el.camera.getWorldPosition(new THREE.Vector3());
     hip.y = Math.max(hip.y - 0.7, this.rig.object3D.position.y + 0.15);   // still reachable crouched or prone
-    return FPBODY.near(this, this.body.mags, 0.24) || this.handPos().distanceTo(hip) < 0.28;
+    return FPBODY.near(this, this.body.mags, 0.28) || this.handPos().distanceTo(hip) < 0.32;
   },
 
   boltPoint: function () {
@@ -347,8 +350,8 @@ const HANDLING = {
     const toBolt = hand.distanceTo(this.boltPoint());
     // only the trigger can pull out the magazine, and only with your hand right on it
     // the trigger takes the magazine; on a long gun the grip button does too, with your hand right on it
-    const onMag = (by === 'trigger' ? toWell < 0.09 : !RIFLES[this.save.rifle].pistol && toWell < 0.04) && toWell < toBolt;
-    if (!onMag && toBolt < 0.11) { this.grabBolt(by); return true; }
+    const onMag = (by === 'trigger' ? toWell < 0.12 : !RIFLES[this.save.rifle].pistol && toWell < 0.055) && toWell < toBolt;
+    if (!onMag && toBolt < 0.14) { this.grabBolt(by); return true; }
     if (onMag) return this.startSlide(by);
     if (this.pouchNear()) {
       // spares for the gun in your hand; with empty hands, for your primary
@@ -366,7 +369,7 @@ const HANDLING = {
     this.pullSpeed = 0;
     const r = RIFLES[this.save.rifle];
     if (r.bolt) this.gunSound('up', 0.55, 520);      // the handle lifts first
-    else SFX.click(this, 520, 0.2);
+    else SFX.touch(this, 520, 0.4);
     this.setHand(this.gun.object3D, new THREE.Vector3(), new THREE.Quaternion());      // handTick puts it on the handle
     this.handBlend = 0.08;
   },
@@ -424,7 +427,7 @@ const HANDLING = {
   releaseBolt: function () {
     this.boltBy = null;
     this.locked = false;            // letting go of a locked slide sends it home
-    SFX.click(this, 480, 0.15);
+    SFX.touch(this, 480, 0.35);
     if (this.myHands && !this.twoHand) this.freeHand();
   },
 
@@ -522,23 +525,30 @@ const HANDLING = {
       : this.leftEl.object3D.quaternion.clone().multiply(OLD_ANGLE));
 
     const mag = this.holding;
+    if (mag) mag.mesh.quaternion.identity();
     if (mag && this.gunOut) {
       const far = hand.distanceTo(this.wellPoint());
       if (far > 0.17) mag.armed = true;
       mag.mesh.position.lerp(mag.grab || this.magBase(mag), Math.min(1, dt * 15));
       if (mag.armed && !this.magIn && !this.slide && far < 0.3 && this.magSeat()) {
         const pose = this.freePose(mag), at = this.fit(pose);
-        const straight = at.tilt < 0.4 && at.yaw < 0.6 && at.off < 0.03, inside = at.depth < WELL - 0.006 && at.depth > -0.03;
-        if (mag.gun !== this.save.rifle) { if (!mag.told && inside && at.off < 0.04) { mag.told = true; this.deny('off'); } }
+        const straight = at.tilt < 0.65 && at.yaw < 1.0 && at.off < 0.055, inside = at.depth < WELL - 0.006 && at.depth > -0.06;
+        if (mag.gun !== this.save.rifle) { if (!mag.told && inside && at.off < 0.06) { mag.told = true; this.pulse('off', 0.3, 40); } }
         else if (straight && inside && mag.last !== null && mag.last >= WELL - 0.006) this.enterSlide();
-        mag.last = at.off < 0.06 ? at.depth : null;
+        // close to the mouth, the magazine turns part of the way to line itself up. It is never moved for you
+        const help = mag.gun === this.save.rifle ? 0.65 * THREE.MathUtils.clamp((0.14 - at.off) / 0.09, 0, 1) : 0;
+        if (help > 0) {
+          const inHand = slot.getWorldQuaternion(new THREE.Quaternion()), onGun = this.gun.object3D.getWorldQuaternion(new THREE.Quaternion());
+          mag.mesh.quaternion.copy(inHand.clone().invert().multiply(inHand.clone().slerp(onGun, help)));
+        }
+        mag.last = at.off < 0.085 ? at.depth : null;
         // crooked or the wrong magazine: it stops against the mouth of the well instead of passing into the gun
-        if (this.holding && inside && at.off < 0.04 && !(straight && mag.gun === this.save.rifle)) {
+        if (this.holding && inside && at.off < 0.06 && !(straight && mag.gun === this.save.rifle)) {
           const stop = pose.p.addScaledVector(this.wellAxis(), Math.min(WELL - 0.006 - at.depth, 0.07));
           slot.updateWorldMatrix(true, false);
           mag.mesh.position.copy(slot.worldToLocal(this.gun.object3D.localToWorld(stop)));
           mag.last = WELL;
-          if (!mag.bumped) { mag.bumped = true; SFX.click(this, 220, 0.15); this.pulse('off', 0.45, 20); }
+          if (!mag.bumped) { mag.bumped = true; SFX.touch(this, 220, 0.35); this.pulse('off', 0.45, 20); }
         } else mag.bumped = false;
       }
     }
@@ -554,7 +564,7 @@ const HANDLING = {
         m.resting = true;
         const yaw = new THREE.Euler().setFromQuaternion(m.mesh.quaternion, 'YXZ').y;
         m.mesh.rotation.set(0, yaw, Math.PI / 2, 'YXZ');       // lies flat
-        SFX.click(this, 1500, 0.15);
+        SFX.touch(this, 900, 0.3);
       }
     });
   },

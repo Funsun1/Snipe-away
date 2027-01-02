@@ -46,7 +46,7 @@ const HOLSTERS = {
     this.save.semi = !this.save.semi;
     this.autoHeld = false;
     this.store();
-    this.click(this.save.semi ? 700 : 1100);
+    SFX.touch(this, this.save.semi ? 600 : 800);
     this.pulse('main', 0.5, 35);
     if (!this.save.semi) setTimeout(() => this.pulse('main', 0.5, 35), 90);
     this.wrist();

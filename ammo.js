@@ -29,8 +29,8 @@ const STACKS = [
   { rim: 0.0119, drop: 0.0025, line: [[-0.0122, 0.004], [-0.0176, -0.077]], double: false, inner: 0.0092, fit: 0.88 },  // Desert Eagle
   { rim: 0.0152, drop: 0, line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103, fit: 1 },  // M4A1
   // M249: the box is closed, so what you see is the belt: from the feed tray down the left side into the box [x, y, z]
-  { belt: [[0.147, 0.047, -0.019], [0.147, 0.044, -0.029], [0.147, 0.035, -0.035], [0.147, 0.0237, -0.0372], [0.147, 0.0122, -0.0378], [0.147, 0.0007, -0.0376], [0.147, -0.0108, -0.0366], [0.147, -0.0222, -0.035], [0.147, -0.0334, -0.0325]] },
-  { rim: -0.028, drop: 0, line: [[0.146, -0.035], [0.146, -0.11]], double: true, inner: 0.012, fit: 1 }                   // MCX Spear
+  { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] },
+  { rim: 0.024, drop: 0, line: [[0.132, 0.015], [0.134, -0.095]], double: true, inner: 0.0095, fit: 0.95 }                   // MCX Spear
 ];
 
 const ROUNDS = {
@@ -112,11 +112,11 @@ const ROUNDS = {
     if (set.userData.key === key) return;
     set.userData.key = key;
     if (STACKS[i].belt) {                // one cartridge and link per round left, until the box hides the rest
-      const path = STACKS[i].belt, on = Math.min(n, path.length), m = new THREE.Matrix4(), from = path.length - on;
+      const path = STACKS[i].belt, on = Math.min(n, path.length), m = new THREE.Matrix4(), from = path.length - on, st = stretch || 1;   // a taller box must not move the belt
       for (let k = 0; k < on; k++) {                 // a short belt is the end still hanging from the tray
         const [x, y, z] = path[k];
-        shells.setMatrixAt(k, m.makeTranslation(x, y, z));
-        plate.setMatrixAt(k, m.makeTranslation(x - 0.012, y - 0.004, z));
+        shells.setMatrixAt(k, m.makeScale(1, 1 / st, 1).setPosition(x, y / st, z));
+        plate.setMatrixAt(k, m.makeScale(1, 1 / st, 1).setPosition(x - 0.012, (y - 0.004) / st, z));
       }
       shells.count = plate.count = on;
       shells.instanceMatrix.needsUpdate = plate.instanceMatrix.needsUpdate = true;

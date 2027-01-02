@@ -196,7 +196,7 @@ const NADE = {
     const from = NADE.other(hand), held = game.held[from];
     NADE.clear(game, from);
     NADE.put(game, hand, held);
-    SFX.click(game, 500);
+    SFX.touch(game, 500);
     return true;
   },
 
@@ -205,7 +205,7 @@ const NADE = {
     if (game.inArena && game.stock[type] <= 0) return false;
     if (game.inArena) game.stock[type]--;
     NADE.put(game, hand, { type: type, mesh: NADE.model(type), armed: false });
-    SFX.click(game, 420);
+    SFX.touch(game, 420);
     return true;
   },
 
@@ -274,7 +274,7 @@ const NADE = {
       spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, -1).normalize().multiplyScalar(3 + speed * 2.5)
     });
     game.grenades.push(nade);
-    SFX.click(game, 250, 0.25);
+    SFX.touch(game, 250, 0.4);
     return true;
   },
 
@@ -320,7 +320,7 @@ const NADE = {
         if (!hit) return;
         p[axis] = before;
         const speed = Math.abs(n.vel[axis]);
-        if (speed > 1.2) SFX.click(game, axis === 'y' ? 300 : 380, Math.min(0.5, speed / 20));
+        if (speed > 1.2) SFX.touch(game, axis === 'y' ? 300 : 380, Math.min(0.5, speed / 20));
         n.vel[axis] *= -(axis === 'y' ? 0.38 : 0.45);
         if (axis === 'y') {
           if (speed < 1) n.vel.y = 0;

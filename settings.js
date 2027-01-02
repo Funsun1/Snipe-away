@@ -142,7 +142,7 @@ const SETTINGS = {
   cycleStance: function (game) {
     if (!game.save.crouchButton || game.menuOpen) return;
     game.stance = (game.stance + 1) % 3;
-    SFX.click(game, 260, 0.12);
+    SFX.touch(game, 260, 0.3);
   },
 
   tick: function (game, time, delta) {

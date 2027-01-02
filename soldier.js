@@ -1045,7 +1045,7 @@ const FPBODY = {
     me.ready = false;
     me.held.position.set(0, -0.026, -0.03).applyEuler(new THREE.Euler(hand === 'main' ? -0.4 : -0.7, 0, 0));
     NADE.hands(game)[hand].object3D.add(me.held);
-    game.click(900);
+    SFX.touch(game, 450);
     NADE.buzz(game, hand, 0.35, 40);
     return true;
   },
@@ -1083,7 +1083,7 @@ const FPBODY = {
       FPBODY.cancel(game, true);               // leaves its old place empty
       if (best >= 0) me.filled[best] = true;
       FPBODY.keep(game);
-      game.click(best >= 0 ? 1200 : 800);
+      SFX.touch(game, best >= 0 ? 600 : 400);
       NADE.buzz(game, by || me.heldBy, 0.5, 45);
     } else FPBODY.cancel(game);
     return true;
@@ -1115,7 +1115,7 @@ const FPBODY = {
     if (!me || !me.held || me.heldBy !== hand) return false;
     if (me.inject !== null) return true;
     if (!me.ready || (game.inArena && game.me.hp >= 100)) {       // not in place, or nothing to heal
-      game.click(220);
+      SFX.touch(game, 220);
       NADE.buzz(game, hand, 0.2, 60);
       return true;
     }
@@ -1141,7 +1141,7 @@ const FPBODY = {
     if (d > 0.2) {                       // pulled away too soon: nothing used, try again
       me.inject = null;
       me.plunger.position.y = 0;
-      game.click(220);
+      SFX.touch(game, 220);
       return;
     }
     me.inject += dt;

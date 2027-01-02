@@ -11,7 +11,7 @@ const BIPODS = {
   1: { hip: [0.021, -0.024, -0.4], len: 0.235, fold: -1, open: 1.4, grab: [0.45, 1], part: true },  // SVD, clamp-on
   2: { hip: [0.027, -0.036, -0.464], len: 0.285, fold: -1, open: 1.4, grab: [0.45, 1] },       // TAC-50
   3: { hip: [0.022, -0.006, -0.385], len: 0.21, fold: 1, open: 1.74, grab: [0, 0.22] },         // Scout, in the forend
-  8: { hip: [0.031, -0.008, -0.432], len: 0.21, fold: 1, open: 1.7, grab: [0.3, 1] }         // M249
+  8: { hip: [0.029, -0.018, -0.365], len: 0.21, fold: 1, open: 1.7, grab: [0.3, 1] }         // M249
 };
 const FOOT = 0.009;            // radius of a rubber foot
 const SPLAY = 0.27;            // how far the legs spread sideways when down (radians)
@@ -85,7 +85,7 @@ const BIPOD = {
     const was = BIPOD.k(game, i);
     k = Math.max(0, Math.min(1, k));
     game.bipodK[i] = k;
-    if ((k === 0 || k === 1) && was !== k) { SFX.click(game, k ? 900 : 600); game.pulse('off', 0.6, 35); }
+    if ((k === 0 || k === 1) && was !== k) { SFX.touch(game, k ? 700 : 500); game.pulse('off', 0.6, 35); }
     BIPOD.pose(game, i);
   },
 
@@ -245,7 +245,7 @@ const BIPOD = {
         pivot.y = (h[0] + h[1]) / 2 + FOOT;
         const L = pivot.clone().sub(hand), a = aimOf(L);
         Object.assign(s, { on: true, pivot: pivot, hand: hand.clone(), yaw: Math.atan2(-fwd.x, -fwd.z), pitch: Math.asin(fwd.y), from: a, aim: null, rig: rig.position.clone() });
-        SFX.click(game, 380);
+        SFX.touch(game, 380);
         game.pulse('main', 0.45, 40);
       }
     }

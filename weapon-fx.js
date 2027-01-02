@@ -294,7 +294,7 @@ WeaponFX.prototype.tick = function (delta) {
     c.pos.addScaledVector(c.vel, dt);
     if (c.pos.y < c.floor) {
       c.pos.y = c.floor;
-      if (c.vel.y < -0.6 && c.bounces < 2) { c.bounces++; SFX.click(this.game, 1900, 0.18); this.emit('casing'); }
+      if (c.vel.y < -0.6 && c.bounces < 2) { c.bounces++; SFX.touch(this.game, 1100, 0.25); this.emit('casing'); }
       c.vel.y = c.vel.y < -0.6 ? -c.vel.y * 0.35 : 0;
       c.vel.x *= 0.7;
       c.vel.z *= 0.7;

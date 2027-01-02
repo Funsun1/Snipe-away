@@ -18,6 +18,7 @@ const PARTS = [
   { id: 'bipod', slot: 'grip', name: 'Bipod', only: 1 },       // the SVD has none of its own
   { id: 'wrap', slot: 'stock', name: 'Cheek wrap' },
   { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
+  { id: 'mag200', slot: 'mag', name: '200 round box', rounds: 200, stretch: 1.3, only: 8 },
   { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
   { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: [7, 9] },
   { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: [7, 9] },
@@ -42,8 +43,8 @@ const RIFLE_MOUNTS = [
   null, null, null,
   { grip: [0, 0.0084, -0.34], side: [0.037, 0.036, -0.4], stock: [0, 0.0565, 0.2], optic: [0, 0.0653, -0.05],
     mag: [0, -0.09, -0.125], buttstock: [0, 0.035, 0.185] },
-  { grip: [0, -0.044, -0.27], side: [0.036, -0.022, -0.33], optic: [0, 0.079, -0.06] },                          // M249
-  { grip: [0, -0.016, -0.3], side: [0.03, 0.036, -0.38], optic: [0, 0.084, -0.05], buttstock: [0, 0.028, 0.18] }   // MCX Spear
+  { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] },                             // M249
+  { grip: [0, 0.008, -0.34], side: [0.027, 0.034, -0.39], optic: [0, 0.083, -0.11], buttstock: [0, 0.028, 0.29] }   // MCX Spear
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
 const PISTOL_OPTIC = [[0, 0.0545, 0.012], [0, 0.0512, -0.036], [0, 0.0525, -0.105]];   // Glock slide, Luger receiver, Eagle's barrel rail
@@ -248,8 +249,8 @@ const ATTACH = {
       box(0.028, 0.012, 0.05, steel, 0, -0.006, 0);
       add(new THREE.CylinderGeometry(0.015, 0.013, 0.078, 12), black, 0, -0.05, 0);
       [-0.03, -0.045, -0.06, -0.075].forEach(y => add(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 12), steel, 0, y, 0));
-    } else if (id === 'mag40' || id === 'mag20') {
-      const len = id === 'mag40' ? 0.13 : 0.07;
+    } else if (id === 'mag40' || id === 'mag20' || id === 'mag200') {
+      const len = id === 'mag20' ? 0.07 : 0.13;
       box(0.022, len, 0.058, black, 0, 0, 0, -0.16);
       box(0.028, 0.012, 0.066, dark, 0, -len / 2 - 0.004, len * 0.08, -0.16);
       [-1, 1].forEach(k => box(0.002, len * 0.8, 0.01, dark, k * 0.012, 0, 0, -0.16));
@@ -382,7 +383,7 @@ const ATTACH = {
     ATTACH.fit(game);
     game.dropVisual(slotOf(i));
     if (slot === 'mag') game.remag();
-    SFX.ratchet(game);
+    SFX.touch(game, 300);
     return true;
   },
 
@@ -436,7 +437,7 @@ const ATTACH = {
     if (!side || !game.gunOut) return;
     NADE.buzz(game, 'off', 0.4, 30);
     game.devicesOn = !game.devicesOn;
-    SFX.click(game, 700);
+    SFX.touch(game, 700);
   },
 
   tick: function (game, time) {

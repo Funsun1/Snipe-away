@@ -125,7 +125,7 @@ const THERMAL = {
   cycle: function (game) {
     game.save.thermal = (game.save.thermal + 1) % this.MODES.length;
     game.store();
-    SFX.click(game, 900, 0.4);
+    SFX.touch(game, 900, 0.5);
     game.pulse('main', 0.4, 30);
     game.pulse('off', 0.3, 20);
   },
