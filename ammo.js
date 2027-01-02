@@ -15,17 +15,18 @@ const SHELL_OF = ['338', '762R', '50BMG', '308', '9x19', '9x19', '50AE', '556'];
 // cartridge length and radius per gun (metres), same order as RIFLES
 const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
 
-// Where the rounds lie inside each magazine (model coords): the line their centres follow, top round first.
-// These match the viewing windows cut into the magazines by make_rifles.py.
+// Where the rounds lie inside each magazine (model coords), matching make_rifles.py. The top round sits in the
+// opening, under the feed lips; the others are stacked below it inside the solid body, where the walls hide them.
+// rim: lowest point of the opening; drop: how much higher its other end is; line: where round centres run, top first.
 const STACKS = [
-  { line: [[0.152, -0.023], [0.152, -0.056]], double: true, inner: 0.0138 },           // AWM
-  { line: [[0.146, -0.0142], [0.157, -0.069]], double: true, inner: 0.0125 },          // SVD
-  { line: [[0.185, -0.030], [0.185, -0.078]], double: true, inner: 0.0188 },           // TAC-50
-  { line: [[0.143, -0.020], [0.143, -0.041]], double: true, inner: 0.013 },            // Scout
-  { line: [[-0.006, 0.008], [-0.0333, -0.054]], double: true, inner: 0.0098 },         // Glock
-  { line: [[-0.0062, 0.019], [-0.0517, -0.072]], double: false, inner: 0.006 },        // Luger
-  { line: [[-0.0122, 0.004], [-0.0176, -0.074]], double: false, inner: 0.0092 },       // Desert Eagle
-  { line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103 }   // M4A1
+  { rim: -0.014, drop: 0, line: [[0.152, -0.023], [0.152, -0.056]], double: true, inner: 0.0138, fit: 0.97 },           // AWM
+  { rim: -0.006, drop: 0, line: [[0.146, -0.0142], [0.153, -0.071]], double: true, inner: 0.0125, fit: 1 },             // SVD
+  { rim: -0.018, drop: 0, line: [[0.185, -0.030], [0.185, -0.078]], double: true, inner: 0.0188, fit: 0.97 },           // TAC-50
+  { rim: -0.012, drop: 0, line: [[0.143, -0.020], [0.143, -0.043]], double: true, inner: 0.013, fit: 1 },               // Scout
+  { rim: 0.0125, drop: 0.003, line: [[-0.006, 0.008], [-0.0333, -0.054]], double: true, inner: 0.0098, fit: 1 },        // Glock
+  { rim: 0.0246, drop: 0.006, line: [[-0.0062, 0.019], [-0.0517, -0.072]], double: false, inner: 0.006, fit: 0.94 },    // Luger
+  { rim: 0.0119, drop: 0.0025, line: [[-0.0122, 0.004], [-0.0176, -0.077]], double: false, inner: 0.0092, fit: 0.88 },  // Desert Eagle
+  { rim: 0.0152, drop: 0, line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103, fit: 1 }   // M4A1
 ];
 
 const ROUNDS = {
@@ -95,7 +96,7 @@ const ROUNDS = {
     return set;
   },
 
-  // n rounds, top one under the feed lips, the follower under the last. `cap` spreads them to fit the magazine.
+  // n rounds: the top one in the opening, the rest below it. `cap` spreads them to fit the magazine.
   show: function (set, n, cap, stretch) {
     if (!set) return;
     const i = set.userData.gun, [shells, plate] = set.children;
@@ -106,28 +107,29 @@ const ROUNDS = {
     if (set.userData.key === key) return;
     set.userData.key = key;
     const stack = STACKS[i], line = stack.line, [len, radius] = CARTRIDGE[i], d = radius * 2;
-    const top = line[0][1], bottom = line[line.length - 1][1], tall = (top - bottom) * stretch;
-    const pitch = Math.min(stack.double ? d * 0.87 : d * 0.99, tall / Math.max(1, cap - 1));
-    // two columns: side by side only as far as the magazine's inside allows
-    const side = stack.double ? Math.max(0, Math.min(stack.inner - radius, Math.sqrt(Math.max(0, d * d - pitch * pitch)) / 2)) : 0;
+    const bottom = line[line.length - 1][1];
+    const floor = stack.rim - (stack.drop + d + 0.0008);           // the solid body starts here
+    const first = stack.rim - radius / stretch - 0.0004;           // the top round: level with the rim, never proud of it
+    const second = floor - (radius + 0.0015) / stretch;            // the next is wholly under the floor of the opening
+    const pitch = Math.min((stack.double ? d * 0.87 : d * 0.99) / stretch, Math.max(0, second - bottom) / Math.max(1, cap - 2));
+    const side = stack.double ? Math.max(0, Math.min(stack.inner - radius, Math.sqrt(Math.max(0, d * d - Math.pow(pitch * stretch, 2))) / 2)) : 0;
     const along = y => {
       let k = 1;
       while (k < line.length - 1 && y < line[k][1]) k++;
       const a = line[k - 1], b = line[k];
       return a[0] + (b[0] - a[0]) * (a[1] - y) / (a[1] - b[1]);
     };
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(i === 6 ? 0.9 : 1, 1 / stretch, 1), v = new THREE.Vector3();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(stack.fit, 1 / stretch, 1), v = new THREE.Vector3();
     for (let k = 0; k < n; k++) {
-      const y = top - k * pitch / stretch;
-      m4.compose(v.set(along(y), y, k % 2 ? -side : side), q, s);
+      const y = k ? second - (k - 1) * pitch : first;
+      m4.compose(v.set(along(y), y, k ? (k % 2 ? -side : side) : 0), q, s);
       shells.setMatrixAt(k, m4);
     }
     shells.count = n;
     shells.instanceMatrix.needsUpdate = true;
-    // the follower takes the place of the next round down; with a full magazine it is hidden under the last one
-    const y = n ? top - (n - 1) * pitch / stretch - (radius + 0.002) / stretch : top - radius / stretch;
-    plate.position.set(along(Math.max(bottom - radius, y)), y, 0);
-    plate.visible = n < cap && y > bottom - radius - 0.004;
+    // an empty magazine shows its follower in the opening
+    plate.position.set(along(floor), floor + 0.0018, 0);
+    plate.visible = n === 0;
   },
 
   // the one in your gun follows your real ammo count
