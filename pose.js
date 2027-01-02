@@ -109,12 +109,12 @@ const POSE = {
       // with your hands nearly touching the direction between them is meaningless, so it counts for less
       const sure = THREE.MathUtils.clamp((apart.length() - 0.08) / 0.1, 0, 1);
       const swing = new THREE.Quaternion().setFromUnitVectors(this.gripStart, apart.normalize());
-      this.swing = { gun: i, q: new THREE.Quaternion().slerp(swing, OFFHAND[this.save.offhand].amount * sure), mix: 1 };
-    } else if (this.swing) {
-      this.swing.mix -= dt / 0.16;                      // letting go eases the gun back instead of snapping
-      if (this.swing.mix <= 0 || this.swing.gun !== i) this.swing = null;
+      this.braceSwing = { gun: i, q: new THREE.Quaternion().slerp(swing, OFFHAND[this.save.offhand].amount * sure), mix: 1 };
+    } else if (this.braceSwing) {
+      this.braceSwing.mix -= dt / 0.16;                      // letting go eases the gun back instead of snapping
+      if (this.braceSwing.mix <= 0 || this.braceSwing.gun !== i) this.braceSwing = null;
     }
-    if (this.swing) local = new THREE.Quaternion().slerp(this.swing.q, this.swing.mix).multiply(local);
+    if (this.braceSwing) local = new THREE.Quaternion().slerp(this.braceSwing.q, this.braceSwing.mix).multiply(local);
     let q = handQ.clone().multiply(local);
     const hold = pointed ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3();
     if (pointed) hold.z += gripTweak(this.save, i).gun * 0.01;                  // your own "gun forward / back"
