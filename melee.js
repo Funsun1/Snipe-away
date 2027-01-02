@@ -33,11 +33,13 @@ const MELEE = (() => {
   const models = {}, waiting = {}, cards = [], drops = [];
   let belt, shown, blood, two = null, prev = null, last = null, next = 0, drillAt = 0;
   const cool = new Map();
+  let stuck = null;        // the weapon left in somebody, if there is one (you only own the one)
+  const STICKS = ['M_axe', 'M_pickaxe', 'M_iceaxe', 'M_knife', 'M_folder', 'M_utility', 'M_screwdriver'];
 
   const model = (id, into) => { if (models[id]) into.add(models[id].clone(true)); else waiting[id].push(into); return into; };
   const load = (game, id) => {
     waiting[id] = [];
-    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + id + '.glb?v=50)', visible: 'false' });
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + id + '.glb?v=52)', visible: 'false' });
     e.addEventListener('model-loaded', ev => {
       const m = ev.detail.model;
       m.removeFromParent();
@@ -79,8 +81,66 @@ const MELEE = (() => {
     paint(game);
   };
 
-  const take = (game, hand) => {
-    const id = chosen(game), mesh = model(id, new THREE.Group());
+  // a frame that rides on one bone of a body, from its joints as they are this instant
+  const bone = (J, i, j, t) => {
+    const along = (i === j ? J[i].clone().sub(J[2].clone().add(J[3]).multiplyScalar(0.5)) : J[j].clone().sub(J[i])).normalize();
+    const side = J[3].clone().sub(J[2]);
+    side.addScaledVector(along, -side.dot(along)).normalize();
+    const m = new THREE.Matrix4().makeBasis(side, along, side.clone().cross(along));
+    return m.setPosition(i === j ? J[i] : J[i].clone().lerp(J[j], t));
+  };
+  const jointsOf = mesh => (mesh.userData.rig ? mesh.userData.rig.J : STAND.map(p => new THREE.Vector3(...p))).map(p => p.clone().applyMatrix4(mesh.matrixWorld));
+  const unstick = () => { if (stuck) { stuck.mesh.removeFromParent(); stuck = null; } };
+
+  const stick = (game, hand, bot, hit, tip, dir) => {
+    const held = game.held[hand], mesh = held.mesh;
+    mesh.updateWorldMatrix(true, false);
+    game.el.object3D.attach(mesh);                          // keep it where it is in the world
+    NADE.clear(game, hand);
+    mesh.position.add(hit.at.clone().sub(tip).addScaledVector(dir, 0.035));      // the point that struck sinks a little way in
+    mesh.updateMatrix();
+    const J = jointsOf(bot.el.object3D.children[0]), [i, j] = hit.bone;
+    const line = new THREE.Line3(J[i], J[j]), t = i === j ? 0 : line.closestPointToPointParameter(hit.at, true);
+    stuck = { round: game.roundStart, id: held.id, mesh: mesh, bot: bot, body: null, i: i, j: j, t: t, local: bone(J, i, j, t).invert().multiply(mesh.matrix) };
+    two = null; prev = null; last = null;
+    if (game.myHands && hand === 'off') game.leftPose();
+    follow(game);
+  };
+
+  // it moves with whoever it is in: the living rig first, then the falling body, until that body is cleared away
+  const follow = game => {
+    if (!stuck) return;
+    if (game.roundStart !== stuck.round || (!game.playing && !stuck.body)) return unstick();
+    let J = null;
+    if (!stuck.body && stuck.bot.alive && game.bots.includes(stuck.bot)) {
+      const mesh = stuck.bot.el.object3D.children[0];
+      if (!stuck.bot.el.object3D.visible) return unstick();
+      mesh.updateWorldMatrix(true, false);
+      J = jointsOf(mesh);
+      stuck.last = J[stuck.i];
+    } else {
+      if (!stuck.body) {                                     // they have just gone down: find the body that is them
+        let near = 1.5;
+        RAGDOLL.bodies.forEach(b => { const d = b.p[stuck.i].distanceTo(stuck.last || b.p[stuck.i]); if (d < near) { near = d; stuck.body = b; } });
+        if (!stuck.body) return unstick();
+      }
+      if (!RAGDOLL.bodies.includes(stuck.body)) return unstick();
+      J = stuck.body.p;
+    }
+    bone(J, stuck.i, stuck.j, stuck.t).multiply(stuck.local).decompose(stuck.mesh.position, stuck.mesh.quaternion, stuck.mesh.scale);
+  };
+
+  // pull it back out with your hand
+  const pull = (game, hand) => {
+    const id = stuck.id;
+    unstick();
+    take(game, hand, id);
+    bleed(NADE.handAt(game, hand), V().set(0, 1, 0));
+    return true;
+  };
+
+  const take = (game, hand, which) => {
+    const id = which || chosen(game), mesh = model(id, new THREE.Group());
     NADE.put(game, hand, { type: 'melee', id: id, armed: false, mesh: mesh });
     two = null; prev = null; last = null;
     SFX.touch(game, 380);
@@ -95,7 +155,7 @@ const MELEE = (() => {
     SFX.touch(game, 240);
     return true;
   };
-  const reset = game => { const h = game.held && holder(game); if (h) release(game, h); shown = null; };
+  const reset = game => { const h = game.held && holder(game); if (h) release(game, h); unstick(); shown = null; };
 
   // ---------- blood ----------
   const bleed = (at, dir) => {
@@ -152,7 +212,7 @@ const MELEE = (() => {
       let hit = null;
       for (const [i, j, r, head] of BONES) {
         const n = near(a, b, J[i], J[j]);
-        if (n.d < r && (!hit || n.d - r < hit.gap)) hit = { gap: n.d - r, at: n.at, head: !!head };
+        if (n.d < r && (!hit || n.d - r < hit.gap)) hit = { gap: n.d - r, at: n.at, head: !!head, bone: [i, j] };
       }
       if (!hit) continue;
       cool.set(bot, now + (w.drill ? 150 : 450));
@@ -163,6 +223,8 @@ const MELEE = (() => {
       if (!game.woods || !WOODS.blocked(x, z, 0.3)) { o.position.x = x; o.position.z = z; }
       if (bot.ai) { bot.ai.flinch = true; bot.ai.react = bot.ai.next = now + w.stun; bot.ai.sees = false; }
       const armour = bot.armored && !hit.head && !w.drill ? 0.75 : 1;
+      // a point or an edge swung hard enough stays in (hammers and the drill do not)
+      if (STICKS.includes(w.id) && a.distanceTo(b) / Math.max(0.001, game.meleeDt) > w.speed * 1.5 && !stuck) stick(game, hand, bot, hit, b, dir);
       game.damage(bot, game.me, w.damage * (hit.head ? 2 : 1) * armour, hit.head, { point: hit.at.clone(), dir: dir.clone() });
       return true;
     }
@@ -234,6 +296,11 @@ const MELEE = (() => {
     // grip: draw it from your shoulder, or take hold further up the handle
     grab: function (game, hand, add, far) {
       if (!belt || game.out || game.spectating || game.held[hand]) return;
+      if (stuck) {                          // only one of it: it is not on your shoulder while it is in someone
+        const grip = stuck.mesh.getWorldPosition(V()), reach = Math.min(far(grip, 0.22), far(stuck.mesh.localToWorld(V().set(0, 0, -0.1)), 0.18));
+        add(reach, () => pull(game, hand));
+        return;
+      }
       const other = NADE.other(hand), h = game.held[other];
       if (h && h.type === 'melee') {
         const w = spec(h.id);
@@ -261,6 +328,8 @@ const MELEE = (() => {
       if (!belt) return;
       const dt = Math.max(0.001, Math.min(delta, 50) / 1000), hand = holder(game);
       bloodTick(dt);
+      game.meleeDt = dt;
+      follow(game);
       if (hand && (game.out || game.spectating)) { release(game, hand); return; }
       const id = chosen(game), m = game.save.lefty ? -1 : 1, long = spec(id).points[0][2] < -0.3;
       if (shown !== id) {
@@ -270,7 +339,7 @@ const MELEE = (() => {
       }
       belt.position.set(-0.22 * m, -0.08, 0.15);                 // handle up by your gun-side shoulder, head down your back
       belt.rotation.set(-Math.PI / 2, 0, long ? 0.25 * m : 0);
-      belt.visible = !hand && !game.out;
+      belt.visible = !hand && !game.out && !stuck;
       if (hand) swing(game, dt, hand); else { prev = null; last = null; two = null; }
     }
   };

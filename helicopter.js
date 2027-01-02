@@ -1,17 +1,22 @@
 // Helicopter support, snow map only. Fire the flare gun and the SH-60 flies in, circles the map for exactly
-// 30 seconds and leaves. While it is on station you can take the door gun. One call each round.
+// 30 seconds and leaves. Whoever fires the flare is put straight behind the door gun, standing. One call each round.
 const HELI = (() => {
   const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 38, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
-  const SEAT = [0.72, 2.05, 0.4], GUN = [1.32, 1.62, 0.4];       // in the open door on the helicopter's inner side
+  // helicopter space: you stand in the open door on the inner side, facing out (+x)
+  const EYE = [1.1, 2.22, 0.4], PIVOT = [1.72, 1.92, 0.4];
+  const HANDLE = 0.086, BACK = 0.31;        // the M2 spade grips: half their spacing, and how far behind the gun's pivot they sit
+  const SIGHT = [0, 0.19, 0.1];             // the EOTech on its riser, clear over the top of the gun
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const models = {}, waiting = {}, smoke = [];
-  let flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound;
+  let flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
+  const on = { off: null, main: null };      // which handle each hand has hold of
+  const was = { off: false, main: false };
   let state = null, called = 0, trigWas = false, press = false, nextShot = 0, spin = 0, puff = 0, noteLeft = 0;
 
   const model = (name, into) => { if (models[name]) into.add(models[name].clone(true)); else waiting[name].push(into); return into; };
   const load = (game, name) => {
     waiting[name] = [];
-    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=50)', visible: 'false' });
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=52)', visible: 'false' });
     e.addEventListener('model-loaded', ev => {
       const m = ev.detail.model;
       m.removeFromParent();
@@ -80,7 +85,7 @@ const HELI = (() => {
     const away = t < IN ? IN - t : t > IN + ORBIT ? t - IN - ORBIT : 0;
     if (away) {                          // straight in from, and out to, far beyond the boundary
       const dir = v.clone().normalize();
-      p.addScaledVector(dir, (t < IN ? -1 : 1) * (SPEED * away + 3 * away * away));
+      p.addScaledVector(dir, (t < IN ? -1 : 1) * (SPEED * away + 0.8 * away * away));
       p.y += away * away * 0.35;
     }
     return { p: p, yaw: Math.atan2(v.x, v.z) };
@@ -89,6 +94,8 @@ const HELI = (() => {
   const board = game => {
     if (game.gunOut) game.stow();
     if (game.gunOut) return;
+    ['off', 'main'].forEach(h => { const it = game.held[h]; if (it && it.type === 'flare') release(game, h); else if (it && it.type === 'melee') MELEE.release(game, h); });
+    game.twoHand = false;
     const head = game.el.camera.getWorldPosition(V());
     state.back = { x: head.x, z: head.z };
     HELI.aboard = true;
@@ -99,6 +106,8 @@ const HELI = (() => {
   const leave = (game, alive) => {
     if (!HELI.aboard) return;
     HELI.aboard = false;
+    ['off', 'main'].forEach(h => drop(game, h));
+    deck.visible = false;
     if (alive && state && state.back) game.teleport(state.back.x, WOODS.height(state.back.x, state.back.z), state.back.z);
   };
   const end = game => {
@@ -112,7 +121,9 @@ const HELI = (() => {
     const held = holder(game), mesh = game.held[held].mesh;
     mesh.updateWorldMatrix(true, false);
     const from = mesh.localToWorld(V().set(0, 0.06, -0.2));
-    if (!(game.woods && game.inArena && game.playing) || state || called === game.roundStart) { SFX.touch(game, 180, 0.35); game.pulse(held, 0.25, 40); return; }
+    // no call if the helicopter cannot be brought in: wrong map, already used, or its models are not loaded
+    const ready = models.Heli && models.Minigun && models.SpadeGrips;
+    if (!(ready && game.woods && game.inArena && game.playing) || state || called === game.roundStart) { SFX.touch(game, 180, 0.35); game.pulse(held, 0.25, 40); return; }
     called = game.roundStart;
     const dir = V().set(0, 0, -1).applyQuaternion(mesh.getWorldQuaternion(Q()));
     dir.y = Math.max(dir.y, 0.35);                  // it always climbs
@@ -128,20 +139,66 @@ const HELI = (() => {
     note.mesh.visible = true;
     noteLeft = 3.5;
     startSound();
+    state.seat = true;          // and you are taken straight to the gun
   };
 
   // ---------- the door gun ----------
+  const glove = (game, h) => game.myHands && game.myHands[h === 'off' ? 1 : 0].group;
+  const drop = (game, h) => {                       // let go: the hand goes back on its controller
+    on[h] = null;
+    const g = glove(game, h), home = g && g.userData.home;
+    if (!home) return;
+    home.parent.add(g);
+    g.position.copy(home.p); g.quaternion.copy(home.q); g.scale.copy(home.s);
+    delete g.userData.home;
+  };
+  const handle = (game, h, k) => {                  // close a hand round a handle
+    on[h] = k;
+    const g = glove(game, h);
+    if (h === 'off') game.handGoal = null;        // nothing else moves this hand while it is on the gun
+    if (g) {
+      g.userData.home = { parent: g.parent, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone() };
+      gun.add(g);
+      g.position.set(k * HANDLE, -0.01, BACK);
+      g.quaternion.setFromEuler(new THREE.Euler(0.15, 0, 0));
+      g.scale.set(1, 1, 1);
+    }
+    SFX.touch(game, 420);
+    game.pulse(h, 0.5, 40);
+  };
+
   const doorGun = (game, dt) => {
-    const main = game.analog.main.trigger, off = game.analog.off.trigger, hand = off > 0.5 && main <= 0.5 ? 'off' : 'main';
-    const el = NADE.hands(game)[hand].object3D;
-    el.updateWorldMatrix(true, false);
-    const xr = game.xrHands(), ray = xr && xr[hand] && xr[hand].aim;
-    const aim = ray ? game.rig.object3D.getWorldQuaternion(Q()).multiply(ray) : el.getWorldQuaternion(Q()).multiply(OLD_ANGLE);
-    const d = V().set(0, 0, -1).applyQuaternion(aim).applyQuaternion(heli.quaternion.clone().invert());
-    const yaw = THREE.MathUtils.clamp(Math.atan2(d.z, d.x), -1.2, 1.2), pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)), -1.25, 0.25);
-    const want = Q().setFromEuler(new THREE.Euler(pitch, Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), 0, 'YXZ'));
-    gun.quaternion.slerp(want, 1 - Math.exp(-dt * 18));
-    const firing = Math.max(main, off) > 0.5 && !game.menuOpen;
+    gun.updateWorldMatrix(true, false);
+    ['off', 'main'].forEach(h => {
+      const down = !!game.grips[h];
+      if (down && !was[h] && on[h] === null && !game.menuOpen) {
+        const at = NADE.handAt(game, h), other = on[NADE.other(h)];
+        let best = null, near = 0.3;
+        [-1, 1].forEach(k => {
+          const d = gun.localToWorld(V().set(k * HANDLE, 0, BACK)).distanceTo(at);
+          if (k !== other && d < near) { near = d; best = k; }
+        });
+        if (best !== null) handle(game, h, best);
+      } else if (!down && on[h] !== null) drop(game, h);
+      was[h] = down;
+    });
+
+    // the gun swings on its pivot: push the handles one way and the barrels go the other
+    const hands = ['off', 'main'].filter(h => on[h] !== null);
+    mount.updateWorldMatrix(true, false);
+    if (hands.length) {
+      const mid = V(), turn = gun.quaternion;
+      hands.forEach(h => {
+        const p = mount.worldToLocal(NADE.handAt(game, h));
+        if (hands.length === 1) p.sub(V().set(on[h] * HANDLE, 0, 0).applyQuaternion(turn));
+        mid.addScaledVector(p, 1 / hands.length);
+      });
+      const d = mid.negate().normalize();
+      const yaw = THREE.MathUtils.clamp(Math.atan2(d.z, d.x), -1.1, 1.1), pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)), -1.0, 0.4);
+      const want = Q().setFromEuler(new THREE.Euler(pitch, Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), 0, 'YXZ'));
+      gun.quaternion.slerp(want, 1 - Math.exp(-dt * 18));
+    }
+    const firing = hands.some(h => game.analog[h].trigger > 0.5) && !game.menuOpen;
     spin += ((firing ? 40 : 0) - spin) * Math.min(1, dt * 6);
     barrels.rotation.z += spin * dt;
     const now = performance.now();
@@ -157,7 +214,7 @@ const HELI = (() => {
     game.bullets.push({ path: [muzzle.clone()], origin: muzzle.clone(), dir0: vel.clone().normalize(), weapon: 8, ammo: 0, age: 0, pos: muzzle.clone(), vel: vel, mesh: mesh, life: 1.5, damage: 30, pierce: false, practice: false, drop: 9.81 });
     flash.visible = true;
     puff = 0.04;
-    game.pulse(hand, 0.5, 40);
+    hands.forEach(h => game.pulse(h, 0.5, 40));
     game.me.firedAt = now;
     if ((state.shots = (state.shots || 0) + 1) % 2) SFX.shot(game, 8);
   };
@@ -178,7 +235,7 @@ const HELI = (() => {
     state: () => state,
 
     setup: function (game) {
-      ['Heli', 'Minigun', 'Flaregun'].forEach(n => load(game, n));
+      ['Heli', 'Minigun', 'Flaregun', 'SpadeGrips', 'P_holo'].forEach(n => load(game, n));
       flareGun = model('Flaregun', new THREE.Group());
       beltGun = model('Flaregun', new THREE.Group());
       beltGun.position.set(-0.14, -0.4, 0.2);
@@ -189,9 +246,35 @@ const HELI = (() => {
       const air = model('Heli', new THREE.Group());
       heli.add(air);
       mount = new THREE.Group();
-      mount.position.set(...GUN);
+      mount.position.set(...PIVOT);
       gun = model('Minigun', new THREE.Group());
       gun.rotation.y = -Math.PI / 2;
+      const grips = model('SpadeGrips', new THREE.Group());
+      grips.position.z = BACK;
+      const sight = model('P_holo', new THREE.Group());
+      sight.position.set(...SIGHT);
+      sight.add(OPTICS.reticle('holo'));
+      const steel = new THREE.MeshStandardMaterial({ color: '#23262a', metalness: 0.4, roughness: 0.6 });
+      const bar = (a, b, r, into) => {               // a strut from a to b
+        const from = V().set(...a), along = V().set(...b).sub(from), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, along.length(), 8), steel);
+        m.position.copy(from).addScaledVector(along, 0.5);
+        m.quaternion.setFromUnitVectors(V().set(0, 1, 0), along.normalize());
+        into.add(m);
+      };
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.06), steel);
+      riser.position.set(0, SIGHT[1] - 0.08, SIGHT[2]);
+      gun.add(grips, riser, sight);
+      // the pintle: a post up from the cabin floor to the pivot
+      bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
+      // your platform in the door, with a waist rail behind you and uprights holding it
+      deck = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.05, 0.9), steel);
+      plate.position.set(1.08, -0.025, 0.4);
+      deck.add(plate);
+      [-0.03, 0.83].forEach(z => bar([0.68, 0, z], [0.68, 0.95, z], 0.022, deck));
+      bar([0.68, 0.95, -0.03], [0.68, 0.95, 0.83], 0.022, deck);
+      deck.visible = false;
+      heli.add(deck);
       mount.add(gun);
       flash = glow('#ffcf70', 0.35, true);
       flash.position.set(0, 0, -0.68);
@@ -256,6 +339,7 @@ const HELI = (() => {
       });
 
       if (!state) return;
+      if (state.seat) { state.seat = false; board(game); }
       if (!game.woods || !game.playing || game.replay || game.roundStart !== called) { end(game); return; }
       state.t += dt;
       // the flare: up fast, then drifting down on its little parachute
@@ -278,7 +362,7 @@ const HELI = (() => {
       heli.position.copy(at.p);
       heli.rotation.set(0, at.yaw, 0);
       heli.updateMatrixWorld(true);
-      if (!rotor) { rotor = heli.getObjectByName('rotor'); tail = heli.getObjectByName('tail'); barrels = gun.getObjectByName('barrels'); }
+      if (!rotor && gun.getObjectByName('barrels')) { rotor = heli.getObjectByName('rotor'); tail = heli.getObjectByName('tail'); barrels = gun.getObjectByName('barrels'); }
       if (!rotor || !barrels) { rotor = null; return; }
       rotor.rotation.y += dt * 27;
       tail.rotation.x += dt * 45;
@@ -286,29 +370,33 @@ const HELI = (() => {
       hear(game);
 
       const station = state.t >= IN && state.t < IN + ORBIT;
-      if (HELI.aboard && (!station || game.me.alive === false || game.spectating)) leave(game, game.me.alive !== false && !game.spectating);
+      if (HELI.aboard && (state.t >= IN + ORBIT || game.me.alive === false || game.spectating)) leave(game, game.me.alive !== false && !game.spectating);
 
       if (HELI.aboard) {                  // you ride with it: your eyes stay at the door, and you turn as it turns
         if (state.yaw !== null) game.swing(Math.atan2(Math.sin(at.yaw - state.yaw), Math.cos(at.yaw - state.yaw)));
         else game.swing(at.yaw - Math.PI / 2 - Math.atan2(-ahead.x, -ahead.z));     // face out of the door
         state.yaw = at.yaw;
-        const seat = heli.localToWorld(V().set(...SEAT)), off = game.headOffset(), rig = game.rig.object3D.position;
-        rig.set(seat.x - off.x, seat.y - cam.el.object3D.position.y, seat.z - off.z);
+        // your head stays at the gun's height whatever yours is, and the platform goes under your feet
+        const tall = cam.el.object3D.position.y, seat = heli.localToWorld(V().set(...EYE)), off = game.headOffset(), rig = game.rig.object3D.position;
+        rig.set(seat.x - off.x, seat.y - tall, seat.z - off.z);
+        deck.position.y = THREE.MathUtils.clamp(EYE[1] - tall, 0.45, 1.06);
+        deck.visible = true;
         game.floorY = rig.y;
         doorGun(game, dt);
       }
 
       // the seat button: touch it, or point your hand near it and pull the trigger
-      button.mesh.visible = station && !held && !game.menuOpen && game.me.alive !== false && !game.spectating;
+      button.mesh.visible = (station || HELI.aboard) && !held && !game.menuOpen && game.me.alive !== false && !game.spectating;
       if (!button.mesh.visible) return;
-      const text = HELI.aboard ? 'LEAVE SEAT' : 'GUNNER SEAT  ' + Math.ceil(IN + ORBIT - state.t) + 's';
+      const text = HELI.aboard ? 'LEAVE GUN' : 'BACK TO GUN  ' + Math.ceil(IN + ORBIT - state.t) + 's';
       if (button.shown !== text) { button.shown = text; button.setAttribute('value', text); }
       if (HELI.aboard) {
-        const back = heli.localToWorld(V().set(SEAT[0], SEAT[1] - 0.45, SEAT[2] - 0.55));
+        const back = heli.localToWorld(V().set(EYE[0] + 0.15, EYE[1] - 0.6, EYE[2] - 0.6));
         button.mesh.position.copy(back);
       } else button.mesh.position.copy(eye).addScaledVector(ahead, 0.55).y -= 0.42;
       button.mesh.lookAt(eye);
       const touched = ['main', 'off'].some(h => {
+        if (on[h] !== null) return false;
         const reach = NADE.handAt(game, h).distanceTo(button.mesh.position);
         return reach < 0.09 || (reach < 0.24 && game.analog[h].trigger > 0.6);
       });
