@@ -32,34 +32,35 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=27"></script>
-<script src="weapon-fx.js?v=27"></script>
-<script src="ammo.js?v=27"></script>
-<script src="grenade.js?v=27"></script>
-<script src="optics.js?v=27"></script>
-<script src="thermal.js?v=27"></script>
-<script src="attach.js?v=27"></script>
-<script src="settings.js?v=27"></script>
-<script src="handling.js?v=27"></script>
-<script src="bipod.js?v=27"></script>
-<script src="pose.js?v=27"></script>
-<script src="holsters.js?v=27"></script>
-<script src="match.js?v=27"></script>
-<script src="extras.js?v=27"></script>
-<script src="bunker.js?v=27"></script>
-<script src="rooms.js?v=27"></script>
-<script src="range.js?v=27"></script>
-<script src="hands.js?v=27"></script>
-<script src="soldier.js?v=27"></script>
-<script src="screens.js?v=27"></script>
-<script src="decor.js?v=27"></script>
-<script src="woodland.js?v=27"></script>
-<script src="ffa.js?v=27"></script>
-<script src="version.js?v=27"></script>
-<script src="rig.js?v=27"></script>
-<script src="killcam.js?v=27"></script>
-<script src="ragdoll.js?v=27"></script>
-<script src="bots.js?v=27"></script>
+<script src="audio.js?v=28"></script>
+<script src="weapon-fx.js?v=28"></script>
+<script src="ammo.js?v=28"></script>
+<script src="grenade.js?v=28"></script>
+<script src="optics.js?v=28"></script>
+<script src="thermal.js?v=28"></script>
+<script src="attach.js?v=28"></script>
+<script src="settings.js?v=28"></script>
+<script src="handling.js?v=28"></script>
+<script src="bipod.js?v=28"></script>
+<script src="pose.js?v=28"></script>
+<script src="holsters.js?v=28"></script>
+<script src="match.js?v=28"></script>
+<script src="extras.js?v=28"></script>
+<script src="bunker.js?v=28"></script>
+<script src="rooms.js?v=28"></script>
+<script src="range.js?v=28"></script>
+<script src="pointer.js?v=28"></script>
+<script src="hands.js?v=28"></script>
+<script src="soldier.js?v=28"></script>
+<script src="screens.js?v=28"></script>
+<script src="decor.js?v=28"></script>
+<script src="woodland.js?v=28"></script>
+<script src="ffa.js?v=28"></script>
+<script src="version.js?v=28"></script>
+<script src="rig.js?v=28"></script>
+<script src="killcam.js?v=28"></script>
+<script src="ragdoll.js?v=28"></script>
+<script src="bots.js?v=28"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -119,7 +120,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=27)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=28)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -643,6 +644,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.rig = $('rig');
     this.gun = $('gun');
     this.screens = [];
+    this.blockers = [];
     if (document.fonts) document.fonts.load("20px 'Roboto Condensed'").then(() => document.fonts.ready).then(() => redraws.forEach(d => d()));
     this.leftEl = $('left');
     this.rightEl = $('right');
@@ -697,6 +699,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     RACK.build(this, this.boxRoom);
     SETTINGS.setupTracking(this);
     SETTINGS.hands(this);
+    POINT.setup(this);
     this.goLobby();
     // you start with both weapons holstered and your hands free
     const first = this.loadout.primary === null ? this.loadout.sidearm : this.loadout.primary;
@@ -1179,26 +1182,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   gunSound: function (name, level, pitch) { if (!SFX.gun(this, this.save.rifle, name, level)) SFX.click(this, pitch); },
 
   // press a wall or menu button that the gun is pointing at
-  press: function () {
-    const held = this.mainOn, o = held ? this.gun.object3D : this.rightEl.object3D;
-    o.updateWorldMatrix(true, false);
-    this.ray.ray.origin.copy(o.localToWorld(new THREE.Vector3(0, held ? 0.035 : 0, 0)));     // along the barrel, like the blue line
-    // with nothing in your hand, point the controller the way you would the gun
-    this.ray.ray.direction.set(0, held ? 0 : -0.643, held ? -1 : -0.766).transformDirection(o.matrixWorld);
-    const me = this.rig.object3D.position, here = EXTRAS.room(me.x, me.z);
-    const list = this.buttons.filter(b => {
-      if (b.inMenu !== this.menuOpen || !b.mesh.visible) return false;
-      if (b.inMenu || !this.inLobby) return true;
-      const at = b.mesh.getWorldPosition(new THREE.Vector3());    // no pressing through walls
-      return EXTRAS.room(at.x, at.z) === here;
-    });
-    const hit = this.ray.intersectObjects(list.map(b => b.mesh), false)[0];
-    if (!hit) return false;
-    this.click(600);
-    this.pressed(hit.object);
-    list.find(b => b.mesh === hit.object).action();
-    return true;
-  },
+  press: function (hand) { return POINT.press(this, hand || 'main'); },   // pointer.js
 
   // are you standing by a wall screen or button? (looked up a few times a second)
   nearScreen: function (time) {
@@ -1263,7 +1247,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     mesh.position.copy(pos);
     mesh.lookAt(pos.clone().add(vel));
     this.el.object3D.add(mesh);
-    this.bullets.push({ path: [muzzleAt], pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena, drop: r.drop });
+    this.bullets.push({ path: [muzzleAt], origin: pos.clone(), dir0: vel.clone().normalize(), weapon: this.save.rifle, ammo: this.save.ammoType, age: 0, pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena, drop: r.drop });
     this.fx.shot(!r.bolt);
   },
 
@@ -1271,7 +1255,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   bulletTick: function (delta) {
     const dt = Math.min(delta, 50) / 1000;
     this.bullets = this.bullets.filter(bl => {
-      const next = bl.pos.clone().addScaledVector(bl.vel, dt);
+      const next = bl.pos.clone().addScaledVector(bl.vel, dt), speed = bl.vel.length();
       bl.vel.y -= bl.drop * dt;
       bl.life -= dt;
       const step = next.clone().sub(bl.pos);
@@ -1286,6 +1270,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
         if (far < Infinity) hit = { distance: far, point: bl.pos.clone().addScaledVector(this.ray.ray.direction, far), object: null };
       }
       this.ray.far = Infinity;
+      if (hit && bl.practice) { bl.time = bl.age + dt * hit.distance / Math.max(1e-6, step.length()); bl.hitSpeed = speed; }
+      bl.age += dt;
       if (!bl.practice && !bl.cracked) {       // a round going past close makes them move
         const line = new THREE.Line3(bl.pos, next), near = new THREE.Vector3(), chest = new THREE.Vector3();
         this.bots.forEach(b => {
@@ -1444,12 +1430,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.poseTick(delta);
     this.reloadTick(delta);
     if (this.autoHeld && performance.now() >= this.ready) this.fire(true);
-    const line = document.getElementById('pointer').object3D, free = !this.mainOn;
-    line.visible = !this.aiming && (this.menuOpen || (!this.inArena && this.nearScreen(time)));
-    const home = free ? this.rightEl.object3D : this.gun.object3D;
-    if (line.parent !== home) home.add(line);
-    line.rotation.x = free ? -0.698 : 0;
-    line.position.set(0, free ? -1.061 : 0.035, free ? -1.264 : -1.65);
+    POINT.tick(this, time);
 
     if (this.woods) this.ffaTick(time, delta);
     else if (this.playing) BOTS.tick(this, this.field, Math.min(delta, 50) / 1000);
@@ -1500,7 +1481,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=27"></script>
+<script src="graphics.js?v=28"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

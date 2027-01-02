@@ -160,9 +160,11 @@ const ROOMS = {
     game.roomScreens = [
       ROOMS.panelScreen(kit, -14.8, 2.28, -3.2, Math.PI / 2, 2.0, 1.25, 'weapon'),
       ROOMS.panelScreen(kit, -11.5, 2.05, -5.8, 0, 4.2, 2.1, 'career'),
-      ROOMS.panelScreen(kit, 14.8, 2.3, -1.5, -Math.PI / 2, 2.9, 1.7, 'armor')
+      ROOMS.panelScreen(kit, 14.8, 2.3, -1.9, -Math.PI / 2, 2.9, 1.7, 'armor')
     ];
     sign(-11.5, 3.74, -5.84, 0, 2.4, 0.36, 'SERVICE RECORD');
+    game.roomScreens.forEach(s => game.blockers.push(s.mesh));
+    WARDROBE.build(game, root);
 
     // == armor ==
     // racks along the far wall: what you can take, with a button under each
@@ -196,16 +198,7 @@ const ROOMS = {
     game.dummy.rotation.y = -Math.PI / 2;           // facing the door
     root.add(game.dummy);
 
-    game.custom[2] = button(9.6, 2.15, 4.84, Math.PI, 1.4, 0.34, '', () => { game.cycle('tone', TONES.length); });
-    game.custom[3] = button(11.15, 2.15, 4.84, Math.PI, 1.4, 0.34, '', () => game.cycle('sleeve', SLEEVES.length));
-    game.gloveText = button(9.6, 1.7, 4.84, Math.PI, 1.4, 0.34, '', () => { game.save.glove = (game.save.glove + 1) % GLOVES.length; EXTRAS.look(game); });
-    game.cutText = button(11.15, 1.7, 4.84, Math.PI, 1.4, 0.34, '', () => { game.save.fingerless = !game.save.fingerless; EXTRAS.look(game); });
-    sign(10.4, 2.62, 4.84, Math.PI, 2, 0.35, 'UNIFORM');
-    [1, 2, 3].forEach((k, row) => {
-      button(13.9, 2.15 - row * 0.4, 4.84, Math.PI, 0.9, 0.32, 'Save ' + k, () => GEAR.savePreset(game, k));
-      button(12.85, 2.15 - row * 0.4, 4.84, Math.PI, 0.9, 0.32, 'Load ' + k, () => GEAR.loadPreset(game, k));
-    });
-    sign(13.4, 2.62, 4.84, Math.PI, 1.7, 0.35, 'OUTFIT PRESETS');
+    game.gloveText = { setAttribute: () => {} };       // the wardrobe screen shows the gloves
 
     // the two display stands and the lockers
     game.stands = [];
@@ -215,11 +208,11 @@ const ROOMS = {
       stand.object3D.add(makeSoldier(1, null, red, '#8b8a82', 'stand'));
       game.stands.push(stand);
     });
-    for (let i = 0; i < 4; i++) {
-      const z = 1.2 + i * 0.9;
-      box(metal, 14.6, 1.1, z, 0.55, 2.2, 0.84, '#56606a');
-      box(flat, 14.31, 1.2, z + 0.26, 0.02, 0.2, 0.04, '#d0d3d6');
-      [1.75, 1.85, 1.95].forEach(y => box(flat, 14.31, y, z - 0.1, 0.02, 0.03, 0.4, '#24282c'));
+    for (let i = 0; i < 4; i++) {                 // lockers along the near wall
+      const x = 9.4 + i * 0.9;
+      box(metal, x, 1.1, 4.6, 0.84, 2.2, 0.52, '#56606a');
+      box(flat, x - 0.26, 1.2, 4.33, 0.04, 0.2, 0.02, '#d0d3d6');
+      [1.75, 1.85, 1.95].forEach(y => box(flat, x + 0.1, y, 4.33, 0.4, 0.03, 0.02, '#24282c'));
     }
   },
 
@@ -250,7 +243,7 @@ const ROOMS = {
     const soft = (color, opacity, add) => new THREE.MeshBasicMaterial({ map: DECOR.gradient('soft'), color: color, transparent: true, opacity: opacity, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     const shade = soft('#000000', 0.55), gloss = soft('#ffcf96', 0.14, true);
     const lay = (mat, x, y, z, w, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.position.set(x, Y + y, z); m.rotation.x = -Math.PI / 2; root.add(m); };
-    [[STAND.x, STAND.z, 1.3, 1.9], [STAND.x, 1.35, 1.0, 1.0], [DUMMY.x, DUMMY.z, 1.4, 1.4], [-14.4, -2, 1.5, 6.2], [11.5, -5.6, 7, 1.2], [14.5, 2.6, 1.3, 4.4]]
+    [[STAND.x, STAND.z, 1.3, 1.9], [STAND.x, 1.35, 1.0, 1.0], [DUMMY.x, DUMMY.z, 1.4, 1.4], [-14.4, -2, 1.5, 6.2], [11.5, -5.6, 7, 1.2], [10.75, 4.5, 4.2, 1.0]]
       .forEach(([x, z, w, d]) => lay(shade, x, 0.01, z, w, d));
     [-1, 1].forEach(k => [-2.4, 1.5].forEach(z => [k * 10.2, k * 12.9].forEach(x => lay(gloss, x, 0.014, z, 2.4, 2.4))));      // sheen under each lamp
   },
@@ -323,6 +316,12 @@ const ROOMS = {
   silhouette: function (game, g, i, x, y, w, h) {
     const copy = game.gunCopy(i);
     if (!copy) return false;
+    ROOMS.shape(g, copy, x, y, w, h, '#b9d8ea');
+    return true;
+  },
+
+  // the outline of any model, seen from the side (or from the front), fitted into a box
+  shape: function (g, copy, x, y, w, h, color, front) {
     copy.updateMatrixWorld(true);
     const tris = [], v = new THREE.Vector3(), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
     copy.traverse(o => {
@@ -330,13 +329,14 @@ const ROOMS = {
       const p = o.geometry.attributes.position, ix = o.geometry.index, count = ix ? ix.count : p.count;
       for (let t = 0; t < count; t++) {
         v.fromBufferAttribute(p, ix ? ix.getX(t) : t).applyMatrix4(o.matrixWorld);
-        tris.push(-v.z, v.y);
-        lo[0] = Math.min(lo[0], -v.z); lo[1] = Math.min(lo[1], v.y); hi[0] = Math.max(hi[0], -v.z); hi[1] = Math.max(hi[1], v.y);
+        const a = front ? v.x : -v.z;
+        tris.push(a, v.y);
+        lo[0] = Math.min(lo[0], a); lo[1] = Math.min(lo[1], v.y); hi[0] = Math.max(hi[0], a); hi[1] = Math.max(hi[1], v.y);
       }
     });
     const k = Math.min(w / (hi[0] - lo[0]), h / (hi[1] - lo[1]));
     const X = a => x + w / 2 + (a - (lo[0] + hi[0]) / 2) * k, Yy = b => y + h / 2 - (b - (lo[1] + hi[1]) / 2) * k;
-    g.fillStyle = '#b9d8ea';
+    g.fillStyle = color;
     g.beginPath();
     for (let t = 0; t + 5 < tris.length; t += 6) {
       const ax = X(tris[t]), ay = Yy(tris[t + 1]), bx = X(tris[t + 2]), by = Yy(tris[t + 3]), cx = X(tris[t + 4]), cy = Yy(tris[t + 5]);
@@ -346,7 +346,31 @@ const ROOMS = {
       g.closePath();
     }
     g.fill();
-    return true;
+  },
+
+  // a screen button with a picture on it
+  card: function (game, holder, x, y, w, h, action) {
+    const b = game.button({ object3D: holder }, x, y, 0, w, h, ' ', action);
+    const cv = canvasTexture(Math.round(w * 400), Math.round(h * 400));
+    b.mesh.material.map = cv.tex;
+    b.paint = (key, label, icon, on, show, front) => {
+      b.mesh.visible = show !== false;
+      if (b.key === key) return;
+      b.key = key;
+      const g = cv.g, W = cv.w, H = cv.h;
+      g.fillStyle = on ? '#243d2a' : '#1b2228'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = on ? '#9fd67a' : '#49525a'; g.lineWidth = on ? 8 : 3; g.strokeRect(4, 4, W - 8, H - 8);
+      const text = (t, ty, size, color, from, wide) => {
+        g.font = 'bold ' + size + 'px "Roboto Condensed", sans-serif';
+        g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(t, from + wide / 2, ty, wide - 12);
+      };
+      const tall = H > W * 0.35, side = icon && !tall ? H * 1.3 : 0;
+      if (icon) ROOMS.shape(g, icon, tall ? W * 0.15 : 12, tall ? 12 : 12, tall ? W * 0.7 : side - 20, tall ? H * 0.5 : H - 24, on ? '#d5f0c4' : '#9fc3da', front);
+      label.split('\n').forEach((line, n, all) => text(line, tall && icon ? H * 0.72 + n * H * 0.18 : H * (all.length > 1 ? 0.33 + n * 0.36 : 0.52), Math.round(Math.min(34, H * (n ? 0.16 : 0.24) + 6)), n ? '#b9c2c8' : '#f1f0ea', side, W - side));
+      cv.tex.needsUpdate = true;
+    };
+    return b;
   },
 
   draw: function (game, scr) {
@@ -493,6 +517,7 @@ const ROOMS = {
     if (time - (game.roomAt || 0) < 150) return;
     game.roomAt = time;
     ARMORY.tick(game);
+    WARDROBE.tick(game);
     ROOMS.dressDummy(game);
     game.gearItems.forEach(it => {
       if (!it.label) return;
@@ -518,6 +543,7 @@ const ARMORY = {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.14), new THREE.MeshBasicMaterial({ color: '#0f1418', fog: false }));
     back.position.z = -0.01;
     holder.add(back);
+    game.blockers.push(back);
     const button = (x, y, w, h, action) => game.button({ object3D: holder }, x, y, 0, w, h, '', action);
     const a = game.armory = { cat: 0, items: [], cats: [], presets: [] };
     a.prev = button(-1.08, 0.88, 0.4, 0.22, () => ARMORY.gun(game, -1));
@@ -526,7 +552,7 @@ const ARMORY = {
     ARMORY.CATS.forEach(([label], k) => {
       a.cats.push(button(-0.975 + (k % 4) * 0.65, 0.6 - Math.floor(k / 4) * 0.25, 0.62, 0.22, () => { a.cat = k; }));
     });
-    for (let k = 0; k < 8; k++) a.items.push(button(-0.65 + (k % 2) * 1.3, 0.06 - Math.floor(k / 2) * 0.24, 1.26, 0.22, () => ARMORY.pick(game, k)));
+    for (let k = 0; k < 8; k++) a.items.push(ROOMS.card(game, holder, -0.65 + (k % 2) * 1.3, 0.06 - Math.floor(k / 2) * 0.24, 1.26, 0.22, () => ARMORY.pick(game, k)));
     for (let n = 1; n <= 3; n++) {
       const x = -0.875 + (n - 1) * 0.875;
       button(x - 0.21, -0.92, 0.4, 0.2, () => ARMORY.save(game, n)).setAttribute('value', 'Save ' + n);
@@ -585,13 +611,64 @@ const ARMORY = {
     say(a.name, RIFLES[i].name);
     ARMORY.CATS.forEach(([label, slots], k) => say(a.cats[k], (k === a.cat ? '[ ' + label + ' ]' : label) + (slots.some(s => mods[s]) ? ' \u25cf' : '')));
     const list = ARMORY.offer(game);
+    const icons = ARMORY.icons || (ARMORY.icons = {});
     for (let k = 0; k < 7; k++) {
       const p = list[k];
-      if (!p) { say(a.items[k], k ? '' : 'Nothing for this gun', !k); continue; }
-      const on = mods[p.slot] === p.id;
-      say(a.items[k], (on ? '\u2713 ' : '') + p.name + (ATTACH.unlocked(game, p) ? on ? '  FITTED' : '' : '  (level ' + (PART_LEVEL[p.id] || 1) + ')'));
+      if (!p) { a.items[k].paint('empty' + k, k ? ' ' : 'Nothing for this gun', null, false, !k); continue; }
+      const on = mods[p.slot] === p.id, open = ATTACH.unlocked(game, p);
+      const words = (on ? '\u2713 ' : '') + p.name + '\n' + (on ? 'Equipped' : open ? 'Press to fit' : 'Level ' + (PART_LEVEL[p.id] || 1));
+      a.items[k].paint(p.id + words, words, icons[p.id] || (icons[p.id] = ATTACH.build(p.id)), on);
     }
-    say(a.items[7], ARMORY.CATS[a.cat][1].some(s => mods[s]) ? 'Remove' : 'Nothing fitted', list.length > 0);
+    const some = ARMORY.CATS[a.cat][1].some(s => mods[s]);
+    a.items[7].paint('remove' + some + (list.length > 0), some ? 'Remove' : 'Nothing fitted', null, false, list.length > 0);
     a.presets.forEach((b, k) => say(b, 'Load ' + (k + 1) + (((sv.gunPresets || {})[i] || {})[k + 1] ? ' \u25cf' : '')));
+  }
+};
+
+// the armor room's screen: everything you wear, picked by pointing. The mannequin and the stats follow
+const WARDROBE = {
+  build: function (game, root) {
+    const holder = new THREE.Group();
+    holder.position.set(14.8, LOBBY.y + 2.1, 1.4);
+    holder.rotation.y = -Math.PI / 2;
+    root.add(holder);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.3), new THREE.MeshBasicMaterial({ color: '#0f1418', fog: false }));
+    back.position.z = -0.01;
+    holder.add(back);
+    game.blockers.push(back);
+    const card = (x, y, w, h, action) => ROOMS.card(game, holder, x, y, w, h, action);
+    const w = game.wardrobe = { icons: {} };
+    w.title = game.button({ object3D: holder }, 0, 1.0, 0, 2.7, 0.18, 'EQUIPMENT', null);
+    w.gear = [['helmet', 0, -0.9, 0.68], ['helmet', 1, 0, 0.68], ['helmet', 2, 0.9, 0.68],
+      ['vest', 0, -1.035, 0.28], ['vest', 1, -0.345, 0.28], ['pack', 0, 0.345, 0.28], ['pack', 1, 1.035, 0.28]]
+      .map(([slot, v, x, y]) => ({ slot: slot, v: v, card: card(x, y, slot === 'helmet' ? 0.86 : 0.66, 0.36, () => GEAR.equip(game, slot, v)) }));
+    w.gloves = GLOVES.map((gl, n) => card(-1.035 + n * 0.69, -0.1, 0.66, 0.24, () => { game.save.glove = n; EXTRAS.look(game); game.store(); }));
+    game.cutText = card(-0.9, -0.4, 0.86, 0.24, () => { game.save.fingerless = !game.save.fingerless; EXTRAS.look(game); game.store(); });
+    game.custom[3] = card(0, -0.4, 0.86, 0.24, () => game.cycle('sleeve', SLEEVES.length));
+    game.custom[2] = card(0.9, -0.4, 0.86, 0.24, () => game.cycle('tone', TONES.length));
+    w.presets = [1, 2, 3].map(n => {
+      const x = -0.92 + (n - 1) * 0.92;
+      const save = card(x - 0.22, -0.78, 0.4, 0.24, () => GEAR.savePreset(game, n));
+      save.paint('save' + n, 'Save ' + n);
+      return card(x + 0.22, -0.78, 0.4, 0.24, () => GEAR.loadPreset(game, n));
+    });
+    // custom[2], custom[3] and cutText are also written by refresh(); the cards paint themselves
+    [game.custom[2], game.custom[3], game.cutText].forEach(b => { b.setAttribute = () => {}; });
+  },
+
+  tick: function (game) {
+    const w = game.wardrobe, sv = game.save;
+    w.gear.forEach(it => {
+      const piece = GEAR[it.slot][it.v], on = GEAR.worn(sv, it.slot) === it.v, owned = GEAR.owns(sv, it.slot, it.v);
+      const price = it.slot === 'vest' ? ARMOR : piece;
+      const words = (on ? '\u2713 ' : '') + piece.name + '\n' + (on ? 'Equipped' : owned ? 'Press to wear' : 'Lv ' + price.level + ' - ' + price.price + ' coins');
+      const icon = it.v || it.slot === 'vest' ? w.icons[it.slot + it.v] || (w.icons[it.slot + it.v] = ROOMS.gearMesh(it.slot, it.v)) : null;
+      it.card.paint(words, words, icon, on, true, true);
+    });
+    w.gloves.forEach((b, n) => { const on = sv.glove === n; b.paint(GLOVES[n].name + on, (on ? '\u2713 ' : '') + GLOVES[n].name, null, on); });
+    game.cutText.paint('cut' + sv.fingerless, sv.fingerless ? 'Fingerless' : 'Full fingers');
+    game.custom[3].paint('sleeve' + sv.sleeve, 'Sleeves ' + (sv.sleeve + 1) + ' of ' + SLEEVES.length);
+    game.custom[2].paint('tone' + sv.tone, 'Skin tone ' + (sv.tone + 1) + ' of ' + TONES.length);
+    w.presets.forEach((b, n) => { const has = !!(sv.presets || {})[n + 1]; b.paint('load' + n + has, 'Load ' + (n + 1) + (has ? ' \u25cf' : '')); });
   }
 };

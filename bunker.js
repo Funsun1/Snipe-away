@@ -4,8 +4,8 @@
 
 // places you can walk: [x0, x1, z0, z1]
 const WALK = [[-1.35, 1.35, 4.4, 7.8], [-7.6, 7.6, -1.95, 4.6], [-8.5, -7.5, -0.7, 1.7], [7.5, 8.5, -0.7, 1.7], [-14.5, -8.4, -5.5, 4.6], [8.4, 14.5, -5.5, 4.6]];
-const DESKS = [-5.9, -3.2, 3.2, 5.9];
-const FURNITURE = [...DESKS.map(x => [x - 0.85, x + 0.85, 0.7, 1.7]),
+const FURNITURE = [[-7.9, -7.4, 2.3, 4.75], [7.4, 7.9, 2.3, 4.75],       // stores cabinets
+  [8.9, 12.6, 4.25, 4.9],                          // lockers
   [-14.5, -13.9, -5.5, 1.0],                       // parts wall
   [-11.75, -11.05, -1.15, 0.15], [-11.75, -11.05, 1.05, 1.65],     // weapon stand and tool cart
   [11.0, 11.8, -0.9, -0.1], [13.9, 14.5, -5.5, -3.7]];             // mannequins
@@ -31,7 +31,7 @@ const BUNKER = {
         const dx = x - lx, dz = z - lz;
         if (dx < 4.4 && dx > -4.4 && dz < 4.4 && dz > -4.4) pool = Math.max(pool, 1 - Math.sqrt(dx * dx + dz * dz) / 4.4);
       }
-      const h = y - Y, v = (0.34 + 0.9 * pool) * Math.min(1, 0.6 + h * 0.4) * (h > 3.9 ? 0.6 : 1);
+      const h = y - Y, v = ((z < -2.6 ? 0.55 : 0.34) + 0.9 * pool) * Math.min(1, 0.6 + h * 0.4) * (h > 3.9 ? 0.6 : 1);
       return [v * 1.13, v * 0.99, v * 0.82];
     };
     [wall, metal, flat].forEach(b => { b.light = light; });
@@ -102,13 +102,8 @@ const BUNKER = {
     // ---- firing line ----
     box(metal, 0, 0.5, -2.5, 15.75, 1.0, 0.28, '#34373a');
     box(flat, 0, 1.03, -2.5, 15.75, 0.06, 0.5, '#55585c');
-    [-6.25, -3.75, -1.25, 1.25, 3.75, 6.25].forEach((x, i) => {
-      box(metal, x + 0.75, 1.1, -2.62, 0.14, 0.08, 0.1, '#1d2023');               // lane monitor, off to one side
-      box(metal, x + 0.75, 1.27, -2.64, 0.46, 0.3, 0.04, '#1d2023');
-      glow.add(new THREE.BoxGeometry(0.4, 0.24, 0.005), x + 0.75, Y + 1.27, -2.617, '#1d4f7c');
-      glow.add(new THREE.BoxGeometry(0.22, 0.012, 0.006), x + 0.72, Y + 1.31, -2.614, '#8fd0ff');
-      glow.add(new THREE.BoxGeometry(0.3, 0.012, 0.006), x + 0.75, Y + 1.25, -2.614, '#8fd0ff');
-    });
+    box(metal, 0, 0.08, -2.34, 15.75, 0.16, 0.04, '#c9a227');                   // kick plate
+    [-6, -3.6, -1.2, 1.2, 3.6, 6].forEach((x, i) => sign(x, 0.66, -2.35, 0, 0.5, 0.22, 'LANE ' + (i + 1)));
     for (let x = -6; x <= 6; x += 2.4) box(flat, x, 0.008, -14, 0.05, 0.006, 22.6, '#d8d5cc');     // lane lines
     [25, 50, 75, 100].forEach(d => {
       const z = -2.5 - d;
@@ -138,21 +133,12 @@ const BUNKER = {
       return t;
     };
     game.targets = [];
-    for (let i = 0; i < 10; i++) game.targets.push(silhouette(-6.75 + i * 1.5, -102.5));
+    [-7.2, -5.7, -4.2, -2.7, -1.2, 1.2, 2.7, 4.2, 5.7, 7.2].forEach(x => game.targets.push(silhouette(x, -102.5)));     // the middle lane is left for the analysis target
     [[-6.9, -17.5], [6.9, -32.5], [-6.9, -52.5]].forEach(([x, z]) => game.targets.push(silhouette(x, z)));
-    for (let i = 0; i < 10; i++) lamp(-6.75 + i * 1.5, 2.55, -102.6, 1.1, 0.06, 0.06);     // a light over each far target
-    RANGE.build(game, { root: root, button: button });
+    [-7.2, -5.7, -4.2, -2.7, -1.2, 1.2, 2.7, 4.2, 5.7, 7.2].forEach(x => lamp(x, 2.55, -102.6, 1.1, 0.06, 0.06));     // a light over each far target
+    RANGE.build(game, { root: root });
 
-    // ---- presets area: desks, game modes, stats screens ----
-    DESKS.forEach((x, i) => {
-      box(flat, x, 0.9, 1.2, 1.4, 0.07, 0.7, '#3a3d40');
-      [-0.62, 0.62].forEach(o => [-0.27, 0.27].forEach(p => box(metal, x + o, 0.45, 1.2 + p, 0.07, 0.9, 0.07, '#222528')));
-      box(metal, x, 0.35, 1.2, 1.25, 0.05, 0.55, '#2b2e31');
-      if (i === 0 || i === 3) {
-        box(metal, x, 1.14, 1.05, 0.44, 0.3, 0.04, '#16181a');
-        glow.add(new THREE.BoxGeometry(0.38, 0.24, 0.005), x, Y + 1.14, 1.073, '#1d4f7c');
-      } else box(flat, x, 0.97, 1.2, 0.7, 0.06, 0.26, '#1c1e20');
-    });
+    // ---- presets area: game modes and stats screens ----
     const back = Math.PI, Z = 4.86;
     button(-6.5, 2.62, Z, back, 1.35, 0.24, 'DEPLOY');
     button(-6.5, 2.23, Z, back, 1.35, 0.34, 'Quick match\n5v5 bots, first to 3', () => game.startMatch(3));
@@ -169,7 +155,6 @@ const BUNKER = {
     screen(4.85, 2.15, 4.8, back, 1.9, 1.1, 'map');
     game.board = button(6.85, 2.05, Z, back, 1.7, 1.5, '', null, 38);
     button(-7.86, 1.7, 3.5, Math.PI / 2, 1.4, 0.4, 'Settings', () => game.toggleMenu());
-    sign(0, 3.75, -2.33, 0, 1.8, 0.32, 'PRESETS AREA');
 
     const clock = new THREE.Group();
     clock.position.set(7.85, Y + 2.6, 3.5);
@@ -185,12 +170,14 @@ const BUNKER = {
     });
     root.add(clock);
 
-    // plants either side of the entrance
-    [-2.05, 2.05].forEach(x => {
-      cyl(flat, x, 0.22, 4.55, 0.2, 0.44, '#2e2f31');
-      for (let i = 0; i < 9; i++) flat.add(new THREE.ConeGeometry(0.06, 0.55, 5), x + Math.cos(i * 0.7) * 0.11, Y + 0.68 + (i % 3) * 0.08, 4.55 + Math.sin(i * 0.7) * 0.11,
-        i % 2 ? '#2f4a2a' : '#3d5c33', 0, Math.sin(i * 0.7) * 0.5, -Math.cos(i * 0.7) * 0.5);
-    });
+    // stores: closed steel cabinets with ammunition cans on top, against the side walls
+    [-1, 1].forEach(k => [2.75, 3.65, 4.4].forEach((z, i) => {
+      const w = i === 2 ? 0.55 : 0.85;
+      box(metal, k * 7.66, 0.5, z, 0.42, 1.0, w, '#4b5348');
+      box(flat, k * 7.445, 0.5, z, 0.01, 0.86, 0.012, '#23272a');
+      box(flat, k * 7.44, 0.62, z + 0.07, 0.015, 0.03, 0.1, '#c9ccd0');
+      [-0.2, 0.2].forEach(o => { if (Math.abs(o) < w / 2 - 0.1) { box(flat, k * 7.66, 1.09, z + o, 0.3, 0.18, 0.28, '#3d4430'); box(metal, k * 7.66, 1.2, z + o, 0.05, 0.03, 0.18, '#222528'); } });
+    }));
 
     // ---- the entrance: a level lobby through to the steel door ----
     box(wall, 0, -0.1, 6.6, 3.2, 0.2, 3.2, '#8a847a');

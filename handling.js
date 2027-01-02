@@ -317,6 +317,7 @@ const HANDLING = {
     if (this.replay) { this.camSkip(); return; }
     if (this.spectating && !this.menuOpen) { this.ffaNext(1); return; }
     if (this.menuOpen) { if (!this.gunOut) { this.swapHands(); this.mainDown(); } return; }      // either hand can point when both are empty
+    if (this.press('off')) return;
     if (this.mainHandAction('off')) return;
     if (this.held.off || this.carried || this.tool || this.carry) return;
     if (BIPOD.grab(this, 'trigger')) return;
