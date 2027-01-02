@@ -14,7 +14,7 @@ const FEEL = [
   { back: 0.022, rise: 0.115, side: 0.018, twist: 0.028, snap: 24, buzz: [0.6, 45], lag: 0.006 },   // Glock 19, quick and snappy
   { back: 0.018, rise: 0.150, side: 0.010, twist: 0.016, snap: 18, buzz: [0.5, 60], lag: 0.007 },   // Luger, light toggle flick
   { back: 0.052, rise: 0.300, side: 0.040, twist: 0.075, snap: 13, buzz: [1.0, 130], lag: 0.022 },   // Desert Eagle, a big heave
-  { back: 0.016, rise: 0.030, side: 0.013, twist: 0.012, snap: 30, buzz: [0.55, 35], lag: 0.022 },   // M4A1, short fast taps
+  { back: 0.016, rise: 0.060, side: 0.013, twist: 0.012, snap: 30, buzz: [0.55, 35], lag: 0.022 },   // M4A1, short fast taps
   { back: 0.018, rise: 0.022, side: 0.024, twist: 0.018, snap: 22, buzz: [0.8, 55], lag: 0.075 },   // M249, 7.5 kg: shakes more than it climbs
   { back: 0.045, rise: 0.23, side: 0.03, twist: 0.05, snap: 15, buzz: [1.0, 110], lag: 0.012 },  // Glock .50
   { back: 0.035, rise: 0.22, side: 0.02, twist: 0.035, snap: 17, buzz: [0.9, 90], lag: 0.012 },   // .38 Revolver

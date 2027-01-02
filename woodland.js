@@ -58,6 +58,37 @@ const WOODS = (() => {
 
   // ---------- what stops bullets and bodies ----------
   let boxes = [], grid = new Map();
+  let faces = new Map();          // the triangles of everything built, by square of ground
+  const FINE = 2;
+  const solid = mesh => {
+    const g = mesh.geometry, p = g.attributes.position, x = g.index;
+    mesh.updateMatrixWorld(true);
+    for (let k = 0, n = x ? x.count : p.count; k < n; k += 3) {
+      const t = [];
+      for (let c = 0; c < 3; c++) {
+        const v = new THREE.Vector3().fromBufferAttribute(p, x ? x.getX(k + c) : k + c).applyMatrix4(mesh.matrixWorld);
+        t.push(v.x, v.y, v.z);
+      }
+      for (let i = Math.floor(Math.min(t[0], t[3], t[6]) / FINE); i <= Math.floor(Math.max(t[0], t[3], t[6]) / FINE); i++)
+        for (let j = Math.floor(Math.min(t[2], t[5], t[8]) / FINE); j <= Math.floor(Math.max(t[2], t[5], t[8]) / FINE); j++) {
+          const key = i * 1000 + j;
+          if (!faces.has(key)) faces.set(key, []);
+          faces.get(key).push(t);
+        }
+    }
+  };
+  // how far along the line it crosses a triangle, or Infinity
+  const strikes = (o, d, t) => {
+    const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2], bx = t[6] - t[0], by = t[7] - t[1], bz = t[8] - t[2];
+    const px = d.y * bz - d.z * by, py = d.z * bx - d.x * bz, pz = d.x * by - d.y * bx, det = ax * px + ay * py + az * pz;
+    if (Math.abs(det) < 1e-9) return Infinity;
+    const sx = o.x - t[0], sy = o.y - t[1], sz = o.z - t[2], u = (sx * px + sy * py + sz * pz) / det;
+    if (u < 0 || u > 1) return Infinity;
+    const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax, v = (d.x * qx + d.y * qy + d.z * qz) / det;
+    if (v < 0 || u + v > 1) return Infinity;
+    const far = (bx * qx + by * qy + bz * qz) / det;
+    return far >= 0 ? far : Infinity;
+  };
   const collide = (x0, y0, z0, x1, y1, z1) => {
     const b = { x0, y0, z0, x1, y1, z1 };
     boxes.push(b);
@@ -75,7 +106,8 @@ const WOODS = (() => {
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
         const list = grid.get(i * 1000 + j);
-        if (list && list.some(b => !b.leaf && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 > y + 0.35 && b.y0 < y + 1.7)) return true;
+        if (list && list.some(b => !b.leaf && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 > y + 0.35 && b.y0 < y + 1.7
+          && (!b.r || Math.hypot(x - (b.x0 + b.x1) / 2, z - (b.z0 + b.z1) / 2) < b.r + r))) return true;
       }
     return false;
   };
@@ -83,7 +115,16 @@ const WOODS = (() => {
   const ray = (o, d, len, sight) => {
     let best = Infinity;
     const slab = b => {
-      if (b.leaf && !sight) return;
+      if (b.leaf ? !sight : !b.r) return;           // walls and the rest are tested triangle by triangle below
+      if (b.r) {                                   // a round trunk
+        const cx = (b.x0 + b.x1) / 2 - o.x, cz = (b.z0 + b.z1) / 2 - o.z, a = d.x * d.x + d.z * d.z;
+        if (a < 1e-9) return;
+        const mid = (cx * d.x + cz * d.z) / a, miss = Math.hypot(cx - d.x * mid, cz - d.z * mid);
+        if (miss > b.r) return;
+        const hit = mid - Math.sqrt((b.r * b.r - miss * miss) / a), y = o.y + d.y * hit;
+        if (hit >= 0 && hit < Math.min(len, best) && y > b.y0 && y < b.y1) best = hit;
+        return;
+      }
       let lo = 0, hi = Math.min(len, best);
       for (const [p, v, a, c] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
         if (Math.abs(v) < 1e-8) { if (p < a || p > c) return; continue; }
@@ -104,6 +145,16 @@ const WOODS = (() => {
       const list = grid.get(i * 1000 + j);
       if (list) list.forEach(slab);
       if (nx < nz) { t = nx; nx += dx; i += si; } else { t = nz; nz += dz; j += sj; }
+    }
+    {                                           // the triangles, walked in smaller squares so there are few to try in each
+      let i = Math.floor(o.x / FINE), j = Math.floor(o.z / FINE), t = 0;
+      const dx = Math.abs(FINE / (d.x || 1e-9)), dz = Math.abs(FINE / (d.z || 1e-9));
+      let nx = ((i + (d.x > 0 ? 1 : 0)) * FINE - o.x) / (d.x || 1e-9), nz = ((j + (d.z > 0 ? 1 : 0)) * FINE - o.z) / (d.z || 1e-9);
+      for (let n = 0; n < 200 && t <= len && t <= best; n++) {
+        const shapes = faces.get(i * 1000 + j);
+        if (shapes) for (let k = 0; k < shapes.length; k++) { const hit = strikes(o, d, shapes[k]); if (hit < best && hit <= len) best = hit; }
+        if (nx < nz) { t = nx; nx += dx; i += si; } else { t = nz; nz += dz; j += sj; }
+      }
     }
     for (let s = 0.4; s < Math.min(len, best); s += 1) {
       if (o.y + d.y * s < height(o.x + d.x * s, o.z + d.z * s)) { best = s; break; }
@@ -427,27 +478,11 @@ const WOODS = (() => {
   };
 
   // ---------- trees ----------
-  const treeShape = near => {
-    const m = new Mass(), sides = near ? 9 : 7, tiers = near ? 8 : 4;
-    m.rod([0, 0, 0], [0, 7.6, 0], 0.17, '#3a2d24', near ? 6 : 3);      // the trunk shows at every distance
-    for (let t = 0; t < tiers; t++) {
-      const f = t / tiers, y = 1.35 + f * 7.1, r = (near ? 2.1 : 1.95) * (1 - f * 0.82), drop = near ? 0.35 : 0.3, top = y + (near ? 1.5 : 2.9) * (1 - f * 0.3);
-      const edge = Array.from({ length: sides }, (_, i) => {
-        const a = (i + (t % 2) * 0.5) / sides * 6.283, j = near ? 0.68 + 0.5 * hash(i, t + 2) : 1;
-        return [Math.cos(a) * r * j, y - drop * hash(i + 9, t), Math.sin(a) * r * j];
-      });
-      for (let i = 0; i < sides; i++) {
-        const a = edge[i], b = edge[(i + 1) % sides];
-        if (near) {
-          const mid = [(a[0] + b[0]) * 0.22, y + 0.25, (a[2] + b[2]) * 0.22];
-          m.tri(mid, b, [0, top, 0], '#233029');
-          m.tri(a, mid, [0, top, 0], '#293a30');
-          m.tri(a, b, mid, (i + t) % 3 ? '#b9c3cb' : '#33453a');     // snow lying on the outer boughs
-        } else {          // same outline and colours as the close tree, with a closed underside
-          m.tri(a, [0, top, 0], b, (i + t) % 3 ? '#4a5a56' : '#2f3d35');
-          m.tri(a, b, [0, y + 0.25, 0], '#233029');
-        }
-      }
+  const treeShape = () => {
+    const m = new Mass(), top = [0, 8.4, 0];
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * 6.283, c = (i + 1) / 6 * 6.283;
+      m.tri([Math.cos(a) * 1.9, 1.4, Math.sin(a) * 1.9], top, [Math.cos(c) * 1.9, 1.4, Math.sin(c) * 1.9], '#3a4844');
     }
     return m.mesh(null).geometry;
   };
@@ -459,7 +494,7 @@ const WOODS = (() => {
 
   const build = game => {
     seed = 9173;
-    boxes = []; grid = new Map();
+    boxes = []; grid = new Map(); faces = new Map();
     world = new THREE.Group();
     world.visible = false;
     loadSnow();
@@ -572,7 +607,7 @@ const WOODS = (() => {
         m.tri(pts[k][j], pts[k + 1][i], pts[k + 1][j], k === 1 && i % 2 ? '#aab2ba' : hex);
       }
       for (let i = 0; i < n; i++) m.tri(pts[3][(i + 1) % n], pts[3][i], crown, SNOW);
-      if (r > 0.6 && !keep) collide(x - r * 0.68, y - 0.5, z - r * 0.68, x + r * 0.68, y + r * (tall || 0.9) * 0.9, z + r * 0.68);
+      if (r > 0.6 && !keep) { collide(x - r * 0.82, y - 0.5, z - r * 0.82, x + r * 0.82, y + r * (tall || 0.9) * 0.9, z + r * 0.82); boxes[boxes.length - 1].r = r * 0.82; }
     };
     const wheel = (x, y, z, alongX) => metal().rod(alongX ? [x, y, z - 0.18] : [x - 0.18, y, z], alongX ? [x, y, z + 0.18] : [x + 0.18, y, z], 0.55, '#17181a', 10, '#3a3632');
     // an abandoned truck; dir is +1 or -1 along x (alongX) or z
@@ -729,6 +764,7 @@ const WOODS = (() => {
       const mesh = masses[k].mesh(kind === 'small' ? mats.rough : mats[kind]);
       if (kind === 'wood') mesh.userData.burns = true;     // a flame can set it alight
       world.add(mesh);
+      solid(mesh);
       if (kind === 'small') detail.push(mesh);
     });
 
@@ -744,41 +780,24 @@ const WOODS = (() => {
       if (blocked(tx, tz, 1.1)) continue;
       trees.push({ x: tx, z: tz, s: s });
       const y = height(tx, tz);
-      collide(tx - 0.17 * s, y, tz - 0.17 * s, tx + 0.17 * s, y + 7 * s, tz + 0.17 * s);
+      collide(tx - 0.14 * s, y, tz - 0.14 * s, tx + 0.14 * s, y + 8 * s, tz + 0.14 * s);
+      boxes[boxes.length - 1].r = 0.14 * s;        // round, like the trunk
       // the boughs stop nothing but the view: bots cannot see through them any better than you can
       collide(tx - 0.9 * s, y + 1.3 * s, tz - 0.9 * s, tx + 0.9 * s, y + 5 * s, tz + 0.9 * s);
       boxes[boxes.length - 1].leaf = true;
     }
-    const near = treeShape(true), far = treeShape(false);
-    const treeMat = snowed(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }));
-    const SIZE = 26, groups = new Map();
-    const put = (t, inner) => {
-      const k = Math.floor(t.x / SIZE) + ',' + Math.floor(t.z / SIZE) + (inner ? '' : 'o');
-      if (!groups.has(k)) groups.set(k, { inner: inner, list: [] });
-      groups.get(k).list.push(t);
-    };
-    trees.forEach(t => put(t, true));
-    outer.forEach(t => put(t, false));
-    const dummy = new THREE.Object3D();
-    groups.forEach(g => {
-      const make = geo => {
-        const mesh = new THREE.InstancedMesh(geo, treeMat, g.list.length);
-        g.list.forEach((t, i) => {
-          dummy.position.set(t.x, height(t.x, t.z) - 0.15, t.z);
-          dummy.rotation.y = hash(t.x, t.z) * 6.28;
-          dummy.scale.set(t.s, t.s * (0.85 + hash(t.z, t.x) * 0.5), t.s);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-        });
-        mesh.computeBoundingSphere();
-        world.add(mesh);
-        return mesh;
-      };
-      const c = { x: 0, z: 0, near: g.inner ? make(near) : null, far: make(far) };
-      g.list.forEach(t => { c.x += t.x / g.list.length; c.z += t.z / g.list.length; });
-      if (c.near) c.near.visible = false;
-      chunks.push(c);
+    // plain stand-ins until the spruce model has loaded, then they are thrown away
+    const plain = treeShape(), plainMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    const standIn = new THREE.InstancedMesh(plain, plainMat, trees.length + outer.length), dummy = new THREE.Object3D();
+    trees.concat(outer).forEach((t, i) => {
+      dummy.position.set(t.x, height(t.x, t.z) - 0.15, t.z);
+      dummy.scale.setScalar(t.s);
+      dummy.updateMatrix();
+      standIn.setMatrixAt(i, dummy.matrix);
     });
+    standIn.computeBoundingSphere();
+    world.add(standIn);
+    TREES.build(game, world, trees.concat(outer), height, () => { world.remove(standIn); plain.dispose(); });
 
     // ----- ground -----
     const map = paintGround(trees);
@@ -838,6 +857,7 @@ const WOODS = (() => {
 
   let lodWait = 0;
   const tick = (game, dt) => {
+    TREES.tick(game);
     if (!world || !world.visible) return;
     const eye = game.el.camera.getWorldPosition(new THREE.Vector3());
     lodWait -= dt;
