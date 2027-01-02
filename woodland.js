@@ -727,6 +727,7 @@ const WOODS = (() => {
     Object.keys(masses).forEach(k => {
       const [place, kind] = k.split('|');
       const mesh = masses[k].mesh(kind === 'small' ? mats.rough : mats[kind]);
+      if (kind === 'wood') mesh.userData.burns = true;     // a flame can set it alight
       world.add(mesh);
       if (kind === 'small') detail.push(mesh);
     });
@@ -857,10 +858,10 @@ const WOODS = (() => {
 
   let boxes3 = null;
   // the black hole takes these walls and trunks away; the function it returns puts them back
-  const consume = (at, radius) => {
+  const consume = (at, radius, has) => {
     const gone = new Set(boxes.filter(b => {
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, tall = b.y1 - b.y0, y = tall > 4 ? b.y0 : b.y0 + tall / 2;
-      return Math.hypot(x - at.x, y - at.y, z - at.z) <= radius && Math.max(b.x1 - b.x0, b.z1 - b.z0) <= 13 && Math.abs(x) < EDGE - 1.5 && Math.abs(z) < EDGE - 1.5;
+      return (has ? has({ x: x, y: y, z: z }) : Math.hypot(x - at.x, y - at.y, z - at.z) <= radius) && Math.max(b.x1 - b.x0, b.z1 - b.z0) <= 13 && Math.abs(x) < EDGE - 1.5 && Math.abs(z) < EDGE - 1.5;
     }));
     const all = boxes, lists = new Map(grid);
     boxes = all.filter(b => !gone.has(b));

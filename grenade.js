@@ -169,8 +169,8 @@ const NADE = {
     game.held[hand] = nade;
     const el = NADE.hands(game)[hand];
     el.object3D.add(nade.mesh);
-    if (nade.type === 'c4') {
-      C4.pose(nade.mesh, hand);
+    if (nade.type === 'c4' || PACKS.is(nade.type)) {
+      if (nade.type === 'c4') C4.pose(nade.mesh, hand); else PACKS.pose(nade.mesh, hand, nade.type);
       game.trails[hand].length = 0;
       if (game.myHands && hand === 'off') [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.7));
       NADE.wrap(game, hand, true);
@@ -260,6 +260,7 @@ const NADE = {
     const nade = game.held[hand];
     if (!nade) return false;
     if (nade.type === 'c4') return C4.release(game, hand);
+    if (PACKS.is(nade.type)) return PACKS.release(game, hand);
     const pos = nade.mesh.getWorldPosition(new THREE.Vector3());
     const quat = nade.mesh.getWorldQuaternion(new THREE.Quaternion());
     const vel = NADE.velocity(game, hand);

@@ -226,7 +226,9 @@ const C4 = (() => {
 
   // ---------- what the hole will swallow ----------
   // Decides what goes. Big ground, outer walls, railings and floors always stay.
-  const swallow = (game, at) => {
+  const swallow = (game, at, area) => {
+    // area: what counts as inside. The black hole's is a ball, the jets' a rectangle
+    const inside = area ? area.has : p => p.distanceTo(at) <= RADIUS, reach = area ? area.reach : RADIUS;
     const woods = game.woods, root = woods ? WOODS.root() : at.y > -100 ? game.roofsRoot : null;
     const job = { items: [], queue: [], meshes: new Set(), undo: [], woods: woods };
     if (!root) return job;
@@ -234,7 +236,7 @@ const C4 = (() => {
     const floorAt = (x, z) => woods ? WOODS.height(x, z) : 0;
     const keep = box => {
       const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), floor = floorAt(c.x, c.z);
-      if (c.distanceTo(at) > RADIUS) return true;
+      if (!inside(c)) return true;
       if (Math.max(s.x, s.z) > (box.min.y > floor + 1.8 ? 32 : 13) || s.y > 25) return true;
       if (s.y < 0.13 && box.min.y - floor < 0.3) return true;             // floors, paint, cracks
       if (box.max.y < floor + 0.08) return true;
@@ -248,14 +250,14 @@ const C4 = (() => {
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, m);
           p.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld);
-          if (p.distanceTo(at) > RADIUS) continue;
+          if (!inside(p)) continue;
           job.items.push({ kind: 'inst', mesh: o, i: i, m: m.clone(), c: p.clone() });
         }
         return;
       }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       const ball = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);
-      if (ball.center.distanceTo(at) > RADIUS + ball.radius) return;
+      if (ball.center.distanceTo(at) > reach + ball.radius) return;
       if (!o.geometry.index) job.queue.push(o);                          // a merged mesh: split into its objects later
       else {
         const box = new THREE.Box3().setFromObject(o);
@@ -299,13 +301,13 @@ const C4 = (() => {
   };
 
   // walls you and the bots can no longer bump into
-  const unblock = (game, at, job) => {
-    if (job.woods) { job.undo.push(WOODS.consume(at, RADIUS)); game.arenaBoxes = null; return; }
+  const unblock = (game, at, job, area) => {
+    if (job.woods) { job.undo.push(WOODS.consume(at, area ? area.reach : RADIUS, area && area.has)); game.arenaBoxes = null; return; }
     if (at.y < -100) return;
     const walls = game.walls, solids = game.solids, gone = new Set();
     walls.forEach((w, i) => {
       const box = new THREE.Box3().setFromObject(w.object3D), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-      if (c.distanceTo(at) <= RADIUS && Math.max(s.x, s.z) <= 13 && Math.abs(c.x) <= 14.3) gone.add(i);
+      if ((area ? area.has(c) : c.distanceTo(at) <= RADIUS) && Math.max(s.x, s.z) <= 13 && Math.abs(c.x) <= 14.3) gone.add(i);
     });
     game.walls = walls.filter((w, i) => !gone.has(i));
     game.solids = solids.filter((s, i) => !gone.has(i));
@@ -551,6 +553,38 @@ const C4 = (() => {
 
   return {
     RADIUS, CODE, state,
+    restore: () => restore(),
+
+    // the jets' rectangle: long along the flight, spawn points left alone
+    strike: function (game, at, dir, long, wide) {
+      restore();
+      const spawns = (game.woods && WOODS.SPAWNS || []).map(s => Array.isArray(s) ? { x: s[0], z: s[1] } : s);
+      const area = {
+        reach: Math.hypot(long, wide) / 2,
+        has: p => {
+          const x = p.x - at.x, z = p.z - at.z;
+          return Math.abs(x * dir.x + z * dir.z) <= long / 2 && Math.abs(z * dir.x - x * dir.z) <= wide / 2 && Math.abs(p.y - at.y) < 25 &&
+            !spawns.some(s => Math.hypot(p.x - s.x, p.z - s.z) < 3);
+        }
+      };
+      const job = eaten = swallow(game, at, area);
+      while (job.queue.length) job.split();
+      unblock(game, at, job, area);
+      let t = 0;
+      return {
+        count: job.items.length,
+        step: dt => {
+          if (t >= 1 || eaten !== job) return;
+          t = Math.min(1, t + dt / 1.1);
+          const dirty = new Set();
+          job.items.forEach(item => {
+            pull(item, item.c, t);                      // each thing crumples where it stands
+            if (item.kind === 'part') dirty.add(item.mesh);
+          });
+          dirty.forEach(o => { o.geometry.attributes.position.needsUpdate = true; o.frustumCulled = false; });
+        }
+      };
+    },
 
     setup: function (game) {
       device = new THREE.Group();
@@ -585,7 +619,7 @@ const C4 = (() => {
 
       // the one on your belt is a low-detail copy, since it is always there
       [['C4.glb', model], ['C4_belt.glb', beltModel]].forEach(([file, into]) => {
-        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=43)', visible: 'false' });
+        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=44)', visible: 'false' });
         loader.addEventListener('model-loaded', e => {
           const loaded = e.detail.model;
           loaded.removeFromParent();
@@ -597,6 +631,7 @@ const C4 = (() => {
 
     // grip on the belt, or on a device you have put down
     grab: function (game, hand, add, far) {
+      if (PACKS.kit(game) !== 'c4') return;
       if (game.out || !device) return;
       if (state.phase === 'belt') add(far(belt.getWorldPosition(new THREE.Vector3()), 0.11), () => hold(game, hand));
       else if (state.phase === 'placed' || state.phase === 'falling')
@@ -622,6 +657,7 @@ const C4 = (() => {
 
     // a new round or another map: the scenery comes back and the device returns to your belt
     reset: function (game) {
+      PACKS.reset(game);
       if (!device) return;
       closeHole();
       restore();
@@ -631,7 +667,7 @@ const C4 = (() => {
     tick: function (game, delta) {
       if (!device) return;
       const dt = Math.min(delta, 50) / 1000;
-      belt.visible = state.phase === 'belt' && !game.out;
+      belt.visible = state.phase === 'belt' && !game.out && PACKS.kit(game) === 'c4';
       belt.position.z = game.save.armor ? 0.215 : 0.2;
       // back in the bunker: the map is put right for next time
       if (!game.match && game.rig.object3D.position.y < -100 && eaten && !eaten.woods && state.phase === 'gone') this.reset(game);
