@@ -27,6 +27,8 @@ const SETTINGS = {
         [() => 'Snap angle: ' + sv.snap, () => { sv.snap = sv.snap === 45 ? 15 : sv.snap + 15; }],
         [() => 'Sound: ' + onoff(sv.sound), () => { sv.sound = !sv.sound; }],
         [() => 'Vibration: ' + ['Off', 'Soft', 'Full'][sv.haptics], () => { sv.haptics = (sv.haptics + 1) % 3; game.pulse('main', 0.7, 60); }],
+        [() => 'FPS readout: ' + onoff(!sv.hideFps), () => { sv.hideFps = !sv.hideFps; }],
+        [() => 'Wrist screen: ' + onoff(!sv.hideWrist), () => { sv.hideWrist = !sv.hideWrist; }],
         [() => 'Back to bunker', () => { game.toggleMenu(); game.leave(); }]
       ],
       HANDS: [

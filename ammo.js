@@ -10,9 +10,11 @@ const SHELLS = {
   '338':   { rim: 14.93, thick: 1.5, groove: 13.2, groveEnd: 3.9, base: 14.91, shoulder: [54.9, 13.8], neck: [60.6, 9.41], mouth: 9.41, caseLen: 69.2, oal: 93.5, bullet: 8.61 },
   '50BMG': { rim: 20.4, thick: 2.1, groove: 17.3, groveEnd: 5.3, base: 20.4, shoulder: [76.4, 18.1], neck: [84, 14.2], mouth: 14.2, caseLen: 99.3, oal: 138, bullet: 12.96 },
   '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 },
+  '38':    { rim: 11.2, thick: 1.47, base: 9.6, mouth: 9.6, caseLen: 29.3, oal: 39.4, bullet: 9.07 },
+  '12ga':  { rim: 22.4, thick: 1.6, base: 20.6, mouth: 20.2, caseLen: 60, oal: 60, bullet: 18 },
   '68':    { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.5], neck: [43.5, 7.9], mouth: 7.9, caseLen: 51, oal: 71, bullet: 7.04 }
 };
-const SHELL_OF = ['338', '762R', '50BMG', '68', '9x19', '9x19', '50AE', '556', '556', '50AE'];
+const SHELL_OF = ['338', '762R', '50BMG', '68', '9x19', '9x19', '50AE', '556', '556', '50AE', '38', '12ga'];
 // cartridge length and radius per gun (metres), same order as RIFLES
 const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
 
@@ -30,7 +32,8 @@ const STACKS = [
   { rim: 0.012, drop: 0, line: [[0.128, 0.005], [0.127, -0.035], [0.132, -0.085], [0.14, -0.125]], double: true, inner: 0.009, fit: 1 },  // M4A1
   // M249: the box is closed, so what you see is the belt: from the feed tray down the left side into the box [x, y, z]
   { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] },
-  { rim: 0.028, drop: 0.0034, line: [[-0.0029, 0.0232], [-0.0329, -0.0463]], double: false, inner: 0.0111, fit: 0.9 }     // Glock .50
+  { rim: 0.028, drop: 0.0034, line: [[-0.0029, 0.0232], [-0.0329, -0.0463]], double: false, inner: 0.0111, fit: 0.9 },    // Glock .50
+  null, null     // revolver and shotgun: loose rounds, see special.js
 ];
 
 const ROUNDS = {
@@ -60,6 +63,12 @@ const ROUNDS = {
       }
     };
     const brass = '#c7a24c', copper = '#b66a3a';
+    if (id === '12ga') {                          // brass head, red hull, crimped end
+      turn([[0, 0], [0, s.rim * 0.28]], '#d8d4c8');
+      turn([[0, s.rim * 0.28], [0, s.rim], [s.thick, s.rim], [s.thick, s.base], [15, s.base]], brass);
+      turn([[15, s.base], [57, s.mouth], [L, s.mouth * 0.82]], '#b3262a');
+      turn([[L, s.mouth * 0.82], [L - 1.5, 0]], '#7d1a1d');
+    } else {
     turn([[0, 0], [0, s.rim * 0.5]], '#d8d4c8');                                  // primer face
     turn([[0, s.rim * 0.5], [0, s.rim * 0.56]], '#3a2c14');                       // its pocket
     turn([[0, s.rim * 0.56], [0, s.rim - 0.5], [0.25, s.rim], [s.thick, s.rim]], id === '68' ? '#b9bec4' : brass);     // the 6.8 has a steel base
@@ -73,6 +82,7 @@ const ROUNDS = {
     const nose = L - s.caseLen, b = s.bullet;
     turn([[s.caseLen, b], [s.caseLen + nose * 0.25, b * 0.98], [s.caseLen + nose * 0.52, b * 0.86], [s.caseLen + nose * 0.76, b * 0.64],
       [s.caseLen + nose * 0.93, b * 0.36], [L, s.shoulder ? 0.6 : b * (id === '50AE' ? 0.34 : 0.16)], [L, 0]], copper);
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

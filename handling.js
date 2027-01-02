@@ -67,6 +67,7 @@ const HANDLING = {
   makeMag: function (rounds, gun) {
     const i = gun === undefined ? this.save.rifle : gun, mesh = magazineOf(this, i);
     if (!mesh) return null;
+    if (SPECIAL.is(i)) return { mesh: mesh, gun: i, rounds: RIFLES[i].tube ? 1 : rounds, speed: new THREE.Vector3(), resting: false };
     const part = magPart(this, i);
     if (part) mesh.scale.y = part.stretch;
     ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), rounds, this.capacity(i), part ? part.stretch : 1);
@@ -300,6 +301,8 @@ const HANDLING = {
 
   eject: function () {                   // release button: the magazine drops out
     if (this.slide) { this.endSlide(); return; }
+    if (RIFLES[this.save.rifle].tube) return;
+    if (RIFLES[this.save.rifle].cylinder) { SPECIAL.openCylinder(this); return; }
     if (this.spectating || !this.gunOut || !this.magIn) return;
     const mag = this.makeMag(this.ammo - (this.chambered ? 1 : 0));
     this.magIn = false;
@@ -349,7 +352,7 @@ const HANDLING = {
 
   // how far your free hand is from the outside of the magazine in the gun
   magReach: function () {
-    if (!this.gunOut || !this.magIn) return Infinity;
+    if (!this.gunOut || !this.magIn || SPECIAL.is(this.save.rifle)) return Infinity;
     const seat = this.magSeat();
     if (!seat) return Infinity;
     const p = this.gun.object3D.worldToLocal(this.handPos()).sub(seat.c);
@@ -368,8 +371,8 @@ const HANDLING = {
       this.holdMag(loose, by, true);
       return true;
     }
-    const toWell = this.magIn ? Math.min(hand.distanceTo(this.wellPoint()), this.magReach()) : Infinity;
-    const toBolt = hand.distanceTo(this.boltPoint());
+    const toWell = this.magIn && !SPECIAL.is(this.save.rifle) ? Math.min(hand.distanceTo(this.wellPoint()), this.magReach()) : Infinity;
+    const toBolt = SPECIAL.is(this.save.rifle) ? Infinity : hand.distanceTo(this.boltPoint());
     // only the trigger can pull out the magazine, and only with your hand right on it
     // the trigger takes the magazine; on a long gun the grip button does too, with your hand right on it
     const onMag = (by === 'trigger' ? toWell < 0.12 : !RIFLES[this.save.rifle].pistol && toWell < 0.055) && toWell < toBolt;
@@ -507,6 +510,8 @@ const HANDLING = {
       // follows your hand at your speed; a touch of smoothing hides controller jitter
       const want = THREE.MathUtils.clamp(this.gun.object3D.worldToLocal(hand.clone()).z - this.pullStart, 0, TRAVEL + 0.005);
       this.pull = want;
+    } else if (r.pump && this.twoHand && SPECIAL.pumping(this, hand)) {
+      this.pullSpeed = 0;
     } else if (this.locked) {
       this.pull = Math.min(TRAVEL, this.pull + dt * 2);
       this.pullSpeed = 0;
@@ -554,7 +559,7 @@ const HANDLING = {
       const far = hand.distanceTo(this.wellPoint());
       if (far > 0.17) mag.armed = true;
       mag.mesh.position.lerp(mag.grab || this.magBase(mag), Math.min(1, dt * 15));
-      if (mag.armed && !this.magIn && !this.slide && far < 0.3 && this.magSeat()) {
+      if (mag.armed && !this.magIn && !this.slide && !SPECIAL.is(this.save.rifle) && far < 0.3 && this.magSeat()) {
         const pose = this.freePose(mag), at = this.fit(pose);
         const straight = at.tilt < 0.65 && at.yaw < 1.0 && at.off < 0.055, inside = at.depth < WELL - 0.006 && at.depth > -0.06;
         if (mag.gun !== this.save.rifle) { if (!mag.told && inside && at.off < 0.06) { mag.told = true; this.pulse('off', 0.3, 40); } }
@@ -577,6 +582,7 @@ const HANDLING = {
       }
     }
     this.slideTick();
+    SPECIAL.tick(this, dt);
 
     this.loose.forEach(m => {
       if (m.resting) return;
@@ -623,6 +629,7 @@ const HANDLING = {
       const palm = [[0, -0.014, 0.02], [0, -0.012, -0.01], [0, -0.012, -0.035], [0.025, -0.012, -0.02], [-0.025, -0.012, -0.02]].map(v => new THREE.Vector3(...v));
       for (let i = 0; i < 20 && palm.some(v => GRIP.distance(v.clone().applyQuaternion(q).add(at).applyMatrix4(fore.to), fore) < 0.002); i++) at.y -= 0.003;
     }
+    this.foreZ = at.z;
     this.setHand(this.gun.object3D, at, q);
     this.fx.cancelInspect();
   },
@@ -757,7 +764,7 @@ const HANDLING = {
       M = () => { const a = hold(); return new THREE.Matrix4().compose(a.position, a.quaternion, new THREE.Vector3(1, 1, 1)); };
       shape = () => { const a = hold(); return a && a.shape; };
     } else if (side === 'off' && this.twoHand && this.handGoal && !RIFLES[this.save.rifle].pistol && !VERTICAL_GRIPS.includes((ATTACH.on(this, 'grip') || {}).id)) {
-      const z = this.handGoal.position.z;
+      const z = RIFLES[this.save.rifle].pump ? this.foreZ : this.handGoal.position.z;
       key = 'fore/' + this.save.rifle + '/' + z.toFixed(3);
       shape = () => GRIP.forend(this, z); thumb = false; M = rest;
     }

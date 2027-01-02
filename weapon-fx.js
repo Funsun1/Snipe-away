@@ -16,7 +16,9 @@ const WEAPON_FX = [
   { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.7, cycle: [0.11, 0.042] },   // Desert Eagle
   { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.95, cycle: [0.062, 0.055] },  // M4A1
   { flash: 0.95, smoke: 3, heat: 0.04, cool: 0.05, casing: 0.95, cycle: [0.072, 0.06] },  // M249
-  { flash: 0.9, smoke: 5, heat: 0.13, cool: 0.06, casing: 0.7, cycle: [0.09, 0.045] }    // Glock .50
+  { flash: 0.9, smoke: 5, heat: 0.13, cool: 0.06, casing: 0.7, cycle: [0.09, 0.045] },  // Glock .50
+  { flash: 0.9, smoke: 6, heat: 0.1, cool: 0.06, casing: 0.75, cycle: [0.1, 0] },    // .38 Revolver
+  { flash: 1.5, smoke: 9, heat: 0.12, cool: 0.05, casing: 1.9, cycle: [0.1, 0] }     // 12 gauge
 ];
 
 function softTexture(inner, outer) {
@@ -99,7 +101,7 @@ WeaponFX.prototype.emit = function (type) {
 // remembers the moving parts of a loaded rifle
 WeaponFX.prototype.setModel = function (i, model) {
   const find = name => { const o = model.getObjectByName(name); if (o && !o.userData.rest) o.userData.rest = o.position.clone(); return o; };
-  const part = { barrel: [], mag: find('magazine'), bolt: find('bolt'), handle: find('handle'), linkA: find('linkA'), linkB: find('linkB') };
+  const part = { barrel: [], mag: find('magazine'), bolt: find('bolt'), pump: find('pump'), cylinder: find('cylinder'), hammer: find('hammer'), trigger: find('trigger'), handle: find('handle'), linkA: find('linkA'), linkB: find('linkB') };
   model.traverse(o => {
     if (o.isMesh && (o.material.name === 'Barrel' || o.material.name === 'BarrelTip')) part.barrel.push(o.material);
   });
@@ -136,7 +138,8 @@ WeaponFX.prototype.shot = function (semiAuto) {
   }
   for (let i = 0; i < (quiet ? 2 : cfg.smoke); i++) this.puff(quiet ? 0.18 : 0.35 + Math.random() * 0.5, quiet ? 0.03 : 0.05, quiet ? 0.28 : 0.5, 0.9);
   this.lingering = 1.6;
-  if (semiAuto) { this.cycleTime = 0; this.eject(); }
+  if (RIFLES[this.rifle].cylinder) SPECIAL.fired(this.game);
+  else if (semiAuto) { this.cycleTime = 0; this.eject(); }
   else this.spent = true;            // stays in the chamber until you pull the bolt
 };
 
@@ -197,7 +200,7 @@ WeaponFX.prototype.cancelInspect = function () {
 WeaponFX.prototype.moveAction = function (m, slide) {
   if (!m.bolt) return;
   const r = RIFLES[this.rifle], rest = m.bolt.userData.rest;
-  if (r.bolt) {                                   // turn the handle up first, then draw the bolt back
+  if (r.bolt && !r.pump) {                        // turn the handle up first, then draw the bolt back
     m.bolt.rotation.x = -1.05 * Math.min(1, slide / 0.012);
     slide = Math.max(0, slide - 0.008) * 1.15;
   }

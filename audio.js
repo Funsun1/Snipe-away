@@ -52,10 +52,10 @@ const MIXER = [['mine', 'My gun'], ['others', 'Other guns'], ['mech', 'Gun parts
   ['flyby', 'Bullet flybys'], ['ambience', 'Outdoors'], ['echo', 'Echo / rooms'], ['ui', 'Clicks / gear']];
 
 // how loud each gun is, unsuppressed and suppressed
-const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.85, 0.36], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4], [0.9, 0.38]];
+const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.85, 0.36], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4], [0.9, 0.38], [0.95, 0.4], [1.25, 0.5]];
 
 // extra low end for each gun: [below this pitch (Hz), boost (dB)]
-const GUN_BODY = [[150, 8], [180, 6], [120, 10], [180, 7], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9], [180, 8]];
+const GUN_BODY = [[150, 8], [180, 6], [120, 10], [180, 7], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9], [180, 8], [220, 6], [120, 10]];
 
 // stand-ins if the recordings have not loaded. per gun, same order as RIFLES: boom pitch (Hz), crack level, body length (s), echo length (s), loudness
 const SHOT_VOICES = [
@@ -68,7 +68,9 @@ const SHOT_VOICES = [
   { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 },     // Desert Eagle
   { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 },  // M4A1
   { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 },  // M249
-  { pitch: 75, crack: 1.0, body: 0.27, echo: 1.2, gain: 0.88 }    // Glock .50
+  { pitch: 75, crack: 1.0, body: 0.27, echo: 1.2, gain: 0.88 },  // Glock .50
+  { pitch: 105, crack: 1.0, body: 0.3, echo: 1.4, gain: 0.95 },   // .38 Revolver
+  { pitch: 52, crack: 0.85, body: 0.5, echo: 2.0, gain: 1.05 }    // 12 gauge
 ];
 
 const EXTRA_CLIPS = {
@@ -541,4 +543,6 @@ const SFX = {
   Object.keys(t).forEach(k => { if (k[0] === '4') t['9' + k.slice(1)] = t[k]; });
   delete t['9shotb'];
   if (t['6shot']) t['9shot'] = t['6shot'];
+  // mechanical sounds for the revolver (10) and shotgun (11); their shots are made in code
+  [['10dry', '5dry'], ['10in', '5in'], ['10out', '5out'], ['11dry', '0dry'], ['11in', '1in'], ['11back', '0back'], ['11home', '0home'], ['11up', '0up']].forEach(([to, from]) => { if (t[from]) t[to] = t[from]; });
 });

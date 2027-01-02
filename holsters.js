@@ -387,7 +387,7 @@ const HOLSTERS = {
         // a rifle is steadied anywhere ahead of the trigger hand, a pistol round its grip
         const d = HITBOX.gun(this, at, r.pistol ? undefined : r.hold[2] - 0.1);
         const bolt = at.distanceTo(this.boltPoint());      // reaching for the handle never steadies the gun instead
-        if (!this.looseNear() && (r.pistol ? d < bolt : !(bolt < 0.11 && bolt < d))) add(touch(d) / (r.pistol ? 1 : [0.85, 1, 1.25][this.save.offhand]), () => this.brace());
+        if (!this.looseNear() && (r.pump || r.cylinder || (r.pistol ? d < bolt : !(bolt < 0.11 && bolt < d)))) add(touch(d) / (r.pistol ? 1 : [0.85, 1, 1.25][this.save.offhand]), () => this.brace());
       }
     }
     return list.sort((a, b) => a.reach - b.reach);
@@ -395,6 +395,7 @@ const HOLSTERS = {
 
   brace: function () {                  // steady the front of the gun with your other hand
     this.twoHand = true;
+    this.pumpZero = null;
     this.gripStart = this.offhandDir();   // remember where you grabbed, so nothing snaps
     this.gripLocal = this.gun.object3D.worldToLocal(this.handPos());
     this.holdForend();

@@ -96,7 +96,7 @@ function gearPack(s, v) {
   s.cloth = 0;
 }
 
-const WEIGHT = [6.5, 4.3, 13, 4.17, 0.67, 0.87, 2.0, 3.4, 7.7, 1.1];      // kg, same order as RIFLES
+const WEIGHT = [6.5, 4.3, 13, 4.17, 0.67, 0.87, 2.0, 3.4, 7.7, 1.1, 1.1, 3.6];      // kg, same order as RIFLES
 const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, suppressor: 0.5, laser: 0.2, light: 0.15, foregrip: 0.12, afg: 0.1, rungol: 0.18, mag60: 0.5 };
 
 const STAND = { x: -11.4, y: 1.2, z: -0.5 };          // weapon holder: middle of the cradle
@@ -115,7 +115,7 @@ const ROOMS = {
     let n = 0, p = 0;
     RIFLES.forEach((r, i) => {
       const pistol = !!r.pistol, k = pistol ? p++ : n++;
-      const x = pistol ? -13.95 + (k % 4) * 1.68 : -13.95 + (k % 4) * 1.68, y = pistol ? 1.22 : k < 4 ? 3.05 : 2.14;
+      const x = pistol ? -13.95 + (k % 4) * 1.68 : -13.95 + (k % 4) * 1.68, y = pistol ? (k < 4 ? 1.22 : 0.74) : k < 4 ? 3.05 : 2.14;
       box(metal, x, y, 4.85, pistol ? 1.6 : 1.6, pistol ? 0.4 : 0.36, 0.05, '#30343a');
       sign(x, y, 4.81, Math.PI, pistol ? 1.5 : 1.5, 0.34, r.name.toUpperCase());       // its name, in place of the gun
       game.shopText[i] = button(x, y - 0.38, 4.82, Math.PI, 1.35, 0.28, '', () => game.buy(i));

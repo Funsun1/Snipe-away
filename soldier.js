@@ -831,6 +831,7 @@ const NECK = 1.55;
 
 // one magazine (or whatever the gun model calls "magazine")
 function magazineOf(game, i) {
+  if (SPECIAL.is(i)) return SPECIAL.ammo(i);
   const model = game.models[i] && game.models[i].getObject3D('mesh');
   const node = model && model.getObjectByName('magazine');
   if (!node) return null;

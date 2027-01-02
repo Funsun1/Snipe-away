@@ -32,41 +32,42 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=47"></script>
-<script src="weapon-fx.js?v=47"></script>
-<script src="ammo.js?v=47"></script>
-<script src="grenade.js?v=47"></script>
-<script src="c4.js?v=47"></script>
-<script src="packs.js?v=47"></script>
-<script src="optics.js?v=47"></script>
-<script src="thermal.js?v=47"></script>
-<script src="attach.js?v=47"></script>
-<script src="settings.js?v=47"></script>
-<script src="grip.js?v=47"></script>
-<script src="handling.js?v=47"></script>
-<script src="bipod.js?v=47"></script>
-<script src="pose.js?v=47"></script>
-<script src="holsters.js?v=47"></script>
-<script src="match.js?v=47"></script>
-<script src="extras.js?v=47"></script>
-<script src="bunker.js?v=47"></script>
-<script src="rooms.js?v=47"></script>
-<script src="range.js?v=47"></script>
-<script src="pointer.js?v=47"></script>
-<script src="hands.js?v=47"></script>
-<script src="hitbox.js?v=47"></script>
-<script src="chars.js?v=47"></script>
-<script src="soldier.js?v=47"></script>
-<script src="screens.js?v=47"></script>
-<script src="decor.js?v=47"></script>
-<script src="interiors.js?v=47"></script>
-<script src="woodland.js?v=47"></script>
-<script src="ffa.js?v=47"></script>
-<script src="version.js?v=47"></script>
-<script src="rig.js?v=47"></script>
-<script src="killcam.js?v=47"></script>
-<script src="ragdoll.js?v=47"></script>
-<script src="bots.js?v=47"></script>
+<script src="audio.js?v=48"></script>
+<script src="weapon-fx.js?v=48"></script>
+<script src="ammo.js?v=48"></script>
+<script src="grenade.js?v=48"></script>
+<script src="c4.js?v=48"></script>
+<script src="packs.js?v=48"></script>
+<script src="optics.js?v=48"></script>
+<script src="thermal.js?v=48"></script>
+<script src="attach.js?v=48"></script>
+<script src="settings.js?v=48"></script>
+<script src="grip.js?v=48"></script>
+<script src="handling.js?v=48"></script>
+<script src="bipod.js?v=48"></script>
+<script src="pose.js?v=48"></script>
+<script src="holsters.js?v=48"></script>
+<script src="match.js?v=48"></script>
+<script src="extras.js?v=48"></script>
+<script src="bunker.js?v=48"></script>
+<script src="rooms.js?v=48"></script>
+<script src="range.js?v=48"></script>
+<script src="pointer.js?v=48"></script>
+<script src="hands.js?v=48"></script>
+<script src="hitbox.js?v=48"></script>
+<script src="chars.js?v=48"></script>
+<script src="special.js?v=48"></script>
+<script src="soldier.js?v=48"></script>
+<script src="screens.js?v=48"></script>
+<script src="decor.js?v=48"></script>
+<script src="interiors.js?v=48"></script>
+<script src="woodland.js?v=48"></script>
+<script src="ffa.js?v=48"></script>
+<script src="version.js?v=48"></script>
+<script src="rig.js?v=48"></script>
+<script src="killcam.js?v=48"></script>
+<script src="ragdoll.js?v=48"></script>
+<script src="bots.js?v=48"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -108,7 +109,13 @@ const RIFLES = [
     knob: [0.052, 0.031, -0.118], rack: [0.03, 0.004, 0.012], well: [0, -0.045, -0.141], lean: 0.1, chamber: [0.025, -0.005, -0.11] },
   { name: 'Glock .50', round: '.50 AE', pistol: true, price: 200, zoom: 1, reload: 0.3, mag: 9, bolt: false, level: 3, damage: 62, speed: 420, drop: 9.81, boom: 1400, file: 'Glock50.glb', furniture: true,
     hold: [0, -0.022, 0.032], half: 0.017, support: [-0.032, -0.033, 0.042], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.057, -0.141], eye: [0, 0.075, 0.045],
-    knob: [0, 0.048, 0.037], rack: [-0.029, 0.028, -0.03], well: [0, -0.082, 0.042], lean: 0.44, rail: [0, 0.018, -0.095], chamber: [0.017, 0.058, -0.04] }
+    knob: [0, 0.048, 0.037], rack: [-0.029, 0.028, -0.03], well: [0, -0.082, 0.042], lean: 0.44, rail: [0, 0.018, -0.095], chamber: [0.017, 0.058, -0.04] },
+  { name: '.38 Revolver', round: '.38 Special', pistol: true, cylinder: true, price: 120, zoom: 1, reload: 0.35, mag: 6, bolt: false, level: 2, damage: 48, speed: 290, drop: 9.81, boom: 1700, file: 'Revolver.glb', furniture: true,
+    hold: [0, -0.028, 0.03], half: 0.016, support: [-0.03, -0.035, 0.036], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.046, -0.186], eye: [0, 0.071, 0.05],
+    knob: [0, 0.06, 0.004], well: [-0.025, 0.02, -0.04] },
+  { name: '12 Gauge Pump', round: '12 gauge buckshot', tube: true, pump: true, irons: true, pellets: 8, price: 180, zoom: 1, reload: 0.5, mag: 6, bolt: true, level: 2, damage: 15, speed: 400, drop: 9.81, boom: 1100, file: 'Shotgun.glb', furniture: true,
+    hold: [0, -0.045, 0.05], half: 0.019, butt: [0, -0.1, 0.404], support: [0.003, -0.032, -0.4], muzzle: [0, 0.04, -0.787], device: 0, eye: [0, 0.062, 0.03],
+    knob: [0, -0.02, -0.4], well: [0, -0.035, -0.17] }
 ];
 const ROOM = { y: 5, z: 44 };              // knocked-out boxes on the map
 const LOBBY = { y: -200 };                  // your hidden bunker
@@ -1281,7 +1288,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     this.ready = (repeat && now - this.ready < 30 ? this.ready : now) + r.reload * 1000;
     this.ammo--;
     this.chambered = !r.bolt && this.magIn && this.ammo > 0;
-    if (!r.bolt && this.magIn && this.ammo <= 0) { this.locked = true; this.extracted = true; }
+    if (!r.bolt && !r.cylinder && this.magIn && this.ammo <= 0) { this.locked = true; this.extracted = true; }
     const muzzle = ATTACH.on(this, 'muzzle');
     if (this.playing) {           // they can hear you, much less so through a suppressor
       const at = this.rig.object3D.position, off = this.headOffset();
@@ -1298,12 +1305,16 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     scope.updateWorldMatrix(true, false);
     const pos = scope.getWorldPosition(new THREE.Vector3());
     const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(scope.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(r.speed * AMMO[this.save.ammoType].speed * ((ATTACH.on(this, 'barrel') || {}).speed || 1));
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 1), new THREE.MeshBasicMaterial({ color: '#ffd27a' }));   // tracer streak
-    const muzzleAt = document.getElementById('viz').object3D.localToWorld(this.fx.muzzle.clone());
-    mesh.position.copy(pos);
-    mesh.lookAt(pos.clone().add(vel));
-    this.el.object3D.add(mesh);
-    this.bullets.push({ path: [muzzleAt], origin: pos.clone(), dir0: vel.clone().normalize(), weapon: this.save.rifle, ammo: this.save.ammoType, age: 0, pos: pos, vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena, drop: r.drop });
+    for (let pellet = 0, aim = vel.clone(); pellet < (r.pellets || 1); pellet++) {     // a shotgun throws several at once
+      const vel = aim.clone();
+      if (r.pellets) vel.applyAxisAngle(new THREE.Vector3(1, 0, 0), (Math.random() - 0.5) * 0.05).applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.05);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 1), new THREE.MeshBasicMaterial({ color: '#ffd27a' }));   // tracer streak
+      const muzzleAt = document.getElementById('viz').object3D.localToWorld(this.fx.muzzle.clone());
+      mesh.position.copy(pos);
+      mesh.lookAt(pos.clone().add(vel));
+      this.el.object3D.add(mesh);
+      this.bullets.push({ path: [muzzleAt], origin: pos.clone(), dir0: vel.clone().normalize(), weapon: this.save.rifle, ammo: this.save.ammoType, age: 0, pos: pos.clone(), vel: vel, mesh: mesh, life: 2, damage: r.damage * AMMO[this.save.ammoType].damage, pierce: AMMO[this.save.ammoType].pierce, practice: !this.inArena, drop: r.drop });
+    }
     this.fx.shot(!r.bolt);
   },
 
@@ -1530,6 +1541,8 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     OPTICS.tick(this);
     if (this.speed) {
       const m = this.speed.mesh, head = this.el.camera;
+      m.visible = !this.save.hideFps;
+      if (this.wristScreen) this.wristScreen.visible = !this.save.hideWrist;
       head.getWorldQuaternion(m.quaternion);
       m.position.set(0, -0.16, -0.7).applyQuaternion(m.quaternion).add(head.getWorldPosition(this.speedAt || (this.speedAt = new THREE.Vector3())));
     }
@@ -1545,7 +1558,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=47"></script>
+<script src="graphics.js?v=48"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

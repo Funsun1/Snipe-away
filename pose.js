@@ -16,7 +16,9 @@ const FEEL = [
   { back: 0.052, rise: 0.300, side: 0.040, twist: 0.075, snap: 13, buzz: [1.0, 130], lag: 0.022 },   // Desert Eagle, a big heave
   { back: 0.016, rise: 0.030, side: 0.013, twist: 0.012, snap: 30, buzz: [0.55, 35], lag: 0.022 },   // M4A1, short fast taps
   { back: 0.018, rise: 0.022, side: 0.024, twist: 0.018, snap: 22, buzz: [0.8, 55], lag: 0.075 },   // M249, 7.5 kg: shakes more than it climbs
-  { back: 0.045, rise: 0.23, side: 0.03, twist: 0.05, snap: 15, buzz: [1.0, 110], lag: 0.012 }    // Glock .50
+  { back: 0.045, rise: 0.23, side: 0.03, twist: 0.05, snap: 15, buzz: [1.0, 110], lag: 0.012 },  // Glock .50
+  { back: 0.035, rise: 0.22, side: 0.02, twist: 0.035, snap: 17, buzz: [0.9, 90], lag: 0.012 },   // .38 Revolver
+  { back: 0.075, rise: 0.16, side: 0.025, twist: 0.035, snap: 10, buzz: [1.0, 150], lag: 0.055 }   // 12 gauge
 ];
 
 // How each gun is held, same order as RIFLES. wrap: how far the three lower fingers close round the grip.
@@ -31,7 +33,9 @@ const GRIPS = [
   { wrap: 1.0,  trigger: 0.26, tilt: 0.04, support: 0.72 },  // Desert Eagle: a big grip, fingers reach less far round
   { wrap: 1.22, trigger: 0.3,  tilt: -0.04, support: 0.42 }, // M4A1: upright grip, open hand under the rail
   { wrap: 1.1,  trigger: 0.3,  tilt: 0.06, support: 0.45 },  // M249
-  { wrap: 1.14, trigger: 0.32, tilt: 0, support: 0.85 }    // Glock .50
+  { wrap: 1.14, trigger: 0.32, tilt: 0, support: 0.85 },  // Glock .50
+  { wrap: 1.1, trigger: 0.3, tilt: 0.08, support: 0.85 },   // .38 Revolver
+  { wrap: 1.05, trigger: 0.28, tilt: 0.02, support: 0.6 }   // 12 gauge pump
 ];
 // your own adjustments, saved per gun: steps either side of the standard hold
 const gripTweak = (save, i) => Object.assign({ up: 0, depth: 0, wrist: 0, support: 0, wrap: 0, gun: 0 }, (save.grip || {})[i]);

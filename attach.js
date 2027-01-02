@@ -64,7 +64,9 @@ const RIFLE_MOUNTS = [
   { grip: [0, 0.007, -0.28], side: [0.031, 0.036, -0.31], stock: [0, 0.055, 0.2], optic: [0, 0.064, -0.08],
     mag: [0, -0.09, -0.134], buttstock: [0, 0.035, 0.2] },                                                              // M4A1
   { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] },                                     // M249
-  null                                                                                                                 // Glock .50
+  null,                                                                                                                // Glock .50
+  null,                                                                                                                // revolver
+  {}                                                                                                                   // shotgun
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
 const PISTOL_OPTIC = [[0, 0.056, 0.012], [0, 0.055, -0.03], [0, 0.052, -0.11]];   // Glock slide, Luger receiver, Eagle's barrel rail
@@ -119,7 +121,7 @@ const ATTACH = {
   },
 
   allowed: function (i, part) {
-    return !!part && !!ATTACH.mount(i, part.slot) && (part.only === undefined || [].concat(part.only).includes(i));
+    return !!part && !RIFLES[i].cylinder && !RIFLES[i].tube && !!ATTACH.mount(i, part.slot) && (part.only === undefined || [].concat(part.only).includes(i));
   },
 
   on: function (game, slot) {
