@@ -58,6 +58,7 @@ const WOODS = (() => {
 
   // ---------- what stops bullets and bodies ----------
   let boxes = [], grid = new Map();
+  let breakable = [], treeList = [], fallen = [], gone = [], lastTri = null;
   let faces = new Map();          // the triangles of everything built, by square of ground
   const FINE = 2;
   const solid = mesh => {
@@ -65,6 +66,7 @@ const WOODS = (() => {
     mesh.updateMatrixWorld(true);
     for (let k = 0, n = x ? x.count : p.count; k < n; k += 3) {
       const t = [];
+      t.mesh = mesh; t.v = k;
       for (let c = 0; c < 3; c++) {
         const v = new THREE.Vector3().fromBufferAttribute(p, x ? x.getX(k + c) : k + c).applyMatrix4(mesh.matrixWorld);
         t.push(v.x, v.y, v.z);
@@ -160,6 +162,39 @@ const WOODS = (() => {
     }
     return best;
   };
+  // ---------- what the destruction system needs ----------
+  const removeFaces = (box, mesh, dead) => {
+    for (let i = Math.floor(box.min.x / FINE); i <= Math.floor(box.max.x / FINE); i++)
+      for (let j = Math.floor(box.min.z / FINE); j <= Math.floor(box.max.z / FINE); j++) {
+        const key = i * 1000 + j, list = faces.get(key);
+        if (!list) continue;
+        gone.push([key, list.filter(t => t.mesh === mesh && dead.has(t.v))]);
+        faces.set(key, list.filter(t => !(t.mesh === mesh && dead.has(t.v))));
+      }
+  };
+  const trunkAt = p => treeList.find(t => !t.dead && Math.hypot(p.x - t.x, p.z - t.z) < 0.14 * t.s + 0.05 && p.y > t.trunk.y0 && p.y < t.trunk.y1);
+  const trunksNear = (p, r) => treeList.filter(t => !t.dead && Math.hypot(p.x - t.x, p.z - t.z) < r && Math.abs(p.y - t.trunk.y0) < 6);
+  const fell = (t, dir) => {
+    t.dead = true;
+    [t.trunk, t.boughs].forEach(b => { b.was = [b.y0, b.y1]; b.y0 = b.y1 = -999; });
+    boxes3 = null;
+    const group = TREES.fell(t);
+    if (!group) return;
+    const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    fallen.push({ tree: t, group: group, axis: new THREE.Vector3(flat.z, 0, -flat.x), t: 0 });
+    while (fallen.length > 8) TREES.clear(fallen.shift().group);
+  };
+  const restore = () => {
+    gone.reverse().forEach(([key, list]) => faces.set(key, (faces.get(key) || []).concat(list)));
+    gone = [];
+    fallen.forEach(f => TREES.clear(f.group));
+    fallen = [];
+    treeList.forEach(t => {
+      if (t.dead) { t.dead = false; [t.trunk, t.boughs].forEach(b => { b.y0 = b.was[0]; b.y1 = b.was[1]; }); TREES.stand(t); }
+      t.hp = t.max;
+    });
+    boxes3 = null;
+  };
   // how far along the line it crosses a triangle, or Infinity
   const strikes = (o, d, t) => {
     const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2], bx = t[6] - t[0], by = t[7] - t[1], bz = t[8] - t[2];
@@ -196,6 +231,7 @@ const WOODS = (() => {
   };
   // distance to the first solid thing or the ground along a line, or Infinity
   const ray = (o, d, len, sight) => {
+    lastTri = null;
     let best = Infinity;
     const slab = b => {
       if (b.leaf ? !sight : !b.r) return;           // walls and the rest are tested triangle by triangle below
@@ -235,12 +271,12 @@ const WOODS = (() => {
       let nx = ((i + (d.x > 0 ? 1 : 0)) * FINE - o.x) / (d.x || 1e-9), nz = ((j + (d.z > 0 ? 1 : 0)) * FINE - o.z) / (d.z || 1e-9);
       for (let n = 0; n < 200 && t <= len && t <= best; n++) {
         const shapes = faces.get(i * 1000 + j);
-        if (shapes) for (let k = 0; k < shapes.length; k++) { const hit = strikes(o, d, shapes[k]); if (hit < best && hit <= len) best = hit; }
+        if (shapes) for (let k = 0; k < shapes.length; k++) { const hit = strikes(o, d, shapes[k]); if (hit < best && hit <= len) { best = hit; lastTri = shapes[k]; } }
         if (nx < nz) { t = nx; nx += dx; i += si; } else { t = nz; nz += dz; j += sj; }
       }
     }
     for (let s = 0.4; s < Math.min(len, best); s += 1) {
-      if (o.y + d.y * s < height(o.x + d.x * s, o.z + d.z * s)) { best = s; break; }
+      if (o.y + d.y * s < height(o.x + d.x * s, o.z + d.z * s)) { best = s; lastTri = null; break; }
     }
     return best <= len ? best : Infinity;
   };
@@ -326,7 +362,14 @@ const WOODS = (() => {
   const light = (nx, ny, nz) => 0.34 + 0.27 * Math.max(0, ny) + 0.27 * Math.max(0, nx * SUN.x + ny * SUN.y + nz * SUN.z) - 0.1 * Math.max(0, -ny);
 
   class Mass {
-    constructor() { this.p = []; this.c = []; this.u = []; this.s = []; }
+    constructor() { this.p = []; this.c = []; this.u = []; this.s = []; this.ranges = []; this.deep = 0; }
+    // everything made inside one call is one breakable piece
+    part(make) {
+      const from = this.p.length / 3;
+      this.deep++;
+      make();
+      if (!--this.deep) this.ranges.push([from, this.p.length / 3]);
+    }
     tri(a, b, c, hex, shade) {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -344,11 +387,28 @@ const WOODS = (() => {
       });
     }
     quad(a, b, c, d, hex, shade) {
+      if (!this.deep) {          // a big sheet on its own (roofing, decking) is cut into sections that break one by one
+        const len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+        const n = Math.min(12, Math.ceil(len(a, b) / 1.6)), m = Math.min(12, Math.ceil(len(a, d) / 1.6));
+        const mix = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+        const P = (i, j) => mix(mix(a, b, i / n), mix(d, c, i / n), j / m);
+        for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) this.part(() => this.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), hex));
+        return;
+      }
       this.tri(a, b, c, hex, shade && [shade[0], shade[1], shade[2]]);
       this.tri(a, c, d, hex, shade && [shade[0], shade[2], shade[3]]);
     }
     // a box by its centre; darker toward its foot
     box(x, y, z, w, h, d, hex, ry, top) {
+      if (!this.deep) {          // a long wall or floor is built from blocks, so that you can knock holes in it
+        const count = s => s > 1.8 ? Math.min(14, Math.ceil(s / 1.25)) : 1, nx = count(w), ny = count(h), nz = count(d);
+        const c = Math.cos(ry || 0), s = Math.sin(ry || 0);
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+          const a = (i + 0.5) / nx * w - w / 2, b = (k + 0.5) / nz * d - d / 2;
+          this.part(() => this.box(x + a * c + b * s, y - h / 2 + (j + 0.5) * h / ny, z - a * s + b * c, w / nx, h / ny, d / nz, hex, ry, top));
+        }
+        return;
+      }
       const cs = Math.cos(ry || 0), sn = Math.sin(ry || 0);
       const P = (a, b, c) => [x + a * w / 2 * cs + c * d / 2 * sn, y + b * h / 2, z - a * w / 2 * sn + c * d / 2 * cs];
       const s = h > 0.5 ? [0.72, 0.72, 1, 1] : null;
@@ -361,6 +421,7 @@ const WOODS = (() => {
     }
     // a round bar from a to b
     rod(a, b, r, hex, sides, end) {
+      if (!this.deep) return this.part(() => this.rod(a, b, r, hex, sides, end));
       const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
       const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u);
       const n = sides || 7, ring = p => Array.from({ length: n }, (_, i) => {
@@ -382,6 +443,7 @@ const WOODS = (() => {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
       g.setAttribute('snow', new THREE.Float32BufferAttribute(this.s, 1));
       g.computeBoundingSphere();
+      g.userData.ranges = this.ranges;
       return new THREE.Mesh(g, material);
     }
   }
@@ -577,7 +639,7 @@ const WOODS = (() => {
 
   const build = game => {
     seed = 9173;
-    boxes = []; grid = new Map(); faces = new Map();
+    boxes = []; grid = new Map(); faces = new Map(); breakable = []; fallen = []; gone = [];
     world = new THREE.Group();
     world.visible = false;
     loadSnow();
@@ -847,7 +909,7 @@ const WOODS = (() => {
       const mesh = masses[k].mesh(kind === 'small' ? mats.rough : mats[kind]);
       if (kind === 'wood') mesh.userData.burns = true;     // a flame can set it alight
       world.add(mesh);
-      if (!place.startsWith('brush')) solid(mesh);      // grass and dead brush never stop you, or a bullet
+      if (!place.startsWith('brush')) { solid(mesh); breakable.push([mesh, kind]); }      // grass and dead brush never stop you, or a bullet
       if (kind === 'small') detail.push(mesh);
     });
 
@@ -861,14 +923,18 @@ const WOODS = (() => {
       if (thick < 0.43 || rand() > (thick - 0.43) * 4 + 0.22) continue;
       if (!clearOf(tx, tz, -1)) continue;
       if (blocked(tx, tz, 1.1)) continue;
-      trees.push({ x: tx, z: tz, s: s });
+      const tree = { x: tx, z: tz, s: s, hp: 450 * s, max: 450 * s };
+      trees.push(tree);
       const y = height(tx, tz);
       collide(tx - 0.14 * s, y, tz - 0.14 * s, tx + 0.14 * s, y + 8 * s, tz + 0.14 * s);
       boxes[boxes.length - 1].r = 0.14 * s;        // round, like the trunk
+      tree.trunk = boxes[boxes.length - 1];
       // the boughs stop nothing but the view: bots cannot see through them any better than you can
       collide(tx - 0.9 * s, y + 1.3 * s, tz - 0.9 * s, tx + 0.9 * s, y + 5 * s, tz + 0.9 * s);
       boxes[boxes.length - 1].leaf = true;
+      tree.boughs = boxes[boxes.length - 1];
     }
+    treeList = trees;
     // plain stand-ins until the spruce model has loaded, then they are thrown away
     const plain = treeShape(), plainMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
     const standIn = new THREE.InstancedMesh(plain, plainMat, trees.length + outer.length), dummy = new THREE.Object3D();
@@ -935,12 +1001,26 @@ const WOODS = (() => {
       [-4.8, 0, 4.8].forEach(x => [-3.6, 3.6].forEach(z => m.box(x, (y + 20) / 2, 118 + z, 0.45, 20 - y, 0.45, '#3c3028')));
       world.add(m.mesh(mats.wood)); }
     game.el.object3D.add(world);
+    // what is inside the buildings is solid and breakable too
+    world.children.slice().forEach(m => {
+      const name = m.name.split('-');
+      if (name[0] !== 'interior' || name[name.length - 1] === 'small' || !m.geometry.attributes.color) return;
+      solid(m);
+      breakable.push([m, name[name.length - 1]]);
+    });
+    DESTRUCT.build(breakable, world);
     makeNav();
   };
 
   let lodWait = 0;
   const tick = (game, dt) => {
     TREES.tick(game);
+    DESTRUCT.tick(Math.min(0.05, dt));
+    fallen.forEach(f => {
+      if (f.t >= 1) return;
+      f.t = Math.min(1, f.t + dt / 1.6);
+      f.group.quaternion.setFromAxisAngle(f.axis, f.t * f.t * Math.PI / 2 * 0.96);
+    });
     if (!world || !world.visible) return;
     const eye = game.el.camera.getWorldPosition(new THREE.Vector3());
     lodWait -= dt;
@@ -979,7 +1059,7 @@ const WOODS = (() => {
   };
   return {
     consume, root: () => world,
-    EDGE, SPAWNS, LAKE, height, blocked, ray, sees, path, walk, floor,
+    EDGE, SPAWNS, LAKE, height, blocked, ray, sees, path, walk, floor, removeFaces, trunkAt, trunksNear, fell, restore, lastTri: () => lastTri,
     ready: () => !!world,
     ensure: game => { if (!world) build(game); },
     show: v => { if (world) world.visible = v; },

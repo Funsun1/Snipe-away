@@ -90,6 +90,38 @@ const TREES = (() => {
       e.addEventListener('model-error', () => console.warn('spruce model did not load'));
     },
 
+    // a tree that has been shot through: taken out of the forest and handed back as one that can topple
+    fell: function (t) {
+      if (!far.length || !t.far) return null;
+      t.close = false;
+      t.far.setMatrixAt(t.slot, zero);
+      t.far.instanceMatrix.needsUpdate = true;
+      all = all.filter(a => a !== t);
+      last = null;
+      const group = new THREE.Group(), inner = new THREE.Group();
+      group.position.set(t.x, height(t.x, t.z), t.z);
+      inner.rotation.y = t.turn;
+      inner.scale.setScalar(t.s * SCALE);
+      parts.forEach(p => {
+        const m = new THREE.Mesh(p.mesh.geometry, p.mesh.material);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(p.local);
+        inner.add(m);
+      });
+      group.add(inner);
+      root.add(group);
+      return group;
+    },
+    clear: function (group) { root.remove(group); },
+    stand: function (t) {
+      if (!t.far || all.includes(t)) return;
+      all.push(t);
+      t.close = false;
+      t.far.setMatrixAt(t.slot, place(t));
+      t.far.instanceMatrix.needsUpdate = true;
+      last = null;
+    },
+
     tick: function (game) {
       if (model && this.ready) { finish(game); this.ready(); this.ready = null; }
       if (!far.length) return;

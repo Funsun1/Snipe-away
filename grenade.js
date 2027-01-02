@@ -363,6 +363,7 @@ const NADE = {
     const head = game.el.camera.getWorldPosition(new THREE.Vector3());
     const distance = head.distanceTo(at);
     SFX.boom(game, distance, !frag);
+    if (frag && game.woods) DESTRUCT.blast(at, 3);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8),
       new THREE.MeshBasicMaterial({ color: frag ? '#ffa030' : '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
     ball.position.copy(at);
