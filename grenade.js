@@ -292,7 +292,7 @@ const NADE = {
   // solid boxes that a grenade bounces off
   boxes: function (game) {
     const me = game.rig.object3D.position;
-    if (game.woods) return WOODS.boxes3();
+    if (game.woods) return [];             // the snow map is tested against its real shapes instead
     if (me.y > -100) {
       if (!game.arenaBoxes) game.arenaBoxes = game.walls.map(w => new THREE.Box3().setFromObject(w.object3D));
       return game.arenaBoxes;
@@ -327,6 +327,13 @@ const NADE = {
           if (axis === 'y' && (p.y < LOBBY.y + R || p.y > LOBBY.y + 4 - R)) hit = true;
         } else if (game.woods) {
           if (axis === 'y' && p.y < WOODS.height(p.x, p.z) + R) hit = true;
+          const moved = p[axis] - before;
+          if (!hit && moved) {
+            const from = p.clone(), dir = new THREE.Vector3();
+            from[axis] = before;
+            dir[axis] = Math.sign(moved);
+            hit = WOODS.ray(from, dir, Math.abs(moved) + R) < Math.abs(moved) + R;
+          }
         } else if (axis === 'y' && before >= R - 0.01 && p.y < R && Math.abs(p.x) < 15.2 && Math.abs(p.z) >= 1.8 && Math.abs(p.z) <= 52.2) hit = true;
         if (!hit) return;
         p[axis] = before;

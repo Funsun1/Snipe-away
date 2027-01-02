@@ -254,7 +254,7 @@ const PACKS = (() => {
     b.vel.y -= 9.8 * dt;
     const p = b.mesh.position, step = b.vel.clone().multiplyScalar(dt), len = step.length(), dir = step.clone().normalize();
     b.mesh.rotateX(-7 * dt);
-    const d = len > 0 ? cast(game, p, dir, len + 0.05) : Infinity;
+    const d = len > 0 ? Math.min(cast(game, p, dir, len + 0.05), game.inLobby ? game.wallRay(p, dir, len + 0.05) : Infinity) : Infinity;
     if (d < Infinity) { smash(game, b, p.clone().addScaledVector(dir, d)); return false; }
     p.add(step);
     if (p.y <= floorAt(game, p) + 0.02) { p.y = floorAt(game, p) + 0.05; smash(game, b, p.clone()); return false; }

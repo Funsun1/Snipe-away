@@ -282,7 +282,8 @@ const BOTS = (function () {
       if (d > 0.01) heading = Math.atan2(dx, dz);
       let mx = d <= step ? dx : dx / d * step, mz = d <= step ? dz : dz / d * step;
       if (d <= step) ai.path.shift();
-      if (!world.blocked(p.x + mx, p.z + mz, 0.25) || world.blocked(p.x, p.z, 0.25)) { p.x += mx; p.z += mz; }
+      if (world.walk) { const got = world.walk(p, { x: p.x + mx, z: p.z + mz }, p.y, ai.crouch ? 1.2 : 1.75, 0.25); p.x = got.x; p.z = got.z; }   // slides along the real shapes
+      else if (!world.blocked(p.x + mx, p.z + mz, 0.25) || world.blocked(p.x, p.z, 0.25)) { p.x += mx; p.z += mz; }
       else if (!world.blocked(p.x + mx, p.z, 0.25)) p.x += mx;
       else if (!world.blocked(p.x, p.z + mz, 0.25)) p.z += mz;
     }
@@ -412,7 +413,7 @@ const FIELDS = {
     const POI = [[0, 10], [24, 26], [-50, 46], [6, 58], [56, 18], [-60, 4], [40, -40], [-30, -36], [4, -60], [-20, 20], [40, 40], [-4, -24], [0, -6], [20, -5]];
     return {
       everyone: true,
-      sees: WOODS.sees, blocked: WOODS.blocked, ground: WOODS.height, path: WOODS.path,
+      sees: WOODS.sees, blocked: WOODS.blocked, ground: WOODS.height, path: WOODS.path, walk: WOODS.walk,
       // the longer a round goes, the closer to the middle everyone looks, so it always finishes
       spot: (bot, now) => {
         const t = (now - game.roundStart) / 1000;

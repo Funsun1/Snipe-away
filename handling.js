@@ -587,8 +587,14 @@ const HANDLING = {
     this.loose.forEach(m => {
       if (m.resting) return;
       m.speed.y -= 9.8 * dt;
-      m.mesh.position.addScaledVector(m.speed, dt);
-      const floor = this.floorY + m.mesh.userData.size[0] / 2;
+      const p = m.mesh.position, step = m.speed.clone().multiplyScalar(dt), far = step.length();
+      if (far > 1e-5 && this.wallRay(p, step.clone().divideScalar(far), far + 0.03) < far + 0.03) {     // it hits something: drop straight down
+        m.speed.x = m.speed.z = 0;
+        step.x = step.z = 0;
+      }
+      p.add(step);
+      const ground = this.woods && this.inArena ? WOODS.floor(p.x, p.z, p.y - 0.4) : this.floorY;       // floors, decks and tables count
+      const floor = ground + m.mesh.userData.size[0] / 2;
       if (m.mesh.position.y <= floor) {
         m.mesh.position.y = floor;
         m.resting = true;
