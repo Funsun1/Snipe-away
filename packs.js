@@ -26,7 +26,7 @@ const PACKS = (() => {
   };
   const load = (game, name) => {
     waiting[name] = [];
-    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=45)', visible: 'false' });
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=44)', visible: 'false' });
     e.addEventListener('model-loaded', ev => {
       const m = ev.detail.model;
       m.removeFromParent();
@@ -366,15 +366,19 @@ const PACKS = (() => {
   };
   const paint = game => cards.forEach(c => c.button.setAttribute('value', (kit(game) === c.key ? '\u2713 SELECTED: ' : '') + INFO[c.key][0] + '\n' + INFO[c.key][1]));
   const buildWall = game => {
-    const root = new THREE.Group();
-    root.position.set(-11.5, LOBBY.y, -4.82);
+    const root = new THREE.Group();               // the cards, on the outer wall beside the weapon stand
+    root.position.set(-14.8, LOBBY.y, -0.75);
+    root.rotation.y = Math.PI / 2;
     game.wing.add(root);
+    const yard = new THREE.Group();                 // the woodwork stays where it was, by the back wall
+    yard.position.set(-11.5, LOBBY.y, -4.82);
+    game.wing.add(yard);
     const title = panel(2.4, 0.26, {});
     title.mesh.position.set(0, 2.55, 0);
     title.setAttribute('value', 'EQUIPMENT PACKAGE - pick one');
     root.add(title.mesh);
     ['c4', 'fire'].forEach((key, n) => {
-      const x = n ? 0.8 : -0.8;
+      const x = n ? 0.74 : -0.74;
       const button = game.button({ object3D: root }, x, 1.25, 0.02, 1.5, 0.34, '', () => choose(game, key));
       cards.push({ key: key, button: button });
       const show = (name, dx, y, z, scale, turn) => {
@@ -393,7 +397,7 @@ const PACKS = (() => {
     const piece = (w, h, d, x, y, z, color) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: color, fog: false }));
       m.position.set(x, y, z);
-      root.add(m);
+      yard.add(m);
       wood.push(m);
     };
     piece(0.5, 0.5, 0.5, 2.25, 0.25, 0.4, '#7a5532'); piece(0.4, 0.4, 0.4, 2.22, 0.7, 0.4, '#8a6238');
@@ -402,6 +406,7 @@ const PACKS = (() => {
     [-0.18, 0.18].forEach(dx => [-0.18, 0.18].forEach(dz => piece(0.05, 0.45, 0.05, -2.25 + dx, 0.22, 0.45 + dz, '#5a3c22')));
     const chair = wood.splice(0);
     root.updateMatrixWorld(true);
+    yard.updateMatrixWorld(true);
     [crates, chair].forEach(meshes => {
       const box = new THREE.Box3();
       meshes.forEach(m => box.expandByObject(m));
