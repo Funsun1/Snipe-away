@@ -95,7 +95,9 @@ const ROUNDS = {
   add: function (node, i) {
     let set = node.getObjectByName('rounds');
     if (set) { set.userData.gun = i; return set; }
-    const stack = STACKS[i], [len, radius] = CARTRIDGE[i];
+    const stack = STACKS[i];
+    if (!stack) return null;             // revolver and shotgun: loose rounds, no magazine to fill
+    const [len, radius] = CARTRIDGE[i];
     set = new THREE.Group();
     set.name = 'rounds';
     const shells = new THREE.InstancedMesh(ROUNDS.geometry(i), ROUNDS.material(), 40);
@@ -244,6 +246,7 @@ const ROUNDS = {
   },
 
   label: function (node, i, left, cap, stretch) {
+    if (!STACKS[i]) return;
     const text = Math.max(0, left) + '/' + cap;
     let mark = node.getObjectByName('count');
     if (mark && mark.userData.text === text && mark.userData.stretch === stretch) return;
