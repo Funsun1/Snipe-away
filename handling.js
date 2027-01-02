@@ -295,7 +295,21 @@ const HANDLING = {
     const r = RIFLES[this.save.rifle];
     if (r.bolt) this.gunSound('up', 0.55, 520);      // the handle lifts first
     else SFX.click(this, 520, 0.2);
-    if (r.rack) this.setHand(this.gun.object3D, new THREE.Vector3(), new THREE.Quaternion());
+    this.setHand(this.gun.object3D, new THREE.Vector3(), new THREE.Quaternion());      // handTick puts it on the handle
+    this.handBlend = 0.08;
+  },
+
+  // where the grabbed handle really is right now (gun coords): it rides the moving part of the model, lift and all
+  handleAt: function () {
+    const k = new THREE.Vector3().fromArray(this.knob), m = this.fx.models[this.fx.rifle];
+    const part = m && (m.handle || m.linkB || m.bolt);          // M4 charging handle, Luger toggle, everyone else's bolt or slide
+    if (!part || !part.userData.rest) { k.z += this.pull; return k; }
+    const viz = this.fx.viz, gun = this.gun.object3D;
+    part.updateWorldMatrix(true, false);
+    viz.updateWorldMatrix(true, false);
+    gun.updateWorldMatrix(true, false);
+    const on = part.parent.worldToLocal(viz.localToWorld(k)).sub(part.userData.rest);      // the grabbed spot, as part of the part
+    return gun.worldToLocal(part.localToWorld(on));
   },
 
   // trigger on the free hand: light, then magazines and the action
@@ -393,7 +407,7 @@ const HANDLING = {
     if (this.boltBy) {
       // follows your hand at your speed; a touch of smoothing hides controller jitter
       const want = THREE.MathUtils.clamp(this.gun.object3D.worldToLocal(hand.clone()).z - this.pullStart, 0, TRAVEL + 0.005);
-      this.pull += (want - this.pull) * (1 - Math.exp(-dt * 40));
+      this.pull = want;
     } else if (this.locked) {
       this.pull = Math.min(TRAVEL, this.pull + dt * 2);
       this.pullSpeed = 0;
@@ -463,6 +477,7 @@ const HANDLING = {
     if (group.parent !== parent) {
       parent.attach(group);                 // stays where it is, then glides over
       group.scale.set(1, 1, 1);
+      this.handBlend = 0.09;
     }
     this.handGoal = { position: position, quaternion: quaternion };
   },
@@ -492,14 +507,28 @@ const HANDLING = {
     const dt = Math.min(delta, 50) / 1000;
     const m = this.mirror(), r = RIFLES[this.save.rifle];
     const group = this.myHands[1].group;
-    if (this.boltBy && r.rack) {                 // your hand stays on the slide or charging handle
-      const k = this.knob;
-      this.handGoal = { position: new THREE.Vector3((k[0] + r.rack[0]) * m, k[1] + r.rack[1], k[2] + r.rack[2] + this.pull),
-        quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -1.57 * m, 0)) };
+    if (this.boltBy && this.gunOut) {             // your hand stays on the bolt, slide or charging handle
+      const at = this.handleAt();
+      if (r.rack) {
+        at.x += r.rack[0] * m; at.y += r.rack[1]; at.z += r.rack[2];
+        this.handGoal = { position: at, quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -1.57 * m, 0)) };
+      } else {                                    // a side handle: palm against it, first two fingers hooked round the knob
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2));
+        const hook = new THREE.Vector3(-this.myHands[1].side * 0.02, -0.024, -0.036).applyQuaternion(q);
+        this.handGoal = { position: at.sub(hook), quaternion: q };
+      }
     }
+    // a magazine you are carrying: your hand is wrapped round its lower end, and stays there
+    const slot = document.getElementById('handmag').object3D;
+    if (this.holding && !this.boltBy && !this.slide) {
+      const size = this.holding.mesh.userData.size, side = this.myHands[1].side;
+      this.setHand(slot, new THREE.Vector3(side * (size[0] / 2 + 0.0155), -0.01 - size[1] * 0.22, 0),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -side * Math.PI / 2)));
+    } else if (group.parent === slot) this.freeHand();
     const goal = this.handGoal;
     if (goal) {
-      const k = 1 - Math.exp(-dt * 22);
+      const left = this.handBlend || 0, k = left > dt ? dt / left : 1;       // exactly on it once the glide is over
+      this.handBlend = left - dt;
       group.position.lerp(goal.position, k);
       group.quaternion.slerp(goal.quaternion, k);
       if (group.parent === this.leftEl.object3D && group.position.length() < 0.004) {
@@ -525,8 +554,12 @@ const HANDLING = {
         one = fit.trigger + 0.9 * index;
         rest = fit.wrap + 0.2 * grip + gripTweak(this.save, this.save.rifle).wrap * 0.08;
       }
-      else if (side === 'off' && (this.holding || this.slide)) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
-      else if (side === 'off' && this.boltBy) { rest = 0.55 + 0.7 * Math.max(grip, index); one = rest; }
+      else if (side === 'off' && (this.holding || this.slide || this.tool || this.carried)) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
+      else if (side === 'off' && this.boltBy) {
+        rest = RIFLES[this.save.rifle].rack ? 0.55 + 0.7 * Math.max(grip, index) : 1.25;
+        one = rest;
+        top = 0.6;
+      }
       else if (side === 'off' && this.twoHand) {
         rest = GRIPS[this.save.rifle].support + 0.3 * grip + gripTweak(this.save, this.save.rifle).wrap * 0.08;
         one = rest + 0.25 * index;
@@ -535,7 +568,7 @@ const HANDLING = {
       else { one = 0.12 + Math.max(1.2 * index, 0.25 * grip); rest = 0.15 + 1.25 * grip; }
       // with hand tracking, each finger does what your own finger is doing (round a gun only the trigger finger is free)
       const real = this.save.handTracking && this.realCurl && this.realCurl[side];
-      const wrapped = (side === 'main' && this.mainOn) || (side === 'off' && (this.twoHand || this.boltBy || this.holding)) || (this.held && this.held[side]);
+      const wrapped = (side === 'main' && this.mainOn) || (side === 'off' && (this.twoHand || this.boltBy || this.holding || this.slide || this.tool || this.carried)) || (this.held && this.held[side]);
       hand.curl(0, real && !(this.held && this.held[side]) ? real[0] : one);
       [1, 2, 3].forEach(i => hand.curl(i, real && !wrapped ? real[i] : rest));
       hand.thumb(real && !wrapped ? real[4] : top);

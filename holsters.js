@@ -377,7 +377,8 @@ const HOLSTERS = {
       if (hand === 'off' && !this.twoHand && this.mainOn) {
         const spot = gun.localToWorld(r.pistol ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3(0, r.support[1] + 0.03, r.support[2] - 0.05));
         const d = spot.distanceTo(at);
-        if (!this.looseNear() && (!r.pistol || d < at.distanceTo(this.boltPoint()))) add(d / (r.pistol ? 0.13 : [0.14, 0.18, 0.23][this.save.offhand]), () => this.brace());
+        const bolt = at.distanceTo(this.boltPoint());      // reaching for the handle never steadies the gun instead
+        if (!this.looseNear() && (r.pistol ? d < bolt : !(bolt < 0.11 && bolt < d))) add(d / (r.pistol ? 0.13 : [0.14, 0.18, 0.23][this.save.offhand]), () => this.brace());
       }
     }
     return list.sort((a, b) => a.reach - b.reach);
