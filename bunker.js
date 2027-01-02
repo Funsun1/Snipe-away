@@ -58,7 +58,8 @@ const BUNKER = {
     };
     const button = (x, y, z, turn, w, h, label, action, wrap) => game.button(holder(x, y, z, turn), 0, 0, 0, w, h, label, action, false, wrap);
     const screen = (x, y, z, turn, w, h, kind) => game.screen(root, x, Y + y, z, w, h, turn, kind);
-    const model = (r, x, y, z, turn, scale) => gunModel({ appendChild: e => game.el.appendChild(e) }, r, `${x} ${Y + y} ${z}`, turn)
+    // the guns on the wall are low-detail copies; the ones you hold keep every triangle
+    const model = (r, x, y, z, turn, scale) => gunModel({ appendChild: e => game.el.appendChild(e) }, { file: r.file.replace('.glb', '_wall.glb') }, `${x} ${Y + y} ${z}`, turn)
       .addEventListener('model-loaded', e => { if (scale) e.target.object3D.scale.setScalar(scale); game.lobbyGuns.push(e.target); });
 
     // ---- shell ----
@@ -197,5 +198,37 @@ const BUNKER = {
     mesh(metal, 'metal');
     mesh(flat);
     mesh(glow);
+    BUNKER.sort(game, root);
+  },
+
+  // Each loose thing gets a switch of its own, so what is in another room can be left undrawn.
+  // (The switch is a wrapper: whatever else shows and hides the thing itself carries on as before.)
+  sort: function (game, root) {
+    game.culls = [];
+    root.updateMatrixWorld(true);
+    root.children.slice().forEach(o => {
+      const box = new THREE.Box3().setFromObject(o);
+      if (box.isEmpty()) return;
+      const size = box.getSize(new THREE.Vector3()), r = Math.max(size.x, size.z) / 2;
+      if (r > 3.5) return;                                   // the shell of the building is always drawn
+      const wrap = new THREE.Group();
+      root.remove(o);
+      wrap.add(o);
+      root.add(wrap);
+      game.culls.push({ wrap: wrap, o: o, off: box.getCenter(new THREE.Vector3()).sub(o.position), r: r + 0.3 });
+    });
+  },
+
+  // can your eye see this spot? Between rooms the only way is through the doorways at x = -8 and 8
+  sees: function (eye, x, z, r) {
+    const from = EXTRAS.room(eye.x, eye.z), to = EXTRAS.room(x, z);
+    if (from === to) return true;
+    return [from, to].every(room => {
+      if (room === 'main') return true;
+      const wall = room === 'weapons' ? -8 : 8, t = (wall - eye.x) / (x - eye.x);
+      if (!(t > 0 && t < 1)) return true;                    // on the wall itself
+      const at = eye.z + t * (z - eye.z);
+      return at > -1 - r * t - 0.3 && at < 2 + r * t + 0.3;
+    });
   }
 };

@@ -47,8 +47,20 @@ const SCREENS = {
     redraws.push(() => game.drawScreen(screen));
   },
 
+  // everything a page shows. While this stays the same the monitor is left alone
+  state: function (game, kind) {
+    const m = game.match, sv = game.save, at = game.rig.object3D.position;
+    const people = kind === 'match' || kind === 'board' || kind === 'map' ? [game.me].concat(game.bots).map(p => [p.alive, p.kills, p.deaths, p.score, p.wins]) : 0;
+    return JSON.stringify([m && [m.round, m.blue, m.red, m.target], game.phase, game.prepLeft, game.playing && Math.floor((performance.now() - game.roundStart) / 1000),
+      game.woods, game.inArena, game.lastResult, people, game.me.hp, game.ammo, game.loadout, document.fonts && document.fonts.status,
+      kind === 'status' ? sv : [sv.rifle, sv.xp], kind === 'map' ? [Math.round(at.x), Math.round(at.z)] : 0]);
+  },
+
   draw: function (game, screen) {
     const cv = screen.cv, g = cv.g, m = game.match;
+    const state = SCREENS.state(game, screen.kind);
+    if (screen.state === state) return;
+    screen.state = state;
     const W = 640, H = cv.h * 640 / cv.w;          // lay out on a 640 wide grid
     g.setTransform(cv.w / 640, 0, 0, cv.w / 640, 0, 0);
     const text = (t, x, y, size, color, font, align) => {

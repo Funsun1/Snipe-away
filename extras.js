@@ -39,6 +39,9 @@ const EXTRAS = {
       else if (!game.inLobby && fog.near === 400 && game.fogWas) { fog.near = game.fogWas[0]; fog.far = game.fogWas[1]; }
     }
     if (LOOK.outdoors) LOOK.outdoors.visible = !game.inLobby;
-    game.lobbyGuns.forEach(g => { g.object3D.visible = game.inLobby; });
+    if (!game.inLobby) { game.lobbyGuns.forEach(g => { g.object3D.visible = false; }); return; }
+    const eye = game.el.camera.getWorldPosition(EXTRAS.eye || (EXTRAS.eye = new THREE.Vector3()));
+    game.lobbyGuns.forEach(g => { const p = g.object3D.position; g.object3D.visible = BUNKER.sees(eye, p.x, p.z, 1.2); });
+    (game.culls || []).forEach(c => { c.wrap.visible = BUNKER.sees(eye, c.o.position.x + c.off.x, c.o.position.z + c.off.z, c.r); });
   }
 };

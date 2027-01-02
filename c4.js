@@ -580,12 +580,14 @@ const C4 = (() => {
       belt.position.set(0, -0.4, 0.2);
       game.body.torso.add(belt);
 
-      const loader = make(game.el, 'entity', { 'gltf-model': 'url(C4.glb?v=35)', visible: 'false' });
-      loader.addEventListener('model-loaded', e => {
-        const loaded = e.detail.model;
-        beltModel.add(loaded.clone(true));
-        loaded.removeFromParent();
-        model.add(loaded);
+      // the one on your belt is a low-detail copy, since it is always there
+      [['C4.glb', model], ['C4_belt.glb', beltModel]].forEach(([file, into]) => {
+        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=36)', visible: 'false' });
+        loader.addEventListener('model-loaded', e => {
+          const loaded = e.detail.model;
+          loaded.removeFromParent();
+          into.add(loaded);
+        });
       });
       draw();
     },
