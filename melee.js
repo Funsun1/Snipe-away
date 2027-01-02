@@ -37,7 +37,7 @@ const MELEE = (() => {
   const model = (id, into) => { if (models[id]) into.add(models[id].clone(true)); else waiting[id].push(into); return into; };
   const load = (game, id) => {
     waiting[id] = [];
-    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + id + '.glb?v=49)', visible: 'false' });
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + id + '.glb?v=50)', visible: 'false' });
     e.addEventListener('model-loaded', ev => {
       const m = ev.detail.model;
       m.removeFromParent();

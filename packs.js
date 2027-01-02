@@ -6,7 +6,8 @@ const PACKS = (() => {
   const LIGHT = { wick: new THREE.Vector3(0, 0.037, 0), rag: new THREE.Vector3(0.013, 0.2065, -0.003), lens: new THREE.Vector3(0, 0, -0.09) };
   const INFO = {
     c4: ['C4 LASER + DUAL F-16', 'Code 1398. Laser calls two jets.'],
-    fire: ['LIGHTER + MOLOTOV', 'Trigger for flame. Light, then throw.']
+    fire: ['LIGHTER + MOLOTOV', 'Trigger for flame. Light, then throw.'],
+    heli: ['HELICOPTER SUPPORT + FLARE GUN', 'Snow map only. One call each round.']
   };
 
   const models = {}, waiting = {};
@@ -16,7 +17,7 @@ const PACKS = (() => {
   let belt, beam, dot, label, labelText = '', cards = [], burnt = [], props = [], lasing = 0;
   const V = () => new THREE.Vector3();
 
-  const kit = game => (game.save.kit === 'fire' ? 'fire' : 'c4');
+  const kit = game => (game.save.kit === 'fire' || game.save.kit === 'heli' ? game.save.kit : 'c4');
 
   // a copy of a loaded model, as soon as it has loaded
   const model = (name, into) => {
@@ -391,6 +392,13 @@ const PACKS = (() => {
       if (key === 'c4') { show('C4', -0.4, 1.6, 0.14, 1.8, 0); show('Laser', 0.35, 1.7, 0.14, 2.2, Math.PI / 2); show('F16', 0, 2.15, 0.2, 0.06, Math.PI * 0.6); }
       else { show('Lighter', -0.3, 1.75, 0.14, 3.5, 0); show('Molotov', 0.3, 1.68, 0.14, 1.9, 0); }
     });
+    {                                             // the third choice, under the other two
+      const button = game.button({ object3D: root }, 0, 0.62, 0.02, 1.5, 0.34, '', () => choose(game, 'heli'));
+      cards.push({ key: 'heli', button: button });
+      const g = model('Flaregun', new THREE.Group());
+      g.position.set(-0.55, 0.98, 0.14); g.rotation.y = -Math.PI / 2; g.scale.setScalar(1.4);
+      root.add(g);
+    }
     paint(game);
     // woodwork to practise on: a crate stack and a chair against the same wall
     const wood = [];
@@ -437,7 +445,7 @@ const PACKS = (() => {
     state: () => ({ kit: belt ? true : false, fires: fires.length, strike: !!strike, used: used, burnt: burnt.length }),
 
     setup: function (game) {
-      ['Lighter', 'Molotov', 'Laser', 'F16', 'C4'].forEach(n => load(game, n));
+      ['Lighter', 'Molotov', 'Laser', 'F16', 'C4', 'Flaregun'].forEach(n => load(game, n));
       [['lighter', 'Lighter'], ['laser', 'Laser']].forEach(([k, name]) => { items[k] = { mesh: model(name, new THREE.Group()) }; });
       const flame = new THREE.Group(), core = sprite('#ffd27a', 0.018, 0.04, true), halo = sprite('#ff8a2a', 0.06, 0.07, true, 0.5);
       core.position.y = 0.014; halo.position.y = 0.012;
@@ -489,6 +497,7 @@ const PACKS = (() => {
         if (!holding(game, 'laser')) add(far(at(belt.laser), 0.12), () => take(game, hand, 'laser', items.laser));
         return;
       }
+      if (kit(game) === 'heli') return;
       if (!holding(game, 'lighter')) add(far(at(belt.lighter), 0.12), () => take(game, hand, 'lighter', items.lighter));
       const b = bottles.find(x => x.state === 'belt');
       if (b) add(far(at(belt.bottles[bottles.indexOf(b)]), 0.14), () => { b.state = 'held'; return take(game, hand, 'molotov', b); });

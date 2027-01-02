@@ -169,8 +169,8 @@ const NADE = {
     game.held[hand] = nade;
     const el = NADE.hands(game)[hand];
     el.object3D.add(nade.mesh);
-    if (nade.type === 'c4' || nade.type === 'melee' || PACKS.is(nade.type)) {
-      if (nade.type === 'c4') C4.pose(nade.mesh, hand); else if (nade.type === 'melee') MELEE.pose(nade.mesh); else PACKS.pose(nade.mesh, hand, nade.type);
+    if (nade.type === 'c4' || nade.type === 'melee' || nade.type === 'flare' || PACKS.is(nade.type)) {
+      if (nade.type === 'c4') C4.pose(nade.mesh, hand); else if (nade.type === 'melee') MELEE.pose(nade.mesh); else if (nade.type === 'flare') HELI.pose(nade.mesh); else PACKS.pose(nade.mesh, hand, nade.type);
       game.trails[hand].length = 0;
       if (game.myHands && hand === 'off') [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.7));
       NADE.wrap(game, hand, true);
@@ -262,6 +262,7 @@ const NADE = {
     if (nade.type === 'c4') return C4.release(game, hand);
     if (PACKS.is(nade.type)) return PACKS.release(game, hand);
     if (nade.type === 'melee') return MELEE.release(game, hand);
+    if (nade.type === 'flare') return HELI.release(game, hand);
     const pos = nade.mesh.getWorldPosition(new THREE.Vector3());
     const quat = nade.mesh.getWorldQuaternion(new THREE.Quaternion());
     const vel = NADE.velocity(game, hand);
