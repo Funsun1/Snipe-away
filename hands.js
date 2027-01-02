@@ -59,14 +59,12 @@ const HANDMESH = {
     for (let i = 0; i < 4; i++) {
       const b = 1 + i * 3, a = h.joints[b], c = h.joints[b + 1];
       const small = i === 3 ? 0.82 : 1;
-      add(0, pad(0.019 * small, 0.0062, 0.022), hard, a[0], surface(a[0], a[2], true) + 0.0012, a[2] + 0.002);      // knuckle dome
-      add(0, pad(0.0085 * small, 0.0026, 0.012), soft, a[0], surface(a[0], a[2], true) + 0.0064, a[2] + 0.002);
+      add(0, pad(0.019 * small, 0.0062, 0.022), hard, a[0], surface(a[0], a[2], true) - 0.0028, a[2] + 0.002);      // knuckle dome, sunk into the glove
       const x = (a[0] + c[0]) / 2, z = (a[2] + c[2]) / 2, slope = Math.atan2(c[1] - a[1], a[2] - c[2]);
       add(b, pad(0.0135 * small, 0.0036, 0.025), soft, x, surface(x, z, true) + 0.0008, z, slope);                  // finger pad
     }
     add(0, pad(0.03, 0.0045, 0.042), soft, 0.022, surface(0.022, 0.026, false) - 0.0004, 0.026);                  // heel of the palm
     add(0, pad(0.028, 0.004, 0.044), soft, -0.02, surface(-0.02, 0.02, false) - 0.0004, 0.02, 0, -0.35);
-    add(0, new THREE.BoxGeometry(0.062, 0.0045, 0.012), hard, 0.002, surface(0, -0.02, true) + 0.0008, -0.024);     // bar behind the knuckles
     // the wrist strap, fitted round the wrist where it is narrowest, with its pull tab and stitching
     let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
     for (let i = 0; i < n; i++) {

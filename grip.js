@@ -156,6 +156,60 @@ const GRIP = {
     return { to: to, h: new THREE.Vector3(cut.half, high / 2, (cut.to - cut.from) / 2), r: Math.min(cut.half, (cut.to - cut.from) / 2) * 0.7 };
   },
 
+  // ---------- magazines ----------
+  // the outline of the magazine itself at height y (its own space): half width, front and back
+  sections: {},
+  section: function (mag, y) {
+    const key = [mag.gun, mag.mesh.scale.y, y.toFixed(3)].join('/');
+    if (this.sections[key]) return this.sections[key];
+    const root = mag.mesh;
+    root.updateWorldMatrix(true, true);
+    const inv = root.matrixWorld.clone().invert(), m = new THREE.Matrix4(), p = new THREE.Vector3();
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    let half = 0, z0 = Infinity, z1 = -Infinity;
+    root.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.name === 'rounds' || o.name === 'count') return;
+      for (let n = o; n && n !== root; n = n.parent) if (!n.visible || n.name === 'rounds' || n === this.hand) return;
+      m.multiplyMatrices(inv, o.matrixWorld);
+      const pos = o.geometry.attributes.position, index = o.geometry.index, count = index ? index.count : pos.count;
+      for (let t = 0; t < count; t += 3) {
+        v.forEach((q, k) => q.fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(m));
+        for (let k = 0; k < 3; k++) {
+          const a = v[k], b = v[(k + 1) % 3];
+          if (a.y > y === b.y > y) continue;
+          p.lerpVectors(a, b, (y - a.y) / (b.y - a.y));
+          half = Math.max(half, Math.abs(p.x)); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
+        }
+      }
+    });
+    return (this.sections[key] = z1 > z0 ? { half: half, from: z0, to: z1 } : null);
+  },
+
+  // where on the magazine the palm goes: on the body, all four fingers on it (metres from its middle)
+  bodyHeight: function (mag) {
+    const h = mag.mesh.userData.size[1] * mag.mesh.scale.y;
+    return Math.min(0.042 - h / 2, h / 2 - 0.055);       // and the thumb below the open top
+  },
+
+  // the hand on the real magazine at height y: palm on its side, turned to follow its slant or curve.
+  // `side` 1 = right hand. Lengths are metres from the magazine's middle.
+  magazine: function (mag, side, y) {
+    const tall = mag.mesh.scale.y, h = mag.mesh.userData.size[1] * tall;
+    const inside = v => THREE.MathUtils.clamp(v, 0.008 - h / 2, h / 2 - 0.012);
+    const at = inside(y), low = inside(at - 0.022), high = inside(at + 0.022);
+    const here = this.section(mag, at / tall), a = this.section(mag, low / tall), b = this.section(mag, high / tall);
+    if (!here || !a || !b) return null;
+    const slope = ((b.from + b.to) - (a.from + a.to)) / 2 / (high - low);     // how far it runs back as it goes up
+    const depth = Math.max(here.to - here.from, 0.02), mid = (here.from + here.to) / 2;
+    const reach = Math.min(depth, 0.075);     // on a very deep one your hand goes towards its front edge, where it can close
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.atan(slope));
+    const position = new THREE.Vector3(side * (here.half + 0.0155), 0, THREE.MathUtils.clamp(0.035 - reach / 2, -0.02, 0.025) - (depth - reach) / 2)
+      .applyQuaternion(tilt).add(new THREE.Vector3(0, y, mid + slope * (y - at)));
+    const quaternion = tilt.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -side * Math.PI / 2)));
+    const to = new THREE.Matrix4().compose(new THREE.Vector3(0, 0, mid - slope * at), tilt, new THREE.Vector3(1, 1, 1)).invert();
+    return { position: position, quaternion: quaternion, shape: { to: to, h: new THREE.Vector3(here.half, h / 2 * Math.hypot(1, slope), depth / 2), r: 0.004 } };
+  },
+
   // the shape of this gun's own pistol grip
   pistolGrip: function (game) {
     const r = RIFLES[game.save.rifle], lean = r.pistol ? r.lean || 0 : 0.2;
