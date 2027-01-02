@@ -1,5 +1,5 @@
 // Working bipods: hinged legs you swing down with your free hand, and feet that really rest on things.
-// Built in on the AWM, TAC-50 and Scout; a bench attachment for the SVD. Methods are called from pose.js,
+// Built in on the AWM, Barrett and M249; a bench attachment for the SVD. Methods are called from pose.js,
 // handling.js, holsters.js and attach.js.
 
 // per gun (same order as RIFLES). All in gun coords: x right, y up, -z forward.
@@ -7,10 +7,9 @@
 //   fold: which way the legs lie when folded (-1 forward along the barrel, 1 back along the forend).
 //   open: how far they swing to lock (radians from folded). grab: part of a folded leg you can take hold of.
 const BIPODS = {
-  0: { hip: [0.023, -0.028, -0.424], len: 0.255, fold: -1, open: 1.4, grab: [0.45, 1] },       // AWM
-  1: { hip: [0.021, -0.024, -0.4], len: 0.235, fold: -1, open: 1.4, grab: [0.45, 1], part: true },  // SVD, clamp-on
-  2: { hip: [0.027, -0.036, -0.464], len: 0.285, fold: -1, open: 1.4, grab: [0.45, 1] },       // TAC-50
-  3: { hip: [0.022, -0.006, -0.385], len: 0.21, fold: 1, open: 1.74, grab: [0, 0.22] },         // Scout, in the forend
+  0: { hip: [0.022, -0.018, -0.39], len: 0.255, fold: -1, open: 1.4, grab: [0.45, 1] },      // AWM
+  1: { hip: [0.022, 0.0, -0.41], len: 0.235, fold: -1, open: 1.4, grab: [0.45, 1], part: true },  // SVD, clamp-on
+  2: { hip: [0.03, -0.022, -0.495], len: 0.145, fold: -1, open: 1.4, grab: [0.45, 1] },      // Barrett, its own mount
   8: { hip: [0.029, -0.018, -0.365], len: 0.21, fold: 1, open: 1.7, grab: [0.3, 1] }         // M249
 };
 const FOOT = 0.009;            // radius of a rubber foot
@@ -43,7 +42,7 @@ const BIPOD = {
     };
     const yoke = new THREE.Mesh(LOOK.chamfer(b.hip[0] * 2 - 0.004, 0.017, 0.044, 0.003), M.black);
     yoke.position.set(0, b.hip[1] + 0.006, b.hip[2]);
-    if (b.fold < 0) g.add(yoke);                    // the Scout's hinges are inside its forend
+    if (b.fold < 0) g.add(yoke);                    // hinges that fold forward sit inside the forend
     [-1, 1].forEach(side => {
       const leg = new THREE.Group();
       leg.position.copy(BIPOD.hip(b, side));

@@ -33,11 +33,21 @@ const HANDLING = {
     listen(this.leftEl, 'off');
     listen(this.rightEl, 'main');
 
-    // what you see inside the ejection port while the action is open
-    const dark = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#050505' }));
-    dark.visible = false;
-    document.getElementById('viz').object3D.add(dark);
-    this.chamberHole = dark;
+    // the open ejection port: lit steel with the bolt face behind and the chamber mouth ahead, so nothing hides the round.
+    // built 1 high and 1 long (x is the thickness), then sized to the cartridge
+    const port = new THREE.Group();
+    const part = (color, w, h, l, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshStandardMaterial({ color: color, roughness: 0.45, metalness: 0.15, emissive: color, emissiveIntensity: 0.18 }));
+      m.position.set(0, y, z);
+      port.add(m);
+    };
+    part('#80868e', 0.0008, 1, 1, 0, 0);                                                   // inside of the receiver
+    [-1, 1].forEach(k => { part('#b4bac1', 0.0016, 0.08, 1.08, k * 0.54, 0); part('#b4bac1', 0.0016, 1.16, 0.04, 0, k * 0.52); });
+    part('#d0d4d9', 0.0022, 0.74, 0.1, 0, 0.44);                                           // bolt face
+    part('#5a6068', 0.0022, 0.74, 0.06, 0, -0.46);                                         // chamber mouth
+    port.visible = false;
+    document.getElementById('viz').object3D.add(port);
+    this.chamberHole = port;
   },
 
   // ---------- magazines ----------
@@ -508,9 +518,11 @@ const HANDLING = {
     this.round.visible = open && this.chambered && this.gunOut;
     if (open) {
       this.chamberHole.position.fromArray(r.chamber);
-      this.chamberHole.scale.set(r.openTop ? radius * 2.4 : 0.001, r.openTop ? 0.001 : radius * 2.5, len * 1.1);
+      this.chamberHole.position[r.openTop ? 'y' : 'x'] += 0.0006;
+      this.chamberHole.rotation.z = r.openTop ? Math.PI / 2 : 0;
+      this.chamberHole.scale.set(1, radius * 2.5, len * 1.15);
       this.round.position.fromArray(r.chamber);
-      this.round.position[r.openTop ? 'y' : 'x'] += radius * 0.45;     // you look into the Luger from above
+      this.round.position[r.openTop ? 'y' : 'x'] += radius * 0.7;      // you look into the Luger from above
     }
 
     // the gun moves a little with your pull, and jolts when the action closes

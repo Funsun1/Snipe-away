@@ -20,8 +20,8 @@ const PARTS = [
   { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
   { id: 'mag200', slot: 'mag', name: '200 round box', rounds: 200, stretch: 1.3, only: 8 },
   { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
-  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: [7, 9] },
-  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: [7, 9] },
+  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: [7, 3] },
+  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: [7, 3] },
   { id: 'thermal', slot: 'optic', name: 'Thermal sight' },
   { id: 'thermal2', slot: 'optic', name: 'Box thermal' },
   { id: 'longbar', slot: 'barrel', name: 'Long barrel', speed: 1.1, kick: 0.95 },
@@ -36,18 +36,17 @@ const partOf = id => PARTS.find(p => p.id === id);
 
 // measured on each model so parts sit flush, same order as RIFLES (the pistols take less, see PISTOL_OPTIC)
 const RIFLE_MOUNTS = [
-  { grip: [0, -0.0232, -0.37], side: [0.036, 0.012, -0.41], stock: [0, 0.0655, 0.185], optic: [0, 0.0593, -0.07] },
-  { grip: [0, -0.0125, -0.37], side: [0.034, 0.008, -0.4], stock: [0, 0.054, 0.155], optic: [0, 0.058, -0.045] },
-  { grip: [0, -0.0336, -0.38], side: [0.043, 0.006, -0.43], stock: [0, 0.063, 0.177], optic: [0, 0.0623, -0.07] },
-  { grip: [0, -0.0115, -0.32], side: [0.0335, 0.012, -0.34], stock: [0, 0.0585, 0.165], optic: [0, 0.0588, -0.07] },
+  { grip: [0, -0.016, -0.37], side: [0.027, 0.008, -0.39], stock: [0, 0.042, 0.2], optic: [0, 0.058, -0.09] },          // AWM
+  { grip: [0, 0.0, -0.37], side: [0.027, 0.028, -0.4], stock: [0, 0.044, 0.15], optic: [0, 0.056, -0.06] },             // SVD
+  { grip: [0, 0.0, -0.42], side: [0.04, 0.038, -0.52], stock: [0, 0.07, 0.17], optic: [0, 0.092, -0.12] },              // Barrett
+  { grip: [0, 0.008, -0.34], side: [0.027, 0.034, -0.39], optic: [0, 0.083, -0.11], buttstock: [0, 0.028, 0.29] },       // MCX Spear
   null, null, null,
-  { grip: [0, 0.0084, -0.34], side: [0.037, 0.036, -0.4], stock: [0, 0.0565, 0.2], optic: [0, 0.0653, -0.05],
-    mag: [0, -0.09, -0.125], buttstock: [0, 0.035, 0.185] },
-  { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] },                             // M249
-  { grip: [0, 0.008, -0.34], side: [0.027, 0.034, -0.39], optic: [0, 0.083, -0.11], buttstock: [0, 0.028, 0.29] }   // MCX Spear
+  { grip: [0, 0.007, -0.28], side: [0.031, 0.036, -0.31], stock: [0, 0.055, 0.2], optic: [0, 0.064, -0.08],
+    mag: [0, -0.09, -0.134], buttstock: [0, 0.035, 0.2] },                                                              // M4A1
+  { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] }                                      // M249
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
-const PISTOL_OPTIC = [[0, 0.0545, 0.012], [0, 0.0512, -0.036], [0, 0.0525, -0.105]];   // Glock slide, Luger receiver, Eagle's barrel rail
+const PISTOL_OPTIC = [[0, 0.056, 0.012], [0, 0.055, -0.03], [0, 0.052, -0.11]];   // Glock slide, Luger receiver, Eagle's barrel rail
 
 const ATTACH = {
   mats: null,

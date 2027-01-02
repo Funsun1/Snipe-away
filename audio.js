@@ -7,14 +7,13 @@ const GUN_CLIPS = {
   '0shot': [0.0, 2.8], '0quiet': [16.45, 0.7575], '0in': [21.6742, 0.513], '0out': [22.2372, 0.463], '0up': [22.7503, 0.263], '0back': [23.0633, 0.413], '0home': [23.5263, 0.7], '0dry': [24.2763, 0.313],
   '1shot': [2.85, 2.1], '1quiet': [17.2575, 0.6062], '1in': [24.6394, 0.512], '1out': [25.2014, 0.462], '1back': [25.7134, 0.362], '1home': [26.1254, 0.412], '1dry': [26.5874, 0.312],
   '2shot': [5.0, 3.3], '2quiet': [17.9136, 1.01], '2in': [26.9495, 0.6682], '2out': [27.6676, 0.6182], '2up': [28.3358, 0.3662], '2back': [28.752, 0.5662], '2home': [29.3682, 0.95], '2dry': [30.3682, 0.4154],
-  '3shot': [8.35, 1.7], '3quiet': [18.9736, 0.5052], '3in': [30.8335, 0.4607], '3out': [31.3442, 0.4609], '3up': [31.8551, 0.2609], '3back': [32.1661, 0.3609], '3home': [32.577, 0.6], '3dry': [33.227, 0.3109],
-  '4shot': [10.1, 0.95], '4quiet': [19.5288, 0.456], '4in': [33.5879, 0.462], '4out': [34.0999, 0.412], '4back': [34.5619, 0.362], '4home': [34.9739, 0.362], '4dry': [35.3859, 0.262],
+    '4shot': [10.1, 0.95], '4quiet': [19.5288, 0.456], '4in': [33.5879, 0.462], '4out': [34.0999, 0.412], '4back': [34.5619, 0.362], '4home': [34.9739, 0.362], '4dry': [35.3859, 0.262],
   '5shot': [11.1, 0.95], '5quiet': [20.0348, 0.4554], '5in': [35.698, 0.4626], '5out': [36.2106, 0.4126], '5back': [36.6732, 0.4113], '5home': [37.1345, 0.4109], '5dry': [37.5954, 0.312],
   '6shot': [12.1, 1.7], '6quiet': [20.5403, 0.6086], '6in': [37.9575, 0.514], '6out': [38.5214, 0.4639], '6back': [39.0354, 0.4646], '6home': [39.55, 0.465], '6dry': [40.065, 0.3136],
   '7shot': [13.85, 1.25], '7shotb': [15.15, 1.25], '7quiet': [21.1988, 0.4254], '7in': [40.4286, 0.562], '7out': [41.0407, 0.462], '7back': [41.5527, 0.412], '7home': [42.0147, 0.412], '7dry': [42.4767, 0.312]
 };
 // Your own recordings (packs.ogg, built by make_packs.py from Sounds/): several takes of each shot.
-// Anything a gun has no recording for (AWM, TAC-50, Scout, the Luger's bang, suppressed shots) comes from guns.ogg.
+// Anything a gun has no recording for (AWM, Barrett, the Luger's bang, suppressed shots) comes from guns.ogg.
 const PACK_CLIPS = {
   '1shot': [[0.0, 1.2], [1.25, 1.15], [2.45, 1.2966], [3.7966, 1.7353]],
   '1dry': [[5.5819, 0.38]],
@@ -52,23 +51,22 @@ const MIXER = [['mine', 'My gun'], ['others', 'Other guns'], ['mech', 'Gun parts
   ['flyby', 'Bullet flybys'], ['ambience', 'Outdoors'], ['echo', 'Echo / rooms'], ['ui', 'Clicks / gear']];
 
 // how loud each gun is, unsuppressed and suppressed
-const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.75, 0.3], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4], [0.85, 0.36]];
+const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.85, 0.36], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4]];
 
 // extra low end for each gun: [below this pitch (Hz), boost (dB)]
-const GUN_BODY = [[150, 8], [180, 6], [120, 10], [200, 5], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9], [180, 7]];
+const GUN_BODY = [[150, 8], [180, 6], [120, 10], [180, 7], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9]];
 
 // stand-ins if the recordings have not loaded. per gun, same order as RIFLES: boom pitch (Hz), crack level, body length (s), echo length (s), loudness
 const SHOT_VOICES = [
   { pitch: 58, crack: 1.0, body: 0.42, echo: 2.2, gain: 1.0 },    // AWM: hard crack, deep boom, long roll
   { pitch: 80, crack: 0.9, body: 0.28, echo: 1.5, gain: 0.85 },   // SVD
   { pitch: 40, crack: 1.0, body: 0.65, echo: 2.8, gain: 1.15 },   // Heavy
-  { pitch: 95, crack: 0.8, body: 0.24, echo: 1.2, gain: 0.75 },   // Scout
+  { pitch: 72, crack: 1.0, body: 0.26, echo: 1.5, gain: 0.9 },     // MCX Spear
   { pitch: 150, crack: 0.9, body: 0.13, echo: 0.6, gain: 0.6 },   // Glock
   { pitch: 130, crack: 0.8, body: 0.15, echo: 0.7, gain: 0.62 },  // Luger
   { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 },     // Desert Eagle
   { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 },  // M4A1
-  { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 },  // M249
-  { pitch: 72, crack: 1.0, body: 0.26, echo: 1.5, gain: 0.9 }     // MCX Spear
+  { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 }  // M249
 ];
 
 const EXTRA_CLIPS = {
@@ -79,13 +77,13 @@ const EXTRA_CLIPS = {
   '8back': [[6.2238, 0.4798]],
   '8home': [[6.7537, 0.8261]],
   '8dry': [[7.6297, 0.3461]],
-  '9shot': [[8.0259, 1.5244], [9.6002, 1.5715], [11.2218, 1.4728]],
-  '9quiet': [[12.7446, 0.6315]],
-  '9out': [[13.4261, 0.4125]],
-  '9in': [[13.8886, 0.6844]],
-  '9back': [[14.623, 0.4905]],
-  '9home': [[15.1635, 0.479]],
-  '9dry': [[15.6925, 0.3805]]
+  '3shot': [[8.0259, 1.5244], [9.6002, 1.5715], [11.2218, 1.4728]],
+  '3quiet': [[12.7446, 0.6315]],
+  '3out': [[13.4261, 0.4125]],
+  '3in': [[13.8886, 0.6844]],
+  '3back': [[14.623, 0.4905]],
+  '3home': [[15.1635, 0.479]],
+  '3dry': [[15.6925, 0.3805]]
 };
 
 const SFX = {
@@ -96,7 +94,7 @@ const SFX = {
   // fetched as soon as the page opens, unpacked once sound is allowed to start
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   packs: null,
-  fetchExtra: fetch('extra.ogg?v=33').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  fetchExtra: fetch('extra.ogg?v=34').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   bus: {},
   takes: {},             // which take of each sound played last

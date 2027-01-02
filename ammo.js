@@ -12,7 +12,7 @@ const SHELLS = {
   '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 },
   '68':    { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.5], neck: [43.5, 7.9], mouth: 7.9, caseLen: 51, oal: 71, bullet: 7.04 }
 };
-const SHELL_OF = ['338', '762R', '50BMG', '308', '9x19', '9x19', '50AE', '556', '556', '68'];
+const SHELL_OF = ['338', '762R', '50BMG', '68', '9x19', '9x19', '50AE', '556', '556'];
 // cartridge length and radius per gun (metres), same order as RIFLES
 const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
 
@@ -20,17 +20,16 @@ const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].ba
 // opening, under the feed lips; the others are stacked below it inside the solid body, where the walls hide them.
 // rim: lowest point of the opening; drop: how much higher its other end is; line: where round centres run, top first.
 const STACKS = [
-  { rim: -0.014, drop: 0, line: [[0.152, -0.023], [0.152, -0.056]], double: true, inner: 0.0138, fit: 0.97 },           // AWM
-  { rim: -0.006, drop: 0, line: [[0.146, -0.0142], [0.153, -0.071]], double: true, inner: 0.0125, fit: 1 },             // SVD
-  { rim: -0.018, drop: 0, line: [[0.185, -0.030], [0.185, -0.078]], double: true, inner: 0.0188, fit: 0.97 },           // TAC-50
-  { rim: -0.012, drop: 0, line: [[0.143, -0.020], [0.143, -0.043]], double: true, inner: 0.013, fit: 1 },               // Scout
+  { rim: -0.011, drop: 0, line: [[0.111, -0.023], [0.111, -0.058]], double: true, inner: 0.0138, fit: 0.97 },           // AWM
+  { rim: 0.012, drop: 0, line: [[0.149, 0.004], [0.156, -0.07]], double: true, inner: 0.0125, fit: 1 },                  // SVD
+  { rim: 0.008, drop: 0, line: [[0.156, -0.004], [0.156, -0.075]], double: true, inner: 0.0165, fit: 0.97 },             // Barrett
+  { rim: 0.024, drop: 0, line: [[0.132, 0.015], [0.134, -0.095]], double: true, inner: 0.0095, fit: 0.95 },                  // MCX Spear
   { rim: 0.0125, drop: 0.003, line: [[-0.006, 0.008], [-0.0333, -0.054]], double: true, inner: 0.0098, fit: 1 },        // Glock
-  { rim: 0.0246, drop: 0.006, line: [[-0.0062, 0.019], [-0.0517, -0.072]], double: false, inner: 0.006, fit: 0.94 },    // Luger
+  { rim: 0.0246, drop: 0.006, line: [[0.0048, 0.019], [-0.0407, -0.072]], double: false, inner: 0.006, fit: 0.94 },    // Luger
   { rim: 0.0119, drop: 0.0025, line: [[-0.0122, 0.004], [-0.0176, -0.077]], double: false, inner: 0.0092, fit: 0.88 },  // Desert Eagle
-  { rim: 0.0152, drop: 0, line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103, fit: 1 },  // M4A1
+  { rim: 0.012, drop: 0, line: [[0.128, 0.005], [0.127, -0.035], [0.132, -0.085], [0.14, -0.125]], double: true, inner: 0.009, fit: 1 },  // M4A1
   // M249: the box is closed, so what you see is the belt: from the feed tray down the left side into the box [x, y, z]
-  { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] },
-  { rim: 0.024, drop: 0, line: [[0.132, 0.015], [0.134, -0.095]], double: true, inner: 0.0095, fit: 0.95 }                   // MCX Spear
+  { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] }
 ];
 
 const ROUNDS = {

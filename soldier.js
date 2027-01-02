@@ -828,7 +828,7 @@ function sleevePiece(material, fore, seed) {
 // ---------- your own body ----------
 const NECK = 1.55;
 
-// one magazine (or, for the Scout and friends, whatever the gun model calls "magazine")
+// one magazine (or whatever the gun model calls "magazine")
 function magazineOf(game, i) {
   const model = game.models[i] && game.models[i].getObject3D('mesh');
   const node = model && model.getObjectByName('magazine');

@@ -9,14 +9,13 @@ const CASING_LIFE = 6;      // seconds before a casing disappears
 const WEAPON_FX = [
   { flash: 1.0, smoke: 5,  heat: 0.16, cool: 0.05, casing: 1.55, cycle: [0.3, 0] },   // Bolt Action (AWM)
   { flash: 0.8, smoke: 4,  heat: 0.11, cool: 0.06, casing: 1.28, cycle: [0.11, 0.055] },  // Semi Auto (SVD)
-  { flash: 1.7, smoke: 10, heat: 0.28, cool: 0.04, casing: 2.3, cycle: [0.3, 0] },   // Heavy (.50)
-  { flash: 0.7, smoke: 3,  heat: 0.10, cool: 0.07, casing: 1.18, cycle: [0.3, 0] },   // Scout
+  { flash: 1.7, smoke: 10, heat: 0.28, cool: 0.04, casing: 2.3, cycle: [0.12, 0.05] },   // Barrett M82, semi-auto
+  { flash: 0.9, smoke: 3, heat: 0.05, cool: 0.07, casing: 1.15, cycle: [0.072, 0.055] },   // MCX Spear
   { flash: 0.45, smoke: 2, heat: 0.06, cool: 0.08, casing: 0.5, cycle: [0.075, 0.042] },   // Glock
   { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5, cycle: [0.09, 0.036] },   // Luger
   { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.7, cycle: [0.11, 0.042] },   // Desert Eagle
   { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.95, cycle: [0.062, 0.055] },  // M4A1
-  { flash: 0.95, smoke: 3, heat: 0.04, cool: 0.05, casing: 0.95, cycle: [0.072, 0.06] },  // M249
-  { flash: 0.9, smoke: 3, heat: 0.05, cool: 0.07, casing: 1.15, cycle: [0.072, 0.055] }   // MCX Spear
+  { flash: 0.95, smoke: 3, heat: 0.04, cool: 0.05, casing: 0.95, cycle: [0.072, 0.06] }  // M249
 ];
 
 function softTexture(inner, outer) {
@@ -205,7 +204,7 @@ WeaponFX.prototype.moveAction = function (m, slide) {
   m.bolt.position.x = rest.x - slide;
   if (m.handle) m.handle.position.x = m.handle.userData.rest.x - this.hand;
   if (m.linkA) {                                  // Luger: the two links fold upward at the knee
-    const a = m.linkA.userData.rest, b = m.linkB.userData.rest, k = this.knee || (this.knee = { x: -0.0444, y: 0.0462 });
+    const a = m.linkA.userData.rest, b = m.linkB.userData.rest, k = this.knee || (this.knee = { x: -0.033, y: 0.053 });
     const la = Math.hypot(k.x - a.x, k.y - a.y), lb = Math.hypot(k.x - b.x, k.y - b.y);
     const x = a.x - slide, d = Math.hypot(x - b.x, a.y - b.y), along = (la * la - lb * lb + d * d) / (2 * d);
     const up = Math.sqrt(Math.max(0, la * la - along * along)), ux = (b.x - x) / d, uy = (b.y - a.y) / d;

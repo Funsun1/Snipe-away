@@ -86,7 +86,7 @@ function gearPack(s, v) {
   s.cloth = 0;
 }
 
-const WEIGHT = [6.5, 4.3, 13, 3, 0.67, 0.87, 2.0, 3.4, 7.7, 4.17];      // kg, same order as RIFLES
+const WEIGHT = [6.5, 4.3, 13, 4.17, 0.67, 0.87, 2.0, 3.4, 7.7];      // kg, same order as RIFLES
 const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, reflex: 0.05, suppressor: 0.5, brake: 0.12, comp: 0.2, laser: 0.1, glaser: 0.1,
   light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, mag200: 2.9, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
 
