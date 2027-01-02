@@ -4,12 +4,12 @@ const HELI = (() => {
   const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 38, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
   // helicopter space: you stand in the open door on the inner side, facing out (+x)
   const EYE = [1.1, 2.05, 0.4], PIVOT = [1.72, 1.6, 0.4];
-  const DROP = EYE[1] - PIVOT[1];           // the handles sit this far below your eyes: about mid-chest
+  // your eyes start at EYE whatever your height (the platform goes under your feet), so the handles are always mid-chest
   const HANDLE = 0.086, BACK = 0.31;        // the M2 spade grips: half their spacing, and how far behind the gun's pivot they sit
   const SIGHT = [0, 0.19, 0.1];             // the EOTech on its riser, clear over the top of the gun
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const models = {}, waiting = {}, smoke = [];
-  let pintle, flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
+  let stature = 1.6, heights = [], flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
   const on = { off: null, main: null };      // which handle each hand has hold of
   const was = { off: false, main: false };
   let state = null, called = 0, trigWas = false, press = false, nextShot = 0, spin = 0, puff = 0, noteLeft = 0;
@@ -92,6 +92,8 @@ const HELI = (() => {
     return { p: p, yaw: Math.atan2(v.x, v.z) };
   };
 
+  const fade = game => { if (game.veil) Object.assign(game.veil, { level: 1, goal: 0, speed: 2.4 }); };
+
   const board = game => {
     if (game.gunOut) game.stow();
     if (game.gunOut) return;
@@ -100,13 +102,15 @@ const HELI = (() => {
     const head = game.el.camera.getWorldPosition(V());
     state.back = { x: head.x, z: head.z };
     HELI.aboard = true;
-    state.yaw = null;
+    state.fix = null;
+    fade(game);
     game.stance = 0; game.drop = 0;
     SFX.touch(game, 300);
   };
   const leave = (game, alive) => {
     if (!HELI.aboard) return;
     HELI.aboard = false;
+    fade(game);
     ['off', 'main'].forEach(h => drop(game, h));
     deck.visible = false;
     if (alive && state && state.back) game.teleport(state.back.x, WOODS.height(state.back.x, state.back.z), state.back.z);
@@ -261,14 +265,12 @@ const HELI = (() => {
         m.position.copy(from).addScaledVector(along, 0.5);
         m.quaternion.setFromUnitVectors(V().set(0, 1, 0), along.normalize());
         into.add(m);
-        return m;
       };
       const riser = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.06), steel);
       riser.position.set(0, SIGHT[1] - 0.08, SIGHT[2]);
       gun.add(grips, riser, sight);
       // the pintle: a post up from the cabin floor to the pivot
-      pintle = bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
-      pintle.userData.length = pintle.geometry.parameters.height;
+      bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
       // your platform in the door, with a waist rail behind you and uprights holding it
       deck = new THREE.Group();
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.05, 0.9), steel);
@@ -317,6 +319,14 @@ const HELI = (() => {
     tick: function (game, delta) {
       if (!heli) return;
       const dt = Math.min(delta, 50) / 1000;
+      // your standing height: the highest your headset has been lately, so crouching to fire the flare does not count
+      if (!HELI.aboard) {
+        const now = performance.now(), tall = game.el.camera.el.object3D.position.y;
+        heights = heights.filter(x => now - x[0] < 8000);
+        if (!heights.length || now - heights[heights.length - 1][0] > 250) heights.push([now, tall]);
+        else heights[heights.length - 1][1] = Math.max(heights[heights.length - 1][1], tall);
+        stature = THREE.MathUtils.clamp(Math.max(...heights.map(x => x[1])), 0.9, 2.1);
+      }
       const held = holder(game);
       beltGun.visible = PACKS.kit(game) === 'heli' && !held && !game.out;
       const trig = held ? game.analog[held].trigger > 0.6 : false;
@@ -375,26 +385,20 @@ const HELI = (() => {
       const station = state.t >= IN && state.t < IN + ORBIT;
       if (HELI.aboard && (state.t >= IN + ORBIT || game.me.alive === false || game.spectating)) leave(game, game.me.alive !== false && !game.spectating);
 
-      if (HELI.aboard) {                  // you ride with it: your eyes stay at the door, and you turn as it turns
-        if (state.yaw !== null) game.swing(Math.atan2(Math.sin(at.yaw - state.yaw), Math.cos(at.yaw - state.yaw)));
-        else game.swing(at.yaw - Math.PI / 2 - Math.atan2(-ahead.x, -ahead.z));     // face out of the door
-        state.yaw = at.yaw;
-        // your head stays at the gun's height whatever yours is, and the platform goes under your feet
-        // move stick up or down raises or lowers you and the gun together, and it is remembered
-        if (Math.abs(game.stick.y) > 0.5 && !game.menuOpen) {
-          game.save.gunnerHeight = THREE.MathUtils.clamp((game.save.gunnerHeight || 0) - Math.sign(game.stick.y) * 0.3 * dt, -0.35, 0.35);
-          state.moved = true;
-        } else if (state.moved) { state.moved = false; game.store(); }
-        const high = EYE[1] + (game.save.gunnerHeight || 0);
-        mount.position.y = high - DROP;
-        const foot = V().set(1.45, 1.05, 0.4), along = V().set(PIVOT[0], mount.position.y - 0.09, PIVOT[2]).sub(foot);
-        pintle.scale.y = along.length() / pintle.userData.length;
-        pintle.position.copy(foot).addScaledVector(along, 0.5);
-        pintle.quaternion.setFromUnitVectors(V().set(0, 1, 0), along.normalize());
-        const tall = cam.el.object3D.position.y, seat = heli.localToWorld(V().set(EYE[0], high, EYE[2])), off = game.headOffset(), rig = game.rig.object3D.position;
-        rig.set(seat.x - off.x, seat.y - tall, seat.z - off.z);
-        deck.position.y = THREE.MathUtils.clamp(high - tall, 0.3, 1.06);
-        deck.visible = true;
+      if (HELI.aboard) {                  // you ride with it: it carries you, and turns you as it turns
+        // Line you up with the gunner's anchor once, when you get on. After that only the helicopter moves you, so
+        // ducking, leaning and stepping are your own real movements and your hands stay where your controllers are
+        const rig = game.rig.object3D;
+        if (!state.fix) {
+          game.swing(at.yaw - Math.PI / 2 - Math.atan2(-ahead.x, -ahead.z));        // facing out of the door
+          const anchor = heli.localToWorld(V().set(EYE[0], EYE[1] - stature, EYE[2])), off = game.headOffset();
+          rig.position.set(anchor.x - off.x, anchor.y, anchor.z - off.z);
+          state.fix = { p: heli.worldToLocal(rig.position.clone()), yaw: rig.rotation.y - at.yaw };
+          deck.position.y = Math.min(EYE[1] - stature, 1.06);
+          deck.visible = true;
+        }
+        rig.position.copy(heli.localToWorld(state.fix.p.clone()));
+        rig.rotation.y = at.yaw + state.fix.yaw;
         game.floorY = rig.y;
         doorGun(game, dt);
       }
@@ -405,7 +409,7 @@ const HELI = (() => {
       const text = HELI.aboard ? 'LEAVE GUN' : 'BACK TO GUN  ' + Math.ceil(IN + ORBIT - state.t) + 's';
       if (button.shown !== text) { button.shown = text; button.setAttribute('value', text); }
       if (HELI.aboard) {
-        const back = heli.localToWorld(V().set(EYE[0] + 0.15, mount.position.y - 0.15, EYE[2] - 0.6));
+        const back = heli.localToWorld(V().set(EYE[0] + 0.15, PIVOT[1] - 0.15, EYE[2] - 0.6));
         button.mesh.position.copy(back);
       } else button.mesh.position.copy(eye).addScaledVector(ahead, 0.55).y -= 0.42;
       button.mesh.lookAt(eye);
