@@ -33,6 +33,15 @@ const EXTRAS = {
   tick: function (game) {
     // only draw the new rooms and wall guns while you are in the bunker
     game.wing.visible = game.inLobby;
+    // the see-through glows, light pools and screen glare are painted over the walls a second and third time: too dear down here
+    if (game.inLobby && !game.noGlow && game.frames > 30) {
+      game.noGlow = true;
+      [game.wing, game.bunkerDecor].forEach(g => g && g.traverse(o => {
+        const m = o.material;
+        if (o.isMesh && m && m.transparent && m.blending === THREE.AdditiveBlending) o.visible = false;
+        else if (o.isMesh && m && m.transparent && m.map && Object.values(DECOR.cache).includes(m.map)) o.visible = false;
+      }));
+    }
     const fog = game.el.object3D.fog;
     if (fog) {
       if (game.inLobby && fog.near !== 400) { game.fogWas = [fog.near, fog.far]; fog.near = 400; fog.far = 900; }

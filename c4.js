@@ -585,7 +585,7 @@ const C4 = (() => {
 
       // the one on your belt is a low-detail copy, since it is always there
       [['C4.glb', model], ['C4_belt.glb', beltModel]].forEach(([file, into]) => {
-        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=39)', visible: 'false' });
+        const loader = make(game.el, 'entity', { 'gltf-model': 'url(' + file + '?v=40)', visible: 'false' });
         loader.addEventListener('model-loaded', e => {
           const loaded = e.detail.model;
           loaded.removeFromParent();
