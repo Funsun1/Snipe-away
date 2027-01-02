@@ -856,7 +856,20 @@ const WOODS = (() => {
   };
 
   let boxes3 = null;
+  // the black hole takes these walls and trunks away; the function it returns puts them back
+  const consume = (at, radius) => {
+    const gone = new Set(boxes.filter(b => {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, tall = b.y1 - b.y0, y = tall > 4 ? b.y0 : b.y0 + tall / 2;
+      return Math.hypot(x - at.x, y - at.y, z - at.z) <= radius && Math.max(b.x1 - b.x0, b.z1 - b.z0) <= 13 && Math.abs(x) < EDGE - 1.5 && Math.abs(z) < EDGE - 1.5;
+    }));
+    const all = boxes, lists = new Map(grid);
+    boxes = all.filter(b => !gone.has(b));
+    lists.forEach((list, k) => grid.set(k, list.filter(b => !gone.has(b))));
+    boxes3 = null;
+    return () => { boxes = all; lists.forEach((list, k) => grid.set(k, list)); boxes3 = null; };
+  };
   return {
+    consume, root: () => world,
     EDGE, SPAWNS, LAKE, height, blocked, ray, sees, path,
     ready: () => !!world,
     ensure: game => { if (!world) build(game); },

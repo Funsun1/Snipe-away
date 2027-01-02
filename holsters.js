@@ -80,7 +80,7 @@ const HOLSTERS = {
     [this.analog, this.finger, this.grips, this.held, this.pulled, this.trails].forEach(o => { if (o) flip(o); });
     ['off', 'main'].forEach(hand => {
       const el = NADE.hands(this)[hand].object3D;
-      if (this.held[hand]) { el.add(this.held[hand].mesh); this.held[hand].mesh.rotation.y = hand === 'main' ? Math.PI : 0; }
+      if (this.held[hand]) { el.add(this.held[hand].mesh); if (this.held[hand].type === 'c4') C4.pose(this.held[hand].mesh, hand); else this.held[hand].mesh.rotation.y = hand === 'main' ? Math.PI : 0; }
       if (this.pulled[hand]) el.add(this.pulled[hand].pin);
     });
     const me = this.body;
@@ -364,6 +364,7 @@ const HOLSTERS = {
     const add = (reach, go) => { if (reach < 1) list.push({ reach: reach, go: go }); };
     const other = this.held[NADE.other(hand)], me = this.body;
     if (other) add(far(other.mesh.getWorldPosition(new THREE.Vector3()), 0.14), () => NADE.swap(this, hand));
+    C4.grab(this, hand, add, far);
     me.nades.forEach(n => { if (this.out) return; if (!this.inArena || this.stock[n.type] > 0) add(far(n.group.getWorldPosition(new THREE.Vector3()), 0.12), () => NADE.take(this, hand, n.type)); });
     if (!this.out && !me.held) {
       me.chest.forEach((c, k) => { if (me.filled[k]) add(far(c.group.getWorldPosition(new THREE.Vector3()), 0.1), () => FPBODY.grabStim(this, hand, k)); });

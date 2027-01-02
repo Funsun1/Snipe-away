@@ -62,6 +62,7 @@ const FFA = {
 
   exitWoods: function () {
     if (!this.woods) return;
+    C4.reset(this);
     this.ffaShowSelf(true);
     this.spectating = false;
     this.out = null;

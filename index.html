@@ -32,37 +32,38 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=34"></script>
-<script src="weapon-fx.js?v=34"></script>
-<script src="ammo.js?v=34"></script>
-<script src="grenade.js?v=34"></script>
-<script src="optics.js?v=34"></script>
-<script src="thermal.js?v=34"></script>
-<script src="attach.js?v=34"></script>
-<script src="settings.js?v=34"></script>
-<script src="grip.js?v=34"></script>
-<script src="handling.js?v=34"></script>
-<script src="bipod.js?v=34"></script>
-<script src="pose.js?v=34"></script>
-<script src="holsters.js?v=34"></script>
-<script src="match.js?v=34"></script>
-<script src="extras.js?v=34"></script>
-<script src="bunker.js?v=34"></script>
-<script src="rooms.js?v=34"></script>
-<script src="range.js?v=34"></script>
-<script src="pointer.js?v=34"></script>
-<script src="hands.js?v=34"></script>
-<script src="soldier.js?v=34"></script>
-<script src="screens.js?v=34"></script>
-<script src="decor.js?v=34"></script>
-<script src="interiors.js?v=34"></script>
-<script src="woodland.js?v=34"></script>
-<script src="ffa.js?v=34"></script>
-<script src="version.js?v=34"></script>
-<script src="rig.js?v=34"></script>
-<script src="killcam.js?v=34"></script>
-<script src="ragdoll.js?v=34"></script>
-<script src="bots.js?v=34"></script>
+<script src="audio.js?v=35"></script>
+<script src="weapon-fx.js?v=35"></script>
+<script src="ammo.js?v=35"></script>
+<script src="grenade.js?v=35"></script>
+<script src="c4.js?v=35"></script>
+<script src="optics.js?v=35"></script>
+<script src="thermal.js?v=35"></script>
+<script src="attach.js?v=35"></script>
+<script src="settings.js?v=35"></script>
+<script src="grip.js?v=35"></script>
+<script src="handling.js?v=35"></script>
+<script src="bipod.js?v=35"></script>
+<script src="pose.js?v=35"></script>
+<script src="holsters.js?v=35"></script>
+<script src="match.js?v=35"></script>
+<script src="extras.js?v=35"></script>
+<script src="bunker.js?v=35"></script>
+<script src="rooms.js?v=35"></script>
+<script src="range.js?v=35"></script>
+<script src="pointer.js?v=35"></script>
+<script src="hands.js?v=35"></script>
+<script src="soldier.js?v=35"></script>
+<script src="screens.js?v=35"></script>
+<script src="decor.js?v=35"></script>
+<script src="interiors.js?v=35"></script>
+<script src="woodland.js?v=35"></script>
+<script src="ffa.js?v=35"></script>
+<script src="version.js?v=35"></script>
+<script src="rig.js?v=35"></script>
+<script src="killcam.js?v=35"></script>
+<script src="ragdoll.js?v=35"></script>
+<script src="bots.js?v=35"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -125,7 +126,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=34)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=35)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -703,7 +704,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     on(this.rightEl, 'triggerdown', () => this.mainDown());
     on(this.leftEl, 'ybuttondown bbuttondown', () => this.toggleMenu());
     on(this.leftEl, 'xbuttondown abuttondown', () => NADE.take(this, 'off', 'frag'));
-    on(this.leftEl, 'xbuttonup abuttonup', () => NADE.release(this, 'off'));
+    on(this.leftEl, 'xbuttonup abuttonup', () => { if (!this.held.off || this.held.off.type !== 'c4') NADE.release(this, 'off'); });
     on(this.rightEl, 'bbuttondown ybuttondown', () => this.eject());
     on(this.rightEl, 'abuttondown xbuttondown', () => {
       if (!this.inLobby || !this.gunOut) return;
@@ -719,6 +720,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     FPBODY.setup(this);
     DECOR.setup(this);
     NADE.setup(this);
+    C4.setup(this);
     ATTACH.setup(this);
     this.handlingSetup();
     this.poseSetup();
@@ -736,7 +738,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 
   // what the two hands do, whichever controllers they are
   mainHandAction: function (hand) {             // trigger used for a pin or a tool instead of firing
-    return FPBODY.trigger(this, hand) || NADE.trigger(this, hand);
+    return C4.trigger(this, hand) || FPBODY.trigger(this, hand) || NADE.trigger(this, hand);
   },
   mainDown: function () {
     SFX.init();
@@ -1474,6 +1476,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     RANGE.tick(this, time, Math.min(delta, 50) / 1000);
     SETTINGS.tick(this, time, delta);
     NADE.tick(this, time, delta);
+    C4.tick(this, delta);
     ATTACH.tick(this, time, delta);
     ROUNDS.tick(this);
     SFX.tick(this, delta);
@@ -1509,7 +1512,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=34"></script>
+<script src="graphics.js?v=35"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

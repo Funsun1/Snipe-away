@@ -169,6 +169,13 @@ const NADE = {
     game.held[hand] = nade;
     const el = NADE.hands(game)[hand];
     el.object3D.add(nade.mesh);
+    if (nade.type === 'c4') {
+      C4.pose(nade.mesh, hand);
+      game.trails[hand].length = 0;
+      if (game.myHands && hand === 'off') [0, 1, 2, 3].forEach(i => game.myHands[1].curl(i, 0.7));
+      NADE.wrap(game, hand, true);
+      return;
+    }
     nade.mesh.rotation.set(-0.5, hand === 'main' ? Math.PI : 0, 0);
     // against the palm: out from it by half the grenade's width
     const round = nade.type === 'frag' ? 0.033 : 0.026;
@@ -252,6 +259,7 @@ const NADE = {
   release: function (game, hand) {
     const nade = game.held[hand];
     if (!nade) return false;
+    if (nade.type === 'c4') return C4.release(game, hand);
     const pos = nade.mesh.getWorldPosition(new THREE.Vector3());
     const quat = nade.mesh.getWorldQuaternion(new THREE.Quaternion());
     const vel = NADE.velocity(game, hand);

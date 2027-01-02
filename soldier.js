@@ -920,6 +920,7 @@ const FPBODY = {
   restock: function (game) {
     const me = game.body;
     if (!me || !me.chest.length) return;
+    C4.reset(game);
     FPBODY.cancel(game);
     const count = game.save.chestStims === undefined ? 2 : game.save.chestStims;
     me.filled = [0, 1, 2].map(k => k < count);
