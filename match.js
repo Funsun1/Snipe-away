@@ -117,20 +117,17 @@ const RACK = {
     [-3.0, -1.2, 0.7, 2.4].forEach(z => s.slab(X - 0.1, 0.45, z, 0.22, 0.86, 0.06, '#3c3f43'));
     const spots = RACK_SPOTS.map(([i, y, z]) => {
       const r = RIFLES[i];
-      if (r.pistol) s.slab(X - 0.07, y - 0.012 - 0.02, z - 0.045, 0.1, 0.012, 0.02, '#7d8288');
-      else [-0.33, 0.13].forEach(dz => { s.slab(X - 0.075, y - 0.045, z + dz, 0.1, 0.014, 0.02, '#7d8288'); s.slab(X - 0.125, y - 0.025, z + dz, 0.012, 0.05, 0.02, '#7d8288'); });
-      const plate = panel(1.04, 0.2, {});
-      plate.mesh.scale.setScalar(0.25);
-      plate.mesh.position.set(X - 0.04, y - (r.pistol ? 0.15 : 0.145), z - (r.pistol ? 0.02 : 0.1));
+      const plate = panel(r.pistol ? 0.44 : 1.1, r.pistol ? 0.16 : 0.24, {});       // the name hangs here, not the gun
+      plate.mesh.position.set(0, 0, r.pistol ? -0.03 : -0.22);
       plate.mesh.rotation.y = -Math.PI / 2;
-      plate.setAttribute('value', r.name);
-      root.add(plate.mesh);
+      plate.setAttribute('value', r.name.toUpperCase());
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.14, r.pistol ? 0.2 : 0.24, r.pistol ? 0.34 : 1.2));
       box.position.set(X - 0.09, y, z - (r.pistol ? 0.03 : 0.22));
       box.visible = false;
       root.add(box);
-      const spot = { i: i, y: y, z: z, holder: new THREE.Group(), plate: plate.mesh, copy: null };
+      const spot = { i: i, y: y, z: z, holder: new THREE.Group() };
       spot.holder.position.set(X - 0.085, y, z);
+      spot.holder.add(plate.mesh);
       root.add(spot.holder);
       // pointing at it and pulling the trigger puts it straight in its holster
       game.buttons.push({ mesh: box, action: () => { if (!spot.holder.visible) return; game.setSlot(i); game.freshGun(i); SFX.holster(game, slotOf(i), false); RACK.show(game); } });
@@ -159,12 +156,7 @@ const RACK = {
   show: function (game) {
     if (!game.rack) return;
     game.rack.spots.forEach(s => {
-      if (!s.copy && game.save.owned.includes(s.i)) {
-        s.copy = game.gunCopy(s.i);
-        if (s.copy) s.holder.add(s.copy);
-      }
-      s.plate.visible = game.save.owned.includes(s.i);
-      s.holder.visible = !!s.copy && s.plate.visible && game.loadout[slotOf(s.i)] !== s.i;
+      s.holder.visible = game.save.owned.includes(s.i) && game.loadout[slotOf(s.i)] !== s.i;
     });
   }
 };

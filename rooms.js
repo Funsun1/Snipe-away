@@ -108,7 +108,7 @@ const ROOMS = {
       const pistol = !!r.pistol, k = pistol ? p++ : n++;
       const x = pistol ? -13.8 + (k % 3) * 2.3 : -13.95 + (k % 4) * 1.68, y = pistol ? 1.22 : k < 4 ? 3.05 : 2.14;
       box(metal, x, y, 4.85, pistol ? 1.9 : 1.6, pistol ? 0.4 : 0.36, 0.05, '#30343a');
-      model(r, x + (pistol ? 0.07 : 0.3), y, 4.75, '0 180 0', pistol ? 2.2 : 0);
+      sign(x, y, 4.81, Math.PI, pistol ? 1.8 : 1.5, 0.34, r.name.toUpperCase());       // its name, in place of the gun
       game.shopText[i] = button(x, y - 0.38, 4.82, Math.PI, 1.35, 0.28, '', () => game.buy(i));
     });
     game.custom[1] = button(-9.2, 1.76, 4.82, Math.PI, 1.35, 0.28, '', () => game.cycle('ammoType', AMMO.length));
