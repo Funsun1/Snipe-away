@@ -320,7 +320,7 @@ const HANDLING = {
   // ---------- what the free hand can take hold of ----------
   looseNear: function () {
     const at = this.handPos();
-    return this.loose.find(m => m.mesh.position.distanceTo(at) < 0.17);
+    return this.loose.find(m => HITBOX.mag(m, at) < 0.05);
   },
 
   pouchNear: function () {
@@ -336,13 +336,25 @@ const HANDLING = {
     return this.gun.object3D.localToWorld(p);
   },
 
+  // width and depth of the magazine that fits this gun
+  magSize: function () {
+    const i = this.save.rifle, cache = this.magSizes || (this.magSizes = {});
+    if (!cache[i]) {
+      const mag = magazineOf(this, i);
+      if (!mag) return [0.04, 0.07];
+      cache[i] = [mag.userData.size[0], mag.userData.size[2]];
+    }
+    return cache[i];
+  },
+
   // how far your free hand is from the outside of the magazine in the gun
   magReach: function () {
     if (!this.gunOut || !this.magIn) return Infinity;
     const seat = this.magSeat();
     if (!seat) return Infinity;
     const p = this.gun.object3D.worldToLocal(this.handPos()).sub(seat.c);
-    return Math.hypot(Math.max(0, Math.abs(p.x) - 0.02), Math.max(0, Math.abs(p.y) - seat.h / 2), Math.max(0, Math.abs(p.z) - 0.035));
+    const size = this.magSize();
+    return Math.hypot(Math.max(0, Math.abs(p.x) - size[0] / 2), Math.max(0, Math.abs(p.y) - seat.h / 2), Math.max(0, Math.abs(p.z) - size[1] / 2));
   },
 
   // magazines and the action; `by` is 'trigger' or 'grip'

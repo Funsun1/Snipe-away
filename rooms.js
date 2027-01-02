@@ -5,19 +5,25 @@
 const GEAR = {
   helmet: [{ name: 'No helmet', weight: 0, head: 0, dur: 0 },
     { name: 'Bump helmet', weight: 0.7, head: 0.15, dur: 25, price: 0, level: 1 },
-    { name: 'Combat helmet', weight: 1.4, head: 0.35, dur: 50, price: 150, level: 2 }],
+    { name: 'Combat helmet', weight: 1.4, head: 0.35, dur: 50, price: 150, level: 2 },
+    { name: 'M1 helmet', weight: 1.3, head: 0.3, dur: 45, price: 100, level: 1, model: 'm1' },
+    { name: 'K6-3 helmet', weight: 2.7, head: 0.5, dur: 70, price: 250, level: 3, model: 'k6' },
+    { name: 'Tactical headset', weight: 1.5, head: 0.4, dur: 55, price: 200, level: 2, model: 'tac' }],
   vest: [{ name: 'Chest rig', weight: 1.5, body: 0, dur: 0 },
-    { name: 'Plate carrier', weight: 7, body: 0.4, dur: 60 }],           // the same 40% as ARMOR.blocks, which loads after this file
+    { name: 'Plate carrier', weight: 7, body: 0.4, dur: 60, model: 'vest' },           // the same 40% as ARMOR.blocks, which loads after this file
+    { name: 'Body armor', weight: 9, body: 0.5, dur: 80, price: 300, level: 3, model: 'armor' },
+    { name: 'Light chest rig', weight: 1.2, body: 0, dur: 0, price: 0, level: 1, model: 'rig' }],
   pack: [{ name: 'No pack', weight: 0, extra: 0 },
     { name: 'Assault pack', weight: 3, extra: 1, price: 100, level: 1 }],      // one more of each grenade per round
 
-  worn: (save, slot) => slot === 'vest' ? (save.armor ? 1 : 0) : Math.min(GEAR[slot].length - 1, save[slot] || 0),
+  // vests 2 and up are kept in save.vest; save.armor still says whether you have plates on
+  worn: (save, slot) => slot === 'vest' ? (save.vest > 1 && GEAR.vest[save.vest] ? save.vest : save.armor ? 1 : 0) : Math.min(GEAR[slot].length - 1, save[slot] || 0),
   piece: (save, slot) => GEAR[slot][GEAR.worn(save, slot)],
   weight: save => ['helmet', 'vest', 'pack'].reduce((sum, s) => sum + GEAR.piece(save, s).weight, 0),
   mobility: save => 1 - Math.max(0, GEAR.weight(save) - 1.5) * 0.01,
   owns: function (save, slot, v) {
     if (!v) return true;
-    if (slot === 'vest') return !!(save.armor || save.armorOwned);
+    if (slot === 'vest' && v === 1) return !!(save.armorOwned || (save.armor && !(save.vest > 1)));
     return !GEAR[slot][v].price || (save.gear || []).includes(slot + v);
   },
   // how much each piece can still stop this round
@@ -36,14 +42,18 @@ const GEAR = {
   equip: function (game, slot, v) {
     const sv = game.save, piece = GEAR[slot][v];
     if (!GEAR.owns(sv, slot, v)) {
-      if (slot === 'vest') { game.buyArmor(); if (!sv.armor) return false; }
+      if (slot === 'vest' && v === 1) { sv.vest = 0; sv.armor = false; game.buyArmor(); if (!sv.armor) return false; }
       else {
         if (game.level() < piece.level || sv.coins < piece.price) { game.deny(); return false; }
         sv.coins -= piece.price;
         (sv.gear = sv.gear || []).push(slot + v);
       }
     }
-    if (slot === 'vest') { if (sv.armor) sv.armorOwned = true; sv.armor = !!v; } else sv[slot] = v;
+    if (slot === 'vest') {
+      if (GEAR.worn(sv, 'vest') === 1) sv.armorOwned = true;
+      sv.vest = v;
+      sv.armor = GEAR.vest[v].body > 0;
+    } else sv[slot] = v;
     GEAR.changed(game);
     return true;
   },
@@ -66,9 +76,9 @@ const GEAR = {
   loadPreset: function (game, n) {
     const sv = game.save, p = (sv.presets || {})[n];
     if (!p) { game.deny(); return; }
-    if (sv.armor) sv.armorOwned = true;
+    if (GEAR.worn(sv, 'vest') === 1) sv.armorOwned = true;
     ['helmet', 'pack'].forEach(slot => { if (GEAR.owns(sv, slot, p[slot])) sv[slot] = p[slot]; });
-    if (GEAR.owns(sv, 'vest', p.vest)) sv.armor = !!p.vest;
+    if (GEAR.vest[p.vest] && GEAR.owns(sv, 'vest', p.vest)) { sv.vest = p.vest; sv.armor = GEAR.vest[p.vest].body > 0; }
     ['sleeve', 'tone', 'glove', 'fingerless'].forEach(k => { sv[k] = p[k]; });
     EXTRAS.look(game);
     GEAR.changed(game);
@@ -171,6 +181,7 @@ const ROOMS = {
     [1.34, 2.5].forEach(y => box(metal, 11.5, y, -5.66, 6.4, 0.05, 0.42, '#3f4240'));
     [8.25, 9.9, 11.4, 12.9, 14.75].forEach(x => box(metal, x, 1.45, -5.72, 0.06, 2.9, 0.32, '#2e3032'));
     game.gearItems = [];
+    GEARMODELS.game = game;
     const item = (slot, v, x) => {
       const mesh = ROOMS.gearMesh(slot, v);
       mesh.position.set(x, Y + 1.365, -5.6);
@@ -183,11 +194,21 @@ const ROOMS = {
     item('helmet', 2, 10.65);
     item('vest', 1, 12.15);
     item('pack', 1, 13.8);
-    for (let i = 0; i < 9; i++) {                  // spare stock on the top shelf
-      const slot = ['helmet', 'vest', 'pack'][i % 3], mesh = ROOMS.gearMesh(slot, slot === 'helmet' ? 1 + (i % 2) : 1);
-      mesh.position.set(8.75 + i * 0.69, Y + 2.525, -5.66);
+    // the supplied helmets, vests and gloves along the top shelf
+    const top = (slot, v, x) => {
+      const mesh = slot === 'glove' ? GEARMODELS.mesh(game, 'glove') : ROOMS.gearMesh(slot, v);
+      mesh.position.set(x, Y + 2.525, -5.62);
       root.add(mesh);
-    }
+      const b = button(x, 2.22, -5.42, 0, 0.74, 0.22, '', () => {
+        if (slot === 'glove') { game.save.glove = v; EXTRAS.look(game); game.store(); SFX.touch(game, 620); }
+        else GEAR.equip(game, slot, GEAR.worn(game.save, slot) === v && slot !== 'vest' ? 0 : v);
+      });
+      if (slot === 'glove') b.setAttribute('value', 'Tactical gloves');
+      else game.gearItems.push({ slot: slot, v: v, mesh: mesh, label: b });
+    };
+    top('helmet', 3, 8.9); top('helmet', 4, 9.7); top('helmet', 5, 10.5);
+    top('vest', 2, 11.55); top('vest', 3, 12.6);
+    top('glove', GLOVES.length - 1, 13.6);
     sign(11.5, 3.74, -5.84, 0, 2.4, 0.36, 'ARMOR AND EQUIPMENT');
 
     // the mannequin, on a lit plinth in the middle of the room
@@ -249,6 +270,8 @@ const ROOMS = {
   },
 
   gearMesh: function (slot, v) {
+    const model = GEAR[slot] && GEAR[slot][v] && GEAR[slot][v].model;
+    if (model && GEARMODELS.game) return GEARMODELS.mesh(GEARMODELS.game, model);
     const s = new Sculpt(), g = new THREE.Group();
     if (slot === 'helmet') {
       const color = v === 1 ? '#8a7a55' : '#3b3b39';
@@ -271,10 +294,26 @@ const ROOMS = {
   // the mannequin wears exactly what you do
   dressDummy: function (game) {
     const sv = game.save, helmet = GEAR.worn(sv, 'helmet');
-    const key = [helmet, sv.armor, GEAR.worn(sv, 'pack'), sv.sleeve, sv.tone, sv.glove, sv.fingerless].join();
+    const key = [helmet, GEAR.worn(sv, 'vest'), sv.armor, GEAR.worn(sv, 'pack'), sv.sleeve, sv.tone, sv.glove, sv.fingerless, CHARS.ready('soldier')].join();
     if (game.dummyKey === key) return;
     game.dummyKey = key;
     game.dummy.children.slice().forEach(c => { game.dummy.remove(c); if (c.userData.own) c.geometry.dispose(); });
+    if (CHARS.ready('soldier')) {                 // the soldier himself, in what you have on
+      const s = new Sculpt();
+      gearPack(s, GEAR.worn(sv, 'pack'));
+      const pack = s.mesh();
+      pack.userData.own = true;
+      game.dummy.add(new THREE.Mesh(CHARS.standing(false), CHARS.material('soldier')), pack);
+      const vest = GEARMODELS.vests[GEAR.worn(sv, 'vest')];
+      if (vest) { const m = GEARMODELS.mesh(game, vest[0]); m.position.set(0, vest[1], -0.01); game.dummy.add(m); }
+      if (helmet) {
+        const m = ROOMS.gearMesh('helmet', helmet);
+        m.position.set(0, GEAR.helmet[helmet].model ? ({ m1: 1.56, k6: 1.6, tac: 1.54 })[GEAR.helmet[helmet].model] : 1.74, -0.005);
+        game.dummy.add(m);
+      }
+      FPBODY.dummyHands(game);
+      return;
+    }
     const look = { shirt: SLEEVES[sv.sleeve], pants: '#55554a', vest: '#413f36', pouch: '#4a483d', helmet: helmet === 1 ? '#8a7a55' : '#3b3b39',
       heavy: sv.armor, team: TEAM_SHIRT.blue, noHelmet: !helmet, bump: helmet === 1, noHands: true };
     const s = new Sculpt();
@@ -290,13 +329,7 @@ const ROOMS = {
     const body = s.mesh();
     body.userData.own = true;
     game.dummy.add(body);
-    [-1, 1].forEach(side => {                   // your own hands, gloves and all
-      const hand = buildHand(side);
-      hand.setLook(TONES[sv.tone], GLOVES[sv.glove].color, sv.fingerless);
-      hand.group.position.set(side * 0.325, 0.9, 0.045);
-      hand.group.rotation.set(-1.4, 0, -side * 1.4);
-      game.dummy.add(hand.group);
-    });
+    FPBODY.dummyHands(game);
   },
 
   // ---------- screens ----------
@@ -387,7 +420,7 @@ const ROOMS = {
     const fitted = Object.values(chosen).map(partOf).filter(Boolean);
     const stats = [sv.coins, sv.totalKills, sv.wins, sv.winStreak, sv.xp, sv.owned.length, game.me.kills, game.me.deaths];
     const ammoNow = scr.kind === 'weapon' ? ROOMS.loaded(game, i) : '';
-    const key = JSON.stringify(scr.kind === 'career' ? stats : scr.kind === 'armor' ? [sv.armor, sv.helmet, sv.pack, sv.sleeve, sv.tone, sv.glove, sv.fingerless, game.worn] :
+    const key = JSON.stringify(scr.kind === 'career' ? stats : scr.kind === 'armor' ? [sv.armor, sv.vest, sv.helmet, sv.pack, sv.sleeve, sv.tone, sv.glove, sv.fingerless, game.worn] :
       [i, ammoNow, chosen, sv.skin, sv.ammoType, !!(game.models[i] && game.models[i].getObject3D('mesh'))]);
     if (scr.key === key) return false;
     scr.key = key;
@@ -512,7 +545,7 @@ const ROOMS = {
     holder.add(mesh);
     // picked up by its top edge, which rests against your palm
     const box = GRIP.bounds(mesh, holder), top = box.getCenter(new THREE.Vector3()).setY(box.max.y);
-    mesh.position.add(new THREE.Vector3(0, -0.016, -0.025).sub(top));
+    if (!box.isEmpty()) mesh.position.add(new THREE.Vector3(0, -0.016, -0.025).sub(top));
     game.gearHeld = { hand: hand, slot: found.slot, v: found.v, mesh: mesh, off: found.off };
     if (found.off) GEAR.equip(game, found.slot, 0);
     game.pulse(hand, 0.5, 35);
@@ -668,10 +701,10 @@ const WARDROBE = {
     const card = (x, y, w, h, action) => ROOMS.card(game, holder, x, y, w, h, action);
     const w = game.wardrobe = { icons: {} };
     w.title = game.button({ object3D: holder }, 0, 1.0, 0, 2.7, 0.18, 'EQUIPMENT', null);
-    w.gear = [['helmet', 0, -0.9, 0.68], ['helmet', 1, 0, 0.68], ['helmet', 2, 0.9, 0.68],
-      ['vest', 0, -1.035, 0.28], ['vest', 1, -0.345, 0.28], ['pack', 0, 0.345, 0.28], ['pack', 1, 1.035, 0.28]]
-      .map(([slot, v, x, y]) => ({ slot: slot, v: v, card: card(x, y, slot === 'helmet' ? 0.86 : 0.66, 0.36, () => GEAR.equip(game, slot, v)) }));
-    w.gloves = GLOVES.map((gl, n) => card(-1.035 + n * 0.69, -0.1, 0.66, 0.24, () => { game.save.glove = n; EXTRAS.look(game); game.store(); }));
+    w.gear = [0, 1, 2, 3, 4, 5].map(v => ['helmet', v, -1.15 + v * 0.46, 0.68, 0.45])
+      .concat([['vest', 0], ['vest', 1], ['vest', 2], ['vest', 3], ['pack', 0], ['pack', 1]].map(([slot, v], k) => [slot, v, -1.15 + k * 0.46, 0.28, 0.45]))
+      .map(([slot, v, x, y, width]) => ({ slot: slot, v: v, card: card(x, y, width, 0.36, () => GEAR.equip(game, slot, v)) }));
+    w.gloves = GLOVES.map((gl, n) => card(-1.12 + n * 0.56, -0.1, 0.54, 0.24, () => { game.save.glove = n; EXTRAS.look(game); game.store(); }));
     game.cutText = card(-0.9, -0.4, 0.86, 0.24, () => { game.save.fingerless = !game.save.fingerless; EXTRAS.look(game); game.store(); });
     game.custom[3] = card(0, -0.4, 0.86, 0.24, () => game.cycle('sleeve', SLEEVES.length));
     game.custom[2] = card(0.9, -0.4, 0.86, 0.24, () => game.cycle('tone', TONES.length));
@@ -689,10 +722,10 @@ const WARDROBE = {
     const w = game.wardrobe, sv = game.save;
     w.gear.forEach(it => {
       const piece = GEAR[it.slot][it.v], on = GEAR.worn(sv, it.slot) === it.v, owned = GEAR.owns(sv, it.slot, it.v);
-      const price = it.slot === 'vest' ? ARMOR : piece;
+      const price = it.slot === 'vest' && it.v === 1 ? ARMOR : piece;
       const words = (on ? '\u2713 ' : '') + piece.name + '\n' + (on ? 'Equipped' : owned ? 'Press to wear' : 'Lv ' + price.level + ' - ' + price.price + ' coins');
       const icon = it.v || it.slot === 'vest' ? w.icons[it.slot + it.v] || (w.icons[it.slot + it.v] = ROOMS.gearMesh(it.slot, it.v)) : null;
-      it.card.paint(words, words, icon, on, true, true);
+      it.card.paint(words + GEARMODELS.count, words, icon, on, true, true);
     });
     w.gloves.forEach((b, n) => { const on = sv.glove === n; b.paint(GLOVES[n].name + on, (on ? '\u2713 ' : '') + GLOVES[n].name, null, on); });
     game.cutText.paint('cut' + sv.fingerless, sv.fingerless ? 'Fingerless' : 'Full fingers');

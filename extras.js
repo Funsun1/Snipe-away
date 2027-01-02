@@ -1,7 +1,7 @@
 // Walking around the bunker (built in bunker.js), and the choices you make there.
 
 const GLOVES = [{ name: 'Bare hands' }, { name: 'Black gloves', color: '#1b1c1e' },
-  { name: 'Olive gloves', color: '#4d5534' }, { name: 'Tan gloves', color: '#9a805a' }];
+  { name: 'Olive gloves', color: '#4d5534' }, { name: 'Tan gloves', color: '#9a805a' }, { name: 'Tactical gloves', color: '#3f4236' }];
 
 const EXTRAS = {
   room: function (x, z) { return x < -8 ? 'weapons' : x > 8 ? 'armor' : 'main'; },

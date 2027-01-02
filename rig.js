@@ -88,8 +88,11 @@ const RIG = (function () {
 
   function make(n, team, heavy, teamColor) {
     const args = [n, team, !!heavy, teamColor];
-    material = material || FABRIC.material();
-    const mesh = new THREE.SkinnedMesh(build(args), material);
+    const monk = CHARS.ready('monk');
+    if (!monk) material = material || FABRIC.material();
+    const mesh = new THREE.SkinnedMesh(monk ? CHARS.skinned(args, 0) : build(args), monk ? CHARS.material('monk') : material);
+    mesh.userData.monk = monk;
+    if (!monk) CHARS.when('monk', () => { mesh.geometry = CHARS.skinned(args, 0); mesh.material = CHARS.material('monk'); mesh.userData.monk = true; });
     const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
     mesh.bind(new THREE.Skeleton(bones, BONES.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     mesh.boundingSphere = new THREE.Sphere(V(0, 0.9, 0), 1.5);
@@ -207,6 +210,13 @@ const RIG = (function () {
   function animate(mesh, want, dt) {
     const st = mesh.userData.rig, body = mesh.parent;
     const pos = body.position, yaw = body.rotation.y, ground = want.ground;
+    if (mesh.userData.monk) {                      // far off, a much lighter figure
+      const cam = mesh.userData.camera || (mesh.userData.camera = document.querySelector('a-scene').camera);
+      if (cam) {
+        const e = cam.matrixWorld.elements, d = Math.hypot(e[12] - pos.x, e[14] - pos.z), lod = d > (mesh.userData.lod ? 18 : 21) ? 1 : 0;
+        if (lod !== (mesh.userData.lod || 0)) { mesh.userData.lod = lod; mesh.geometry = CHARS.skinned(mesh.userData.soldier, lod); }
+      }
+    }
     dt = Math.max(0.001, Math.min(0.05, dt));
     st.t += dt;
     if (!st.last || Math.hypot(pos.x - st.last.x, pos.z - st.last.z) > 1) { st.last = pos.clone(); st.vel.set(0, 0, 0); st.feet = null; }

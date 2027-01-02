@@ -39,6 +39,7 @@ const RAGDOLL = (function () {
   // the soldier cut into its pieces, sewn once for each kind of uniform
   function geometryFor(mesh) {
     const args = mesh.userData.soldier, key = args.join();
+    if (mesh.userData.monk) return CHARS.parts(args);
     if (!parts.has(key)) parts.set(key, soldierParts(...args));
     return parts.get(key);
   }

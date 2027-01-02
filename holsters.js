@@ -378,13 +378,15 @@ const HOLSTERS = {
     if (this.rack) this.rack.near(at).forEach(([reach, i]) => add(reach, () => this.takeFromRack(i, hand)));
     if (this.gunOut) {
       const r = RIFLES[this.save.rifle], gun = this.gun.object3D;
-      if (this.docked) add(far(ROOMS.nearGun(this), 0.17), () => ROOMS.take(this, hand));
-      if (hand === 'main' && this.carry) add(far(gun.localToWorld(new THREE.Vector3().fromArray(r.hold)), 0.17), () => this.regrip());
+      // within 6 cm of the gun itself; a touch still leaves something smaller under your hand first choice
+      const touch = d => 0.35 + d / 0.06 * 0.65;
+      if (this.docked) add(touch(HITBOX.gun(this, at)), () => ROOMS.take(this, hand));
+      if (hand === 'main' && this.carry) add(touch(HITBOX.gun(this, at)), () => this.regrip());
       if (hand === 'off' && !this.twoHand && this.mainOn) {
-        const spot = gun.localToWorld(r.pistol ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3(0, r.support[1] + 0.03, r.support[2] - 0.05));
-        const d = spot.distanceTo(at);
+        // a rifle is steadied anywhere ahead of the trigger hand, a pistol round its grip
+        const d = HITBOX.gun(this, at, r.pistol ? undefined : r.hold[2] - 0.1);
         const bolt = at.distanceTo(this.boltPoint());      // reaching for the handle never steadies the gun instead
-        if (!this.looseNear() && (r.pistol ? d < bolt : !(bolt < 0.11 && bolt < d))) add(d / (r.pistol ? 0.13 : [0.14, 0.18, 0.23][this.save.offhand]), () => this.brace());
+        if (!this.looseNear() && (r.pistol ? d < bolt : !(bolt < 0.11 && bolt < d))) add(touch(d) / (r.pistol ? 1 : [0.85, 1, 1.25][this.save.offhand]), () => this.brace());
       }
     }
     return list.sort((a, b) => a.reach - b.reach);

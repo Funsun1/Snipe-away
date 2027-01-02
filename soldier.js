@@ -716,6 +716,7 @@ function makeSoldier(n, team, heavy, teamColor, pose) {
   }
   const mesh = new THREE.Mesh(geometry, FABRIC.shared || (FABRIC.shared = FABRIC.material()));
   mesh.userData.soldier = [n, team, !!heavy, teamColor];
+  if (pose) CHARS.when('soldier', () => { mesh.geometry = CHARS.standing(true); mesh.material = CHARS.material('soldier'); });
   return mesh;
 }
 
@@ -854,6 +855,17 @@ const STIMS = 3, STIM_HEAL = 20;
 const SLOT_X = [-0.052, 0, 0.052], SLOT_Y = 1.325;    // the three injector loops on your chest rig
 
 const FPBODY = {
+  // your own hands, gloves and all, on the mannequin
+  dummyHands: function (game) {
+    const sv = game.save;
+    [-1, 1].forEach(side => {
+      const hand = buildHand(side);
+      hand.setLook(TONES[sv.tone], GLOVES[sv.glove].color, sv.fingerless);
+      hand.group.position.set(side * 0.325, 0.9, 0.045);
+      hand.group.rotation.set(-1.4, 0, -side * 1.4);
+      game.dummy.add(hand.group);
+    });
+  },
   setup: function (game) {
     const me = {
       root: new THREE.Group(), torso: new THREE.Group(), legs: [], yaw: 0, phase: 0, walk: 0,
@@ -936,32 +948,46 @@ const FPBODY = {
   dress: function (game) {
     const me = game.body, team = TEAM_SHIRT.blue;
     const look = { shirt: SLEEVES[game.save.sleeve], pants: '#55554a', vest: '#413f36', pouch: '#4a483d', heavy: game.save.armor, team: team, lefty: game.save.lefty };
-    const clear = g => g.children.slice().forEach(c => { if (c.userData.cloth) { g.remove(c); c.geometry.dispose(); } });
+    const clear = g => g.children.slice().forEach(c => { if (c.userData.cloth) { g.remove(c); if (!c.userData.shared) c.geometry.dispose(); } });
     clear(me.torso);
     me.legs.forEach(l => me.root.remove(l.hip));
     me.legs = [];
 
+    const soldier = CHARS.ready('soldier');
+    if (!soldier && !me.waiting) { me.waiting = true; CHARS.when('soldier', () => FPBODY.dress(game)); }
     const top = new Sculpt([0, NECK, 0], 0.85);
-    dressTorso(top, look);
-    frontPouches(top, look, 3);
-    shoulderCaps(top, look);
+    if (!soldier) { dressTorso(top, look); frontPouches(top, look, 3); shoulderCaps(top, look); }
     gearPack(top, GEAR.worn(game.save, 'pack'));
     const mesh = top.mesh();
     mesh.userData.cloth = true;
     me.torso.add(mesh);
+    if (soldier) {
+      const body = new THREE.Mesh(CHARS.torso(), CHARS.material('soldier'));
+      body.userData.cloth = body.userData.shared = true;
+      me.torso.add(body);
+    }
+    const vest = GEARMODELS.vests[GEAR.worn(game.save, 'vest')];
+    if (vest) {
+      const armor = GEARMODELS.mesh(game, vest[0]);
+      armor.position.set(0, vest[1] - NECK, -0.01);
+      armor.userData.cloth = armor.userData.shared = true;
+      me.torso.add(armor);
+    }
 
     [-1, 1].forEach(side => {
       const parts = legParts(look, side, 0.85);
       const hip = new THREE.Group(), knee = new THREE.Group();
-      hip.add(parts.thigh.mesh(), knee);
+      const mine = soldier && CHARS.leg(side), piece = name => mine ? new THREE.Mesh(mine[name], CHARS.material('soldier')) : parts[name].mesh();
+      hip.add(piece('thigh'), knee);
       knee.position.y = -0.44;
-      knee.add(parts.shin.mesh());
+      knee.add(piece('shin'));
       hip.position.x = side * 0.095;
       me.root.add(hip);
       me.legs.push({ hip: hip, knee: knee, side: side });
     });
     me.chest.forEach((c, k) => c.group.position.set(SLOT_X[k], SLOT_Y - NECK, plateZ(SLOT_X[k], SLOT_Y) + (game.save.armor ? 0.062 : 0.05)));
     me.heavy = game.save.armor;
+    me.vest = GEAR.worn(game.save, 'vest');
     me.pack = GEAR.worn(game.save, 'pack');
     me.sleeve = game.save.sleeve;
   },
@@ -1165,7 +1191,7 @@ const FPBODY = {
   tick: function (game, time, delta) {
     const me = game.body;
     if (!me || !game.el.camera) return;
-    if (me.heavy !== game.save.armor || me.sleeve !== game.save.sleeve || me.pack !== GEAR.worn(game.save, 'pack')) FPBODY.dress(game);
+    if (me.vest !== GEAR.worn(game.save, 'vest') || me.heavy !== game.save.armor || me.sleeve !== game.save.sleeve || me.pack !== GEAR.worn(game.save, 'pack')) FPBODY.dress(game);
     if (me.gun !== FPBODY.carrying(game)) FPBODY.magazines(game);
     if (!me.legs.length) return;
     const dt = Math.min(delta, 50) / 1000;
