@@ -32,45 +32,45 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=58"></script>
-<script src="weapon-fx.js?v=58"></script>
-<script src="ammo.js?v=58"></script>
-<script src="grenade.js?v=58"></script>
-<script src="c4.js?v=58"></script>
-<script src="packs.js?v=58"></script>
-<script src="melee.js?v=58"></script>
-<script src="helicopter.js?v=58"></script>
-<script src="optics.js?v=58"></script>
-<script src="thermal.js?v=58"></script>
-<script src="attach.js?v=58"></script>
-<script src="settings.js?v=58"></script>
-<script src="grip.js?v=58"></script>
-<script src="handling.js?v=58"></script>
-<script src="bipod.js?v=58"></script>
-<script src="pose.js?v=58"></script>
-<script src="holsters.js?v=58"></script>
-<script src="match.js?v=58"></script>
-<script src="extras.js?v=58"></script>
-<script src="bunker.js?v=58"></script>
-<script src="rooms.js?v=58"></script>
-<script src="range.js?v=58"></script>
-<script src="pointer.js?v=58"></script>
-<script src="hands.js?v=58"></script>
-<script src="hitbox.js?v=58"></script>
-<script src="chars.js?v=58"></script>
-<script src="special.js?v=58"></script>
-<script src="soldier.js?v=58"></script>
-<script src="screens.js?v=58"></script>
-<script src="decor.js?v=58"></script>
-<script src="interiors.js?v=58"></script>
-<script src="trees.js?v=58"></script>
-<script src="woodland.js?v=58"></script>
-<script src="ffa.js?v=58"></script>
-<script src="version.js?v=58"></script>
-<script src="rig.js?v=58"></script>
-<script src="killcam.js?v=58"></script>
-<script src="ragdoll.js?v=58"></script>
-<script src="bots.js?v=58"></script>
+<script src="audio.js?v=59"></script>
+<script src="weapon-fx.js?v=59"></script>
+<script src="ammo.js?v=59"></script>
+<script src="grenade.js?v=59"></script>
+<script src="c4.js?v=59"></script>
+<script src="packs.js?v=59"></script>
+<script src="melee.js?v=59"></script>
+<script src="helicopter.js?v=59"></script>
+<script src="optics.js?v=59"></script>
+<script src="thermal.js?v=59"></script>
+<script src="attach.js?v=59"></script>
+<script src="settings.js?v=59"></script>
+<script src="grip.js?v=59"></script>
+<script src="handling.js?v=59"></script>
+<script src="bipod.js?v=59"></script>
+<script src="pose.js?v=59"></script>
+<script src="holsters.js?v=59"></script>
+<script src="match.js?v=59"></script>
+<script src="extras.js?v=59"></script>
+<script src="bunker.js?v=59"></script>
+<script src="rooms.js?v=59"></script>
+<script src="range.js?v=59"></script>
+<script src="pointer.js?v=59"></script>
+<script src="hands.js?v=59"></script>
+<script src="hitbox.js?v=59"></script>
+<script src="chars.js?v=59"></script>
+<script src="special.js?v=59"></script>
+<script src="soldier.js?v=59"></script>
+<script src="screens.js?v=59"></script>
+<script src="decor.js?v=59"></script>
+<script src="interiors.js?v=59"></script>
+<script src="trees.js?v=59"></script>
+<script src="woodland.js?v=59"></script>
+<script src="ffa.js?v=59"></script>
+<script src="version.js?v=59"></script>
+<script src="rig.js?v=59"></script>
+<script src="killcam.js?v=59"></script>
+<script src="ragdoll.js?v=59"></script>
+<script src="bots.js?v=59"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -1121,6 +1121,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
 
   teleport: function (x, y, z) {
     this.floorY = y;
+    this.lastHead = null;
     this.stance = 0;
     this.drop = 0;
     this.rig.object3D.position.set(x, y + this.save.lift, z);
@@ -1310,6 +1311,12 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     scope.updateWorldMatrix(true, false);
     const pos = scope.getWorldPosition(new THREE.Vector3());
     const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(scope.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(r.speed * AMMO[this.save.ammoType].speed * ((ATTACH.on(this, 'barrel') || {}).speed || 1));
+    if (this.woods && this.inArena) {          // is there a wall between your eyes and the muzzle? then it takes the shot
+      const eye = this.el.camera.getWorldPosition(new THREE.Vector3()), tip = document.getElementById('viz').object3D.localToWorld(this.fx.muzzle.clone());
+      const reach = tip.sub(eye), far = reach.length();
+      reach.divideScalar(far || 1);
+      if (WOODS.ray(eye, reach, far) < far) { pos.copy(eye); vel.copy(reach).multiplyScalar(vel.length()); }
+    }
     for (let pellet = 0, aim = vel.clone(); pellet < (r.pellets || 1); pellet++) {     // a shotgun throws several at once
       const vel = aim.clone();
       if (r.pellets) vel.applyAxisAngle(new THREE.Vector3(1, 0, 0), (Math.random() - 0.5) * 0.05).applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.05);
@@ -1462,6 +1469,11 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     return this.raised ? 2.5 : 2;
   },
 
+  // how high your head is above your feet right now, so crouching gets you under things
+  tall: function () {
+    return THREE.MathUtils.clamp(this.el.camera.el.object3D.position.y + this.save.lift - this.drop, 0.6, 1.9);
+  },
+
   move: function (delta) {
     const dt = Math.min(delta, 50) / 1000;
     const feel = STICK[this.save.stick];
@@ -1469,10 +1481,19 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     if (this.spectating || HELI.aboard) return;
     if (this.woods && this.inArena) {       // the ground rises and falls under you
       const o = this.headOffset(), q = this.rig.object3D.position;
-      const ground = WOODS.height(q.x + o.x, q.z + o.z);
+      // your own steps in the room are checked too, not just the stick, so your head cannot go through a wall
+      const real = { x: q.x + o.x, z: q.z + o.z };
+      if (this.lastHead && Math.hypot(real.x - this.lastHead.x, real.z - this.lastHead.z) < 1) {
+        const p = WOODS.walk(this.lastHead, real, this.floorY, this.tall(), 0.2);
+        q.x += p.x - real.x;
+        q.z += p.z - real.z;
+      }
+      this.lastHead = { x: q.x + o.x, z: q.z + o.z };
+      const ground = WOODS.floor(q.x + o.x, q.z + o.z, this.floorY);
       this.floorY += (ground - this.floorY) * Math.min(1, dt * 12);
       q.y = this.floorY + this.save.lift - this.drop;
     }
+    if (!this.woods || !this.inArena) this.lastHead = null;
     if (Math.hypot(this.stick.x, this.stick.y) < feel.dead) return;
     const forward = this.el.camera.getWorldDirection(new THREE.Vector3());
     forward.y = 0;
@@ -1489,7 +1510,10 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       const to = new THREE.Vector3(from.x, 0, from.z);
       to.addScaledVector(forward, -this.stick.y * step / pieces);
       to.addScaledVector(right, this.stick.x * step / pieces);
-      if (this.inArena) {
+      if (this.inArena && this.woods) {
+        const got = WOODS.walk(from, to, this.floorY, this.tall(), 0.22);
+        to.x = got.x; to.z = got.z;
+      } else if (this.inArena) {
         const blocked = this.woods ? (x, z) => WOODS.blocked(x, z) : (x, z) => this.solids.some(o => Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d);
         if (!blocked(from.x, from.z)) {        // if you leaned inside something, you can still walk out
           if (blocked(to.x, from.z)) to.x = from.x;
@@ -1506,6 +1530,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
     }
     p.x = from.x - off.x;
     p.z = from.z - off.z;
+    if (this.woods && this.inArena) this.lastHead = from;
   },
 
   // if anything ever gives your position a broken number, go back to where you were a moment ago
@@ -1590,7 +1615,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=58"></script>
+<script src="graphics.js?v=59"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game gltf-model="meshoptDecoderPath: https://unpkg.com/meshoptimizer@0.19.0/meshopt_decoder.js; basisTranscoderPath: https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/libs/basis/" webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

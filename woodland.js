@@ -77,6 +77,89 @@ const WOODS = (() => {
         }
     }
   };
+  // ---------- walking against the real shapes ----------
+  const STEP_UP = 0.4;                                  // anything lower than this you step onto
+  // the part of a triangle between two heights, seen from above
+  const slice = (t, low, high) => {
+    let poly = [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]];
+    for (const [edge, sign] of [[low, 1], [high, -1]]) {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], da = (a[1] - edge) * sign, db = (b[1] - edge) * sign;
+        if (da >= 0) out.push(a);
+        if ((da >= 0) !== (db >= 0)) { const k = da / (da - db); out.push([a[0] + (b[0] - a[0]) * k, edge, a[2] + (b[2] - a[2]) * k]); }
+      }
+      poly = out;
+      if (!poly.length) break;
+    }
+    return poly;
+  };
+  // how upright a triangle is: 1 is flat like a floor, 0 is a wall
+  const level = t => {
+    const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2], bx = t[6] - t[0], by = t[7] - t[1], bz = t[8] - t[2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    return Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
+  };
+  // move a round body of radius r out of anything it overlaps between the two heights
+  const clear = (x, z, low, high, r) => {
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      const away = (cx, cz, keep) => {
+        const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+        if (d >= keep || d < 1e-5) return;
+        x = cx + dx / d * keep; z = cz + dz / d * keep; moved = true;
+      };
+      for (let i = Math.floor((x - r) / FINE); i <= Math.floor((x + r) / FINE); i++)
+        for (let j = Math.floor((z - r) / FINE); j <= Math.floor((z + r) / FINE); j++) {
+          const list = faces.get(i * 1000 + j);
+          if (!list) continue;
+          for (let n = 0; n < list.length; n++) {
+            const t = list[n];
+            if (Math.max(t[1], t[4], t[7]) < low || Math.min(t[1], t[4], t[7]) > high) continue;
+            if (Math.min(t[0], t[3], t[6]) > x + r || Math.max(t[0], t[3], t[6]) < x - r || Math.min(t[2], t[5], t[8]) > z + r || Math.max(t[2], t[5], t[8]) < z - r) continue;
+            if (level(t) > 0.7) continue;               // floors and gentle roofs do not push you sideways
+            const poly = slice(t, low, high);
+            let best = Infinity, bx = 0, bz = 0;
+            for (let k = 0; k < poly.length; k++) {
+              const a = poly[k], b = poly[(k + 1) % poly.length], ex = b[0] - a[0], ez = b[2] - a[2];
+              const s = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[2]) * ez) / (ex * ex + ez * ez || 1)));
+              const px = a[0] + ex * s, pz = a[2] + ez * s, d = Math.hypot(x - px, z - pz);
+              if (d < best) { best = d; bx = px; bz = pz; }
+            }
+            if (best < r) away(bx, bz, r);
+          }
+        }
+      const list = grid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
+      if (list) list.forEach(b => { if (b.r && !b.leaf && b.y1 > low && b.y0 < high) away((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.r + r); });
+      if (!moved) break;
+    }
+    return { x: x, z: z };
+  };
+  // go from one spot to another in small steps, sliding along whatever is in the way
+  const walk = (from, to, feet, tall, r) => {
+    const low = feet + STEP_UP, high = feet + Math.max(STEP_UP + 0.15, tall);
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.08));
+    const sx = (to.x - from.x) / steps, sz = (to.z - from.z) / steps;
+    let x = from.x, z = from.z;
+    for (let k = 0; k < steps; k++) { const p = clear(x + sx, z + sz, low, high, r); x = p.x; z = p.z; }
+    return { x: Math.max(-EDGE, Math.min(EDGE, x)), z: Math.max(-EDGE, Math.min(EDGE, z)) };
+  };
+  // what you are standing on: the ground, or a floor, step or deck no more than a step above your feet
+  const floor = (x, z, feet) => {
+    let best = height(x, z);
+    const list = faces.get(Math.floor(x / FINE) * 1000 + Math.floor(z / FINE));
+    if (list) for (let n = 0; n < list.length; n++) {
+      const t = list[n];
+      if (Math.max(t[1], t[4], t[7]) <= best || Math.min(t[1], t[4], t[7]) > feet + STEP_UP) continue;
+      const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d, v = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / d;
+      if (u < 0 || v < 0 || u + v > 1 || level(t) <= 0.7) continue;
+      const y = u * t[1] + v * t[4] + (1 - u - v) * t[7];
+      if (y > best && y <= feet + STEP_UP) best = y;
+    }
+    return best;
+  };
   // how far along the line it crosses a triangle, or Infinity
   const strikes = (o, d, t) => {
     const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2], bx = t[6] - t[0], by = t[7] - t[1], bz = t[8] - t[2];
@@ -764,7 +847,7 @@ const WOODS = (() => {
       const mesh = masses[k].mesh(kind === 'small' ? mats.rough : mats[kind]);
       if (kind === 'wood') mesh.userData.burns = true;     // a flame can set it alight
       world.add(mesh);
-      solid(mesh);
+      if (!place.startsWith('brush')) solid(mesh);      // grass and dead brush never stop you, or a bullet
       if (kind === 'small') detail.push(mesh);
     });
 
@@ -886,12 +969,17 @@ const WOODS = (() => {
     const all = boxes, lists = new Map(grid);
     boxes = all.filter(b => !gone.has(b));
     lists.forEach((list, k) => grid.set(k, list.filter(b => !gone.has(b))));
+    const shapes = new Map(faces);
+    shapes.forEach((list, k) => faces.set(k, list.filter(t => {
+      const x = (t[0] + t[3] + t[6]) / 3, y = (t[1] + t[4] + t[7]) / 3, z = (t[2] + t[5] + t[8]) / 3;
+      return !(has ? has({ x: x, y: y, z: z }) : Math.hypot(x - at.x, y - at.y, z - at.z) <= radius) || Math.abs(x) >= EDGE - 1.5 || Math.abs(z) >= EDGE - 1.5;
+    })));
     boxes3 = null;
-    return () => { boxes = all; lists.forEach((list, k) => grid.set(k, list)); boxes3 = null; };
+    return () => { boxes = all; lists.forEach((list, k) => grid.set(k, list)); shapes.forEach((list, k) => faces.set(k, list)); boxes3 = null; };
   };
   return {
     consume, root: () => world,
-    EDGE, SPAWNS, LAKE, height, blocked, ray, sees, path,
+    EDGE, SPAWNS, LAKE, height, blocked, ray, sees, path, walk, floor,
     ready: () => !!world,
     ensure: game => { if (!world) build(game); },
     show: v => { if (world) world.visible = v; },
