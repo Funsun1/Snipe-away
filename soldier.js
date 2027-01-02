@@ -986,7 +986,7 @@ const FPBODY = {
         mesh.position.set(x, 0.055 - h / 2, z);
         mesh.rotation.y = yaw;
         me.mags.add(mesh);
-        ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), RIFLES[i].mag);
+        ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), RIFLES[i].mag, RIFLES[i].mag, stretch);
         me.spares.push({ mesh: mesh, gun: i, first: k === 0 });
         s.cloth = 0.8;
         s.frame(x, 0.055 - h + deep / 2 - 0.006, z, yaw, 0, p => {

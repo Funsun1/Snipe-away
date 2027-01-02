@@ -176,7 +176,7 @@ const RIG = (function () {
       f.lift = Math.sin(Math.PI * f.t) * high + Math.abs(f.to.y - f.from.y) * Math.sin(Math.PI * f.t) * 0.5;
       f.yaw = f.fromYaw + wrap(f.toYaw - f.fromYaw) * k;
       f.pitch = Math.sin(Math.PI * 2 * f.t) * (moving ? Math.min(0.55, 0.18 + speed * 0.1) : 0.12);   // toe trails, then reaches
-      if (f.t >= 1) { f.lift = 0; f.pitch = 0; f.at.copy(f.to); }
+      if (f.t >= 1) { f.lift = 0; f.pitch = 0; f.at.copy(f.to); if (speed > 0.35) st.landed = speed; }      // heard in SFX.others
     });
     // choose which foot goes next: the one furthest from where it should be
     let pick = null, worst = 0;

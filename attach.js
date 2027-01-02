@@ -20,7 +20,8 @@ const PARTS = [
   { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
   { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: 7 },
   { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: 7 },
-  { id: 'thermal', slot: 'optic', name: 'Thermal sight' }
+  { id: 'thermal', slot: 'optic', name: 'Thermal sight' },
+  { id: 'thermal2', slot: 'optic', name: 'Box thermal' }
 ];
 const partOf = id => PARTS.find(p => p.id === id);
 
@@ -108,6 +109,32 @@ const ATTACH = {
       tube(0.026, 0.03, sand, 0, y, 0.065, 28, true);
       tube(0.0235, 0.036, M.thick, 0, y, 0.09, 28, true);
       ring(0.026, 0.0045, black, 0.106);
+    } else if (id === 'thermal2') {               // compact black box thermal: hooded square screen, two keys, side vents
+      // quick-release rail mount and its push lever
+      clamp(0.07, 0.04);
+      box(0.05, 0.012, 0.086, dark, 0, 0.012, 0.004);
+      box(0.008, 0.012, 0.03, black, -0.029, 0.008, 0.028);
+      tube(0.004, 0.006, steel, -0.034, 0.008, 0.034, 10).rotation.set(0, 0, Math.PI / 2);
+      // lower body: vent slots down both sides, the key panel at the back
+      box(0.052, 0.022, 0.092, black, 0, 0.029, 0);
+      [-1, 1].forEach(k => { for (let i = 0; i < 8; i++) box(0.0012, 0.017, 0.0036, dark, k * 0.0264, 0.029, -0.03 + i * 0.0082, 0.55, 0, 0); });
+      [[-0.01, 0.0058], [0.012, 0.0052]].forEach(([x, r], n) => {
+        tube(r, 0.006, dark, x, 0.029, 0.048, 16);
+        if (n) { add(new THREE.TorusGeometry(0.0022, 0.00045, 6, 14, 5.2), M.white, x, 0.029, 0.0513, 0, 0, 2.1); box(0.0008, 0.0028, 0.0004, M.white, x, 0.0308, 0.0514); }
+        else add(new THREE.TorusGeometry(0.0019, 0.00045, 6, 12), M.white, x - 0.0018, 0.029, 0.0513);
+      });
+      // screen housing and the hood that shades the screen
+      box(0.054, 0.046, 0.07, black, 0, 0.062, -0.012);
+      box(0.046, 0.043, 0.022, black, 0, 0.061, 0.033);
+      box(0.056, 0.0045, 0.028, black, 0, 0.084, 0.041);
+      [-1, 1].forEach(k => box(0.0045, 0.046, 0.026, black, k * 0.0255, 0.06, 0.04));
+      box(0.046, 0.003, 0.004, dark, 0, 0.0397, 0.0452);
+      box(0.0012, 0.03, 0.012, dark, -0.0277, 0.062, 0.012);                     // USB flap
+      // the round objective housing bulging out at the front, with its lens
+      tube(0.023, 0.04, black, 0.004, 0.05, -0.05, 28);
+      tube(0.019, 0.014, dark, 0.004, 0.05, -0.074, 28, true);
+      add(new THREE.TorusGeometry(0.0185, 0.0028, 10, 28), black, 0.004, 0.05, -0.081);
+      add(new THREE.CircleGeometry(0.0165, 28), M.coat, 0.004, 0.05, -0.0745, 0, Math.PI);
     } else if (id === 'holo') {                          // boxy holographic sight with a square window
       clamp(0.085);
       box(0.044, 0.016, 0.095, black, 0, 0.012, 0.002);
@@ -305,7 +332,7 @@ const ATTACH = {
     const Y = LOBBY.y;
     game.bench = PARTS.map((part, k) => {
       const mesh = ATTACH.build(part.id);
-      const z = 7.02 + k * 0.258;
+      const z = 7.02 + k * 0.244;
       mesh.position.set(-11.15, Y + (part.id === 'foregrip' ? 1.075 : part.slot === 'optic' ? 0.978 : 1.0), z);
       if (part.slot === 'muzzle') { mesh.rotation.y = Math.PI / 2; mesh.position.x -= 0.07; }
       mesh.scale.setScalar(1.5);        // shown a bit large so they are easy to pick out

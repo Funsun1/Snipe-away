@@ -482,10 +482,8 @@ def awm():
     g.trigger(0.052, -0.014, 'Worn', 0.03)
     g.box('body', 'Metal', -0.05, -0.036, 0.044, 0.05, 0.004, 0.0175)                                  # safety
     # double-stack box magazine, just proud of the stock
-    g.plate('magazine', 'Metal', [(0.104, -0.014), (0.2, -0.014), (0.199, -0.066), (0.106, -0.07)], 0.03, 0, 0.0025, 0.002)
+    g.plate('magazine', 'Metal', [(0.104, -0.014), (0.2, -0.014), (0.199, -0.066), (0.106, -0.07)], 0.03, 0, 0.0025, 0.002, [window([(0.152, -0.021), (0.152, -0.059)], 0.03)])
     g.plate('magazine', 'Metal', [(0.102, -0.069), (0.203, -0.065), (0.203, -0.071, 0.003), (0.102, -0.0755, 0.003)], 0.033, 0, 0.0015)
-    for x in (0.122, 0.144, 0.166):
-        g.both('magazine', 'Worn', x, x + 0.008, -0.06, -0.022, 0.0151, 0.0012, 0.0005)
     g.lips(0.106, 0.198, -0.0145, 0.0105)
     # 27 inch barrel
     flute = lambda x, t: 1 - 0.13 * max(0, math.cos(t * 6)) ** 2 * (1 if 0.43 < x < 0.77 else 0)
@@ -547,11 +545,7 @@ def svd():
     g.bar('body', 'Blued', [(-0.0195, -0.008), (0.0195, -0.008), (0.0215, 0.02), (0.019, 0.052), (-0.019, 0.052), (-0.0215, 0.02)], 0.474, 0.486, 0.0015, 0.006)
     # slab-sided ten round magazine with the pressed waffle
     mag = [(0.104, -0.006), (0.188, -0.006), (0.192, -0.044, 0.05), (0.205, -0.078), (0.118, -0.092), (0.108, -0.05, 0.05)]
-    g.plate('magazine', 'Blued', mag, 0.027, 0, 0.003, 0.003)
-    for z in (-0.0138, 0.0138):
-        for a, b, c, d in ((0.118, -0.02, 0.182, -0.07), (0.182, -0.02, 0.122, -0.076)):
-            n = np.array([-(d - b), c - a]) / math.dist((a, b), (c, d)) * 0.003
-            g.plate('magazine', 'Blued', [(a - n[0], b - n[1]), (c - n[0], d - n[1]), (c + n[0], d + n[1]), (a + n[0], b + n[1])], 0.0016, z, 0.0006, tint=1.2)
+    g.plate('magazine', 'Blued', mag, 0.027, 0, 0.003, 0.003, [window([(0.146, -0.012), (0.157, -0.072)], 0.029)])
     g.plate('magazine', 'Blued', [(0.115, -0.09), (0.207, -0.0755), (0.209, -0.081, 0.002), (0.117, -0.096, 0.002)], 0.0305, 0, 0.0012)
     g.lips(0.106, 0.186, -0.0065, 0.0098)
     # thin stepped barrel, gas tube, gas block, front sight, long slotted flash hider
@@ -615,10 +609,8 @@ def heavy():
     g.guard([(0.024, -0.018), (0.114, -0.018), (0.114, -0.034), (0.098, -0.058, 0.014), (0.052, -0.062, 0.02), (0.02, -0.05, 0.016)],
             [(0.032, -0.0235), (0.102, -0.0235), (0.1, -0.038), (0.09, -0.053), (0.052, -0.057), (0.029, -0.047)], 0.015)
     g.trigger(0.054, -0.018, 'Worn', 0.032)
-    g.plate('magazine', 'Metal', [(0.112, -0.018), (0.256, -0.018), (0.254, -0.092), (0.116, -0.098)], 0.04, 0, 0.003, 0.003)
+    g.plate('magazine', 'Metal', [(0.112, -0.018), (0.256, -0.018), (0.254, -0.092), (0.116, -0.098)], 0.04, 0, 0.003, 0.003, [window([(0.185, -0.028), (0.185, -0.081)], 0.045)])
     g.plate('magazine', 'Metal', [(0.11, -0.096), (0.259, -0.09), (0.259, -0.098, 0.004), (0.11, -0.105, 0.004)], 0.044, 0, 0.002)
-    for x in (0.136, 0.168, 0.2, 0.232):
-        g.both('magazine', 'Worn', x, x + 0.009, -0.084, -0.028, 0.0201, 0.0014, 0.0006)
     g.lips(0.114, 0.252, -0.0185, 0.0145)
     flute = lambda x, a: 1 - 0.15 * max(0, math.cos(a * 8)) ** 2 * (1 if 0.44 < x < 0.9 else 0)
     g.lathe('barrel', 'Barrel', [(0.24, 0.0215), (0.34, 0.0215), (0.36, 0.0195), (0.44, 0.0188), (0.442, 0.0188), (0.68, 0.0172)], seg=48, flute=flute)
@@ -673,10 +665,8 @@ def scout():
     g.guard([(0.02, -0.014), (0.1, -0.014), (0.1, -0.026), (0.086, -0.045, 0.014), (0.046, -0.048, 0.02), (0.016, -0.038, 0.014)],
             [(0.027, -0.0185), (0.09, -0.0185), (0.0885, -0.029), (0.079, -0.041), (0.046, -0.044), (0.0245, -0.0355)], 0.014, p)
     g.trigger(0.05, -0.014, 'Worn', 0.026)
-    g.plate('magazine', 'Frame', [(0.104, -0.012), (0.182, -0.012), (0.181, -0.05), (0.106, -0.053)], 0.028, 0, 0.003, 0.002)
+    g.plate('magazine', 'Frame', [(0.104, -0.012), (0.182, -0.012), (0.181, -0.05), (0.106, -0.053)], 0.028, 0, 0.003, 0.002, [window([(0.143, -0.018), (0.143, -0.044)], 0.024)])
     g.plate('magazine', 'Frame', [(0.102, -0.051), (0.185, -0.048), (0.185, -0.055, 0.003), (0.102, -0.0585, 0.003)], 0.031, 0, 0.002)
-    for i in range(4):
-        g.both('magazine', 'Frame', 0.118 + i * 0.014, 0.125 + i * 0.014, -0.046, -0.02, 0.0143, 0.0014, 0.0005)
     g.lips(0.106, 0.179, -0.0125, 0.0094)
     # short thin barrel, hammer-forged spiral look at the rear
     spiral = lambda x, a: 1 - 0.05 * (0.5 + 0.5 * math.cos(3 * a + x * 260)) * (1 if 0.215 < x < 0.33 else 0)
@@ -695,10 +685,15 @@ def scout():
     return g
 
 
-def pistol_mag(g, top, bottom, lean, x_front, depth, w, mat='Blued', floor='Frame', lip=0.006, floor_h=0.008, slope=0.003):
+def window(line, half):
+    """A viewing window cut through a magazine, following the line the cartridges lie on (top first)."""
+    return [(x - half, y) for x, y in line] + [(x + half, y) for x, y in reversed(line)]
+
+
+def pistol_mag(g, top, bottom, lean, x_front, depth, w, mat='Blued', floor='Frame', lip=0.006, floor_h=0.008, slope=0.003, holes=()):
     """A pistol magazine leaning back with the grip; x_front is the front edge at the top."""
     sh = lean * (top - bottom)
-    g.plate('magazine', mat, [(x_front, top), (x_front - depth, top - slope), (x_front - depth - sh, bottom), (x_front - sh, bottom)], w, 0, w * 0.22, 0.0015, steps=3)
+    g.plate('magazine', mat, [(x_front, top), (x_front - depth, top - slope), (x_front - depth - sh, bottom), (x_front - sh, bottom)], w, 0, w * 0.18, 0.0015, holes=holes, steps=3)
     g.plate('magazine', floor, [(x_front - sh + lip, bottom + 0.001), (x_front - depth - sh - 0.002, bottom + 0.001), (x_front - depth - sh - 0.003, bottom - floor_h * 0.8, 0.002), (x_front - sh + lip, bottom - floor_h, 0.003)], w + 0.006, 0, 0.002)
     g.lips(x_front - depth + 0.002, x_front - 0.001, top - slope, w * 0.36, slope)
     return sh
@@ -750,7 +745,7 @@ def glock():
         g.pin(x, y, 0.0139, 0.0019, mat='Black')
     g.plate('body', f, [(0.0055, -0.0125), (-0.002, -0.0125), (-0.0045, -0.021), (0.003, -0.021)], 0.0325, 0, 0.0012, 0.0015)                  # magazine catch
     # magazine
-    pistol_mag(g, 0.0155, -0.0625, 0.44, 0.0155, 0.0365, 0.0215, 'Frame', f, 0.0065, 0.0045)
+    pistol_mag(g, 0.0155, -0.0625, 0.44, 0.0155, 0.0365, 0.0215, 'Frame', f, 0.0065, 0.0045, holes=[window([(-0.0054, 0.0068), (-0.0337, -0.055)], 0.0103)])
     # sights: white-outline style with glowing dots; the tops line up at 0.0612
     top = 0.0612
     g.plate('bolt', 'Black', [(-0.0455, 0.054), (-0.0335, 0.054), (-0.035, top, 0.0008), (-0.0435, top, 0.0008)], 0.0062, 0.0062, 0.0004)
@@ -834,12 +829,7 @@ def luger():
     t0, b0 = P(0, 196)[1], P(0, 560)[1]
     sh = lean * (t0 - b0)
     x0 = P(408, 0)[0]
-    g.plate('magazine', b, [(x0, t0), (x0 - 0.0305, t0 - 0.006), (x0 - 0.0305 - sh, b0 + 0.004), (x0 - sh + 0.002, b0 - 0.002)], 0.0136, 0, 0.0026, 0.001, steps=3)
-    q0, q1 = np.array([x0 - 0.006 - 0.2 * sh, t0 - 0.2 * (t0 - b0)]), np.array([x0 - 0.006 - 0.88 * sh, t0 - 0.88 * (t0 - b0)])
-    n = np.array([-(q1 - q0)[1], (q1 - q0)[0]]) / math.dist(q0, q1) * 0.0012
-    for s in (-1, 1):
-        g.plate('magazine', 'Black', [q0 - n, q1 - n, q1 + n, q0 + n], 0.0006, s * 0.0068, 0)                 # follower slot
-        g.turned('magazine', 'Worn', (*(q0 * 0.9 + q1 * 0.1), s * 0.0066), (*(q0 * 0.9 + q1 * 0.1), s * 0.0092), [(0, 0.0036), (0.002, 0.0036), (0.0026, 0.0028), (0.0026, 0)], 16)
+    g.plate('magazine', b, [(x0, t0), (x0 - 0.0305, t0 - 0.006), (x0 - 0.0305 - sh, b0 + 0.004), (x0 - sh + 0.002, b0 - 0.002)], 0.0136, 0, 0.0022, 0.001, [window([(-0.006, 0.019), (-0.0517, -0.073)], 0.0098)], steps=3)
     fx = x0 - sh
     g.plate('magazine', 'Frame', [(fx + 0.0035, b0 - 0.001), (fx - 0.033, b0 + 0.006), (fx - 0.0385, b0 - 0.004, 0.005), (fx - 0.002, b0 - 0.012, 0.005)], 0.0215, 0, 0.004, 0.002, steps=3)
     for s in (-1, 1):
@@ -902,6 +892,9 @@ def deagle():
     rows = [(lerp(front, k / 14), lerp(back, k / 14), 0.0158 + 0.0008 * math.sin(k / 14 * PI)) for k in range(15)]
     g.loft('body', b, [(a, c, 0.0128) for a, c, h in rows], 4, 20)
     g.loft('body', 'Rubber', [((a[0] - 0.0035, a[1]), (c[0] + 0.0012 - 0.0042 * min(1, k / 3), c[1]), h) for k, (a, c, h) in enumerate(rows[1:13])], 3.2, 24)
+    for k in range(8):                                                         # ridged front strap, as on the blueprint
+        px, py = 1240 + 0.75 * k, 996 + k * 13
+        g.box('body', 'Black', X(px) - 0.0012, X(px) + 0.0007, Y(py) - 0.0009, Y(py) + 0.0009, 0.018, 0, 0.0003)
     for s in (-1, 1):
         g.plate('body', 'Stipple', [P(1256, 950, 0.003), P(1338, 958, 0.006), P(1352, 1010, 0.02), P(1376, 1050, 0.02), P(1384, 1108, 0.006), P(1256, 1112, 0.004)], 0.0016, s * 0.0162, 0.0006)
         g.plate('body', 'Rubber', [P(1260, 990, 0.004), P(1340, 1076, 0.006), P(1330, 1092, 0.006), P(1260, 1040, 0.004)], 0.0012, s * 0.017, 0.0005)
@@ -911,7 +904,7 @@ def deagle():
     for px, py, r in ((1121, 909, 0.0042), (1120, 930, 0.003), (1219, 980, 0.0032)):
         g.screw(*P(px, py), 0.0156 if py < 950 else 0.0066, r, mat='Black', slot=False)
     # magazine
-    g.plate('magazine', 'Metal', [P(1252, 900), P(1340, 906), P(1372, 1132), P(1246, 1132)], 0.0205, 0, 0.0035, 0.002, steps=3)
+    g.plate('magazine', 'Metal', [P(1252, 900), P(1340, 906), P(1372, 1132), P(1246, 1132)], 0.0205, 0, 0.0035, 0.002, [window([(-0.0122, 0.0045), (-0.0176, -0.076)], 0.0118)], steps=3)
     g.plate('magazine', 'Metal', [P(1234, 1144, 0.002), P(1362, 1144, 0.002), P(1362, 1154, 0.002), P(1240, 1155, 0.002)], 0.029, 0, 0.0015)
     g.lips(X(1338), X(1254), Y(906), 0.0074, 0.0022)
     # sights, tops level
@@ -1018,13 +1011,7 @@ def m4a1():
     g.crown('barrel', 0.552, 0.0082, 0.0044, 'BarrelTip')
     # thirty round magazine, gently curved
     mag = [P(414, 752), P(474, 752), P(476, 800), P(470, 860, 0.1), P(462, 905), P(404, 896), P(412, 850, 0.1), P(415, 800)]
-    g.plate('magazine', f, mag, 0.0225, 0, 0.0032, 0.001, steps=3)
-    for s in (-1, 1):                                                          # pressed ribs
-        for k in range(4):
-            a = 0.14 + k * 0.24
-            pts = [(P(474, 812), P(415, 808)), (P(470, 856), P(411, 850)), (P(463, 894), P(406, 886))]
-            line = [np.array(u) * (1 - a) + np.array(v) * a for u, v in pts]
-            g.plate('magazine', f, [line[0] - [0.002, 0], line[1] - [0.002, 0], line[2] - [0.002, 0], line[2] + [0.002, 0], line[1] + [0.002, 0], line[0] + [0.002, 0]], 0.0018, s * 0.0112, 0.0006, tint=1.15)
+    g.plate('magazine', f, mag, 0.0225, 0, 0.0032, 0.001, [window([(0.1229, 0.0085), (0.1213, -0.038), (0.1262, -0.093), (0.135, -0.138)], 0.0185)], steps=3)
     g.plate('magazine', f, [P(402, 894), P(464, 904), P(463, 916, 0.002), P(400, 905, 0.002)], 0.027, 0, 0.002)
     g.lips(X(472), X(416), Y(751.5), 0.0084)
     # folding iron sights, up. Hidden by the game when an optic is fitted.

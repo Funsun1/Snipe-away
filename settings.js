@@ -6,15 +6,16 @@ const tipBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 
 
 const SETTINGS = {
   defaults: { lefty: false, height: 0, lift: 0, crouchButton: true, handTracking: false, throwPower: 1, softFlash: false, tapGrip: false, stick: 1, snap: 30,
-    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0, haptics: 2, buzzLength: 1, thermal: 0, semi: false },
+    stock: true, steady: 2, shoulderY: 1, shoulderX: 1, stockLen: 1, gunAngle: 0, haptics: 2, buzzLength: 1, thermal: 0, semi: false,
+    vol: { mine: 1, others: 1, mech: 1, reload: 1, steps: 1, flyby: 1, ambience: 1, echo: 1, ui: 1 } },
 
   // ---------- menu ----------
   build: function (game) {
     game.menu = make(game.el, 'entity', { visible: false });
-    make(game.menu, 'plane', { width: 1.75, height: 1.95, color: '#14171a', material: 'shader: flat', position: '0 -0.05 -0.01' });
+    make(game.menu, 'plane', { width: 1.75, height: 2.08, color: '#14171a', material: 'shader: flat', position: '0 -0.11 -0.01' });
     game.menuStats = game.button(game.menu, 0, 0.62, 0, 1.6, 0.46, '', null, true, 44);
     const version = panel(0.6, 0.11, { clear: true, size: 17 });
-    version.mesh.position.set(0.55, -0.955, 0.002);
+    version.mesh.position.set(0.55, -1.085, 0.002);
     game.menu.object3D.add(version.mesh);
     version.setAttribute('value', 'SNIPE AWAY - BETA v' + GAME_VERSION);
     const sv = game.save, onoff = v => v ? 'On' : 'Off';
@@ -54,6 +55,27 @@ const SETTINGS = {
         [() => 'Use my real height', () => { sv.height = 0; sv.lift = 0; SETTINGS.settle(game); }]
       ]
     };
+    // a slider per kind of sound: each press steps it up, then round to off
+    const STEPS = [0, 0.25, 0.5, 0.75, 1, 1.25];
+    pages.SOUND = MIXER.map(([key, label]) => {
+      const level = () => { const v = (sv.vol || {})[key]; return v === undefined ? 1 : v; };
+      return [() => label + ': ' + Math.round(level() * 100) + '%', () => { sv.vol = Object.assign({}, sv.vol, { [key]: STEPS[(STEPS.indexOf(level()) + 1) % STEPS.length] }); }];
+    });
+    // how this gun sits in your hands: each press moves one step, wrapping round
+    const grip = (key, label, reach) => [
+      () => { const v = gripTweak(sv, sv.rifle)[key]; return label + ': ' + (v > 0 ? '+' : '') + v; },
+      () => {
+        const now = gripTweak(sv, sv.rifle);
+        now[key] = now[key] >= reach ? -reach : now[key] + 1;
+        sv.grip = Object.assign({}, sv.grip, { [sv.rifle]: now });
+        game.seatGunHand();
+        if (game.twoHand) game.holdForend();
+      }];
+    pages.GRIP = [
+      grip('up', 'Hand up / down', 3), grip('depth', 'Hand back / fwd', 3), grip('wrist', 'Wrist angle', 3), grip('wrap', 'Finger wrap', 2),
+      grip('support', 'Support hand fwd', 3), grip('gun', 'Gun fwd / back', 3),
+      [() => 'Reset ' + RIFLES[sv.rifle].name, () => { sv.grip = Object.assign({}, sv.grip, { [sv.rifle]: {} }); game.seatGunHand(); if (game.twoHand) game.holdForend(); }]
+    ];
     game.menuPage = 'GAME';
     const slots = [];
     const refresh = () => {
@@ -65,11 +87,11 @@ const SETTINGS = {
       });
     };
     const tabs = Object.keys(pages).map((name, i) => {
-      const b = game.button(game.menu, (i - 1.5) * 0.42, 0.22, 0, 0.4, 0.18, name, () => { game.menuPage = name; refresh(); }, true);
+      const b = game.button(game.menu, (i - 2.5) * 0.286, 0.22, 0, 0.275, 0.18, name, () => { game.menuPage = name; refresh(); }, true);
       b.page = name;
       return b;
     });
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 9; k++) {
       slots.push(game.button(game.menu, k % 2 ? 0.42 : -0.42, -0.08 - 0.26 * Math.floor(k / 2), 0, 0.8, 0.22, '', () => {
         const item = pages[game.menuPage][k];
         if (!item) return;

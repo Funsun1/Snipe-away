@@ -1,63 +1,134 @@
 // Rounds you can see in the magazines, and in the chamber.
 
-// cartridge length and radius per gun, same order as RIFLES
-// .338 Lapua, 7.62x54R, .50 BMG, .308, 9 mm, 9 mm, .50 AE, 5.56
-const CARTRIDGE = [[0.0925, 0.0071], [0.0765, 0.006], [0.1355, 0.01], [0.0705, 0.0058], [0.0295, 0.0048], [0.0295, 0.0048], [0.041, 0.0068], [0.057, 0.0047]];
+// Each cartridge in millimetres, from dimension drawings: rim diameter and thickness, extraction groove, case body,
+// shoulder (bottlenecks only), neck / mouth, case length, overall length and bullet diameter.
+const SHELLS = {
+  '9x19':  { rim: 9.96, thick: 1.27, groove: 8.79, groveEnd: 2.98, base: 9.93, mouth: 9.65, caseLen: 19.15, oal: 29.69, bullet: 9.01 },
+  '50AE':  { rim: 12.9, thick: 1.5, groove: 11.2, groveEnd: 3.94, base: 13.79, mouth: 13.5, caseLen: 32.64, oal: 40.5, bullet: 12.7 },
+  '556':   { rim: 9.6, thick: 1.14, groove: 8.43, groveEnd: 3.13, base: 9.58, shoulder: [36.52, 9.0], neck: [39.55, 6.43], mouth: 6.43, caseLen: 44.7, oal: 57.4, bullet: 5.7 },
+  '762R':  { rim: 14.48, thick: 1.63, base: 12.42, shoulder: [39.45, 11.73], neck: [43.4, 8.6], mouth: 8.6, caseLen: 53.7, oal: 77.16, bullet: 7.92 },
+  '338':   { rim: 14.93, thick: 1.5, groove: 13.2, groveEnd: 3.9, base: 14.91, shoulder: [54.9, 13.8], neck: [60.6, 9.41], mouth: 9.41, caseLen: 69.2, oal: 93.5, bullet: 8.61 },
+  '50BMG': { rim: 20.4, thick: 2.1, groove: 17.3, groveEnd: 5.3, base: 20.4, shoulder: [76.4, 18.1], neck: [84, 14.2], mouth: 14.2, caseLen: 99.3, oal: 138, bullet: 12.96 },
+  '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 }
+};
+const SHELL_OF = ['338', '762R', '50BMG', '308', '9x19', '9x19', '50AE', '556'];
+// cartridge length and radius per gun (metres), same order as RIFLES
+const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
+
+// Where the rounds lie inside each magazine (model coords): the line their centres follow, top round first.
+// These match the viewing windows cut into the magazines by make_rifles.py.
+const STACKS = [
+  { line: [[0.152, -0.023], [0.152, -0.056]], double: true, inner: 0.0138 },           // AWM
+  { line: [[0.146, -0.0142], [0.157, -0.069]], double: true, inner: 0.0125 },          // SVD
+  { line: [[0.185, -0.030], [0.185, -0.078]], double: true, inner: 0.0188 },           // TAC-50
+  { line: [[0.143, -0.020], [0.143, -0.041]], double: true, inner: 0.013 },            // Scout
+  { line: [[-0.006, 0.008], [-0.0333, -0.054]], double: true, inner: 0.0098 },         // Glock
+  { line: [[-0.0062, 0.019], [-0.0517, -0.072]], double: false, inner: 0.006 },        // Luger
+  { line: [[-0.0122, 0.004], [-0.0176, -0.074]], double: false, inner: 0.0092 },       // Desert Eagle
+  { line: [[0.1229, 0.0085], [0.1213, -0.038], [0.1262, -0.093], [0.135, -0.137]], double: true, inner: 0.0103 }   // M4A1
+];
 
 const ROUNDS = {
   cache: {},
+  mats: null,
 
+  material: function () {
+    if (!ROUNDS.mats) {
+      ROUNDS.mats = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.45, emissive: '#241a08' });
+      ROUNDS.mats.name = 'Dot';          // so gun skins leave it alone
+    }
+    return ROUNDS.mats;
+  },
+
+  // one whole cartridge, turned like the real thing: primer, rim, extraction groove, brass case, copper bullet
   geometry: function (i) {
-    if (ROUNDS.cache[i]) return ROUNDS.cache[i];
-    const [len, r] = CARTRIDGE[i];
-    const paint = (geo, color) => {
-      const g = geo.toNonIndexed(), c = new THREE.Color(color), a = [];
-      for (let k = 0; k < g.attributes.position.count; k++) a.push(c.r, c.g, c.b);
-      g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3));
-      return g;
+    const id = SHELL_OF[i];
+    if (ROUNDS.cache[id]) return ROUNDS.cache[id];
+    const s = SHELLS[id], L = s.oal, pos = [], nor = [], col = [];
+    const turn = (profile, colour) => {          // profile: [[millimetres from the base, diameter], ...]
+      for (let k = 1; k < profile.length; k++) {
+        const g = new THREE.LatheGeometry([profile[k - 1], profile[k]].map(([y, d]) => new THREE.Vector2(d / 2000, (y - L / 2) / 1000)), 12).toNonIndexed();
+        g.computeVertexNormals();
+        const c = new THREE.Color(colour), p = g.attributes.position, n = g.attributes.normal;
+        for (let v = 0; v < p.count; v++) { pos.push(p.getX(v), p.getY(v), p.getZ(v)); nor.push(n.getX(v), n.getY(v), n.getZ(v)); col.push(c.r, c.g, c.b); }
+        g.dispose();
+      }
     };
-    const parts = [
-      paint(new THREE.CylinderGeometry(r, r, len * 0.68, 8).translate(0, -len * 0.16, 0), '#c9a14a'),
-      paint(new THREE.ConeGeometry(r * 0.85, len * 0.32, 8).translate(0, len * 0.34, 0), '#b8693c')
-    ];
+    const brass = '#c7a24c', copper = '#b66a3a';
+    turn([[0, 0], [0, s.rim * 0.5]], '#d8d4c8');                                  // primer face
+    turn([[0, s.rim * 0.5], [0, s.rim * 0.56]], '#3a2c14');                       // its pocket
+    turn([[0, s.rim * 0.56], [0, s.rim - 0.5], [0.25, s.rim], [s.thick, s.rim]], brass);
+    const body = s.groove
+      ? [[s.thick, s.rim], [s.thick, s.groove], [s.groveEnd - 0.7, s.groove], [s.groveEnd, s.base]]
+      : [[s.thick, s.rim], [s.thick, s.base]];                                     // rimmed: no groove
+    turn(body, '#a8873c');
+    const from = s.groove ? s.groveEnd : s.thick;
+    turn(s.shoulder ? [[from, s.base], s.shoulder, s.neck, [s.caseLen, s.mouth]] : [[from, s.base], [s.caseLen, s.mouth]], brass);
+    turn([[s.caseLen, s.mouth], [s.caseLen, s.bullet]], '#6d5524');
+    const nose = L - s.caseLen, b = s.bullet;
+    turn([[s.caseLen, b], [s.caseLen + nose * 0.25, b * 0.98], [s.caseLen + nose * 0.52, b * 0.86], [s.caseLen + nose * 0.76, b * 0.64],
+      [s.caseLen + nose * 0.93, b * 0.36], [L, s.shoulder ? 0.6 : b * (id === '50AE' ? 0.34 : 0.16)], [L, 0]], copper);
     const geo = new THREE.BufferGeometry();
-    ['position', 'normal', 'color'].forEach(n => geo.setAttribute(n, new THREE.Float32BufferAttribute([].concat(...parts.map(p => Array.from(p.attributes[n].array))), 3)));
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.rotateZ(-Math.PI / 2);          // point along model +x (forward)
-    return (ROUNDS.cache[i] = geo);
+    return (ROUNDS.cache[id] = geo);
   },
 
-  // the top two rounds, sitting between the feed lips of a magazine node (model coords).
-  // The body of a magazine is closed, so nothing else shows. set mesh.count to show that many.
+  // the rounds and follower inside a magazine node. Nothing ever sits outside the magazine.
   add: function (node, i) {
-    const old = node.getObjectByName('rounds');
-    if (old) return old;
-    node.updateWorldMatrix(false, true);
-    const inverse = node.matrixWorld.clone().invert(), points = [], v = new THREE.Vector3();
-    node.traverse(o => {
-      if (!o.isMesh || o.name === 'rounds' || o.name === 'count') return;
-      const m = inverse.clone().multiply(o.matrixWorld), p = o.geometry.attributes.position;
-      for (let k = 0; k < p.count; k++) points.push(v.fromBufferAttribute(p, k).applyMatrix4(m).clone());
-    });
-    if (!points.length) return null;
-    const top = points.reduce((y, p) => Math.max(y, p.y), -Infinity);
-    let a = Infinity, b = -Infinity;
-    points.forEach(p => { if (p.y > top - 0.004) { a = Math.min(a, p.x); b = Math.max(b, p.x); } });
-    const [len, r] = CARTRIDGE[i];
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3, emissive: '#2a1c08' });
-    const mesh = new THREE.InstancedMesh(ROUNDS.geometry(i), mat, 2);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(Math.min(1, (b - a) / len), 1, 1);
-    // index 0 is the deeper round, staggered to one side
-    [[-0.6, 0.55], [0.5, -0.45]].forEach(([dy, z], k) => {
-      m4.compose(new THREE.Vector3((a + b) / 2, top + r * dy, z * r), q, s);
-      mesh.setMatrixAt(k, m4);
-    });
-    mesh.name = 'rounds';
-    mesh.frustumCulled = false;
-    node.add(mesh);
-    return mesh;
+    let set = node.getObjectByName('rounds');
+    if (set) { set.userData.gun = i; return set; }
+    const stack = STACKS[i], [len, radius] = CARTRIDGE[i];
+    set = new THREE.Group();
+    set.name = 'rounds';
+    const shells = new THREE.InstancedMesh(ROUNDS.geometry(i), ROUNDS.material(), 40);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(len, 0.07) * 0.82, 0.0035, Math.min(radius * 2.2, stack.inner * 1.8)),
+      new THREE.MeshStandardMaterial({ color: '#4a4d50', roughness: 0.6 }));
+    plate.material.name = 'Dot';
+    shells.name = plate.name = 'rounds';
+    shells.frustumCulled = false;
+    set.add(shells, plate);
+    set.userData.gun = i;
+    node.add(set);
+    return set;
   },
 
-  show: function (mesh, n) { if (mesh) mesh.count = Math.max(0, Math.min(2, n)); },
+  // n rounds, top one under the feed lips, the follower under the last. `cap` spreads them to fit the magazine.
+  show: function (set, n, cap, stretch) {
+    if (!set) return;
+    const i = set.userData.gun, [shells, plate] = set.children;
+    n = Math.max(0, Math.min(40, n));
+    cap = cap || RIFLES[i].mag;
+    stretch = stretch || 1;
+    const key = [i, n, cap, stretch].join('/');
+    if (set.userData.key === key) return;
+    set.userData.key = key;
+    const stack = STACKS[i], line = stack.line, [len, radius] = CARTRIDGE[i], d = radius * 2;
+    const top = line[0][1], bottom = line[line.length - 1][1], tall = (top - bottom) * stretch;
+    const pitch = Math.min(stack.double ? d * 0.87 : d * 0.99, tall / Math.max(1, cap - 1));
+    // two columns: side by side only as far as the magazine's inside allows
+    const side = stack.double ? Math.max(0, Math.min(stack.inner - radius, Math.sqrt(Math.max(0, d * d - pitch * pitch)) / 2)) : 0;
+    const along = y => {
+      let k = 1;
+      while (k < line.length - 1 && y < line[k][1]) k++;
+      const a = line[k - 1], b = line[k];
+      return a[0] + (b[0] - a[0]) * (a[1] - y) / (a[1] - b[1]);
+    };
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(i === 6 ? 0.9 : 1, 1 / stretch, 1), v = new THREE.Vector3();
+    for (let k = 0; k < n; k++) {
+      const y = top - k * pitch / stretch;
+      m4.compose(v.set(along(y), y, k % 2 ? -side : side), q, s);
+      shells.setMatrixAt(k, m4);
+    }
+    shells.count = n;
+    shells.instanceMatrix.needsUpdate = true;
+    // the follower takes the place of the next round down; with a full magazine it is hidden under the last one
+    const y = n ? top - (n - 1) * pitch / stretch - (radius + 0.002) / stretch : top - radius / stretch;
+    plate.position.set(along(Math.max(bottom - radius, y)), y, 0);
+    plate.visible = n < cap && y > bottom - radius - 0.004;
+  },
 
   // the one in your gun follows your real ammo count
   tick: function (game) {
@@ -66,7 +137,7 @@ const ROUNDS = {
     if (!mag) return;
     const mesh = ROUNDS.add(mag, i);
     const left = game.slide && i === game.slide.gun ? game.slide.rounds : game.ammo - (game.chambered ? 1 : 0), part = magPart(game, i);
-    ROUNDS.show(mesh, left);
+    ROUNDS.show(mesh, left, game.capacity(i), part ? part.stretch : 1);
     ROUNDS.label(mag, i, left, game.capacity(i), part ? part.stretch : 1);
   },
 
@@ -110,11 +181,11 @@ const ROUNDS = {
       }
     });
     if (!tris.length) return null;
-    const size = box.getSize(new THREE.Vector3()), y = box.min.y + size.y * 0.26;
+    const size = box.getSize(new THREE.Vector3()), y = box.min.y + 0.005;             // on the floorplate, clear of the window
     let a = Infinity, b = -Infinity;             // how deep the magazine is at that height
     tris.forEach(t => t.forEach(v => { if (Math.abs(v.y - y) < size.y * 0.16) { a = Math.min(a, v.x); b = Math.max(b, v.x); } }));
     if (!(b > a)) { a = box.min.x; b = box.max.x; }
-    const mid = (a + b) / 2, w = Math.min(0.026, (b - a) * 0.62), pos = [], uv = [], hit = new THREE.Vector3();
+    const mid = (a + b) / 2, w = Math.min(0.017, (b - a) * 0.5), pos = [], uv = [], hit = new THREE.Vector3();
     const stamp = (from, dir, up, width) => {
       const ray = new THREE.Ray(from, dir);
       let best = null, normal = null, lift = 0;

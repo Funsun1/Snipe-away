@@ -58,7 +58,7 @@ const HANDLING = {
     if (!mesh) return null;
     const part = magPart(this, i);
     if (part) mesh.scale.y = part.stretch;
-    ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), rounds);
+    ROUNDS.show(ROUNDS.add(mesh.children[0].children[0], i), rounds, this.capacity(i), part ? part.stretch : 1);
     ROUNDS.label(mesh.children[0].children[0], i, rounds, this.capacity(i), part ? part.stretch : 1);
     return { mesh: mesh, gun: i, rounds: rounds, speed: new THREE.Vector3(), resting: false };
   },
@@ -479,6 +479,7 @@ const HANDLING = {
     }
     const m = this.mirror();
     at.x *= m;
+    at.z -= gripTweak(this.save, this.save.rifle).support * (r.pistol ? 0.006 : 0.025);      // your support hand further out or closer in
     this.setHand(this.gun.object3D, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1] * m, turn[2] * m, 'YXZ')));
     this.fx.cancelInspect();
   },
@@ -519,10 +520,18 @@ const HANDLING = {
       const [index, grip, thumb] = f;
       let one, rest, top = thumb * 0.8;
       if (this.held && this.held[side]) { one = rest = 0.65 + 0.4 * grip; }            // round a grenade
-      else if (side === 'main' && this.mainOn) { one = 0.3 + 0.9 * index; rest = 1.15 + 0.25 * grip; }   // on the pistol grip
+      else if (side === 'main' && this.mainOn) {                                      // on this gun's grip
+        const fit = GRIPS[this.save.rifle];
+        one = fit.trigger + 0.9 * index;
+        rest = fit.wrap + 0.2 * grip + gripTweak(this.save, this.save.rifle).wrap * 0.08;
+      }
       else if (side === 'off' && (this.holding || this.slide)) { rest = 0.75 + 0.35 * Math.max(grip, index); one = rest; }
       else if (side === 'off' && this.boltBy) { rest = 0.55 + 0.7 * Math.max(grip, index); one = rest; }
-      else if (side === 'off' && this.twoHand) { rest = 0.45 + 0.45 * grip; one = rest + 0.25 * index; top = 0; }
+      else if (side === 'off' && this.twoHand) {
+        rest = GRIPS[this.save.rifle].support + 0.3 * grip + gripTweak(this.save, this.save.rifle).wrap * 0.08;
+        one = rest + 0.25 * index;
+        top = 0;
+      }
       else { one = 0.12 + Math.max(1.2 * index, 0.25 * grip); rest = 0.15 + 1.25 * grip; }
       // with hand tracking, each finger does what your own finger is doing (round a gun only the trigger finger is free)
       const real = this.save.handTracking && this.realCurl && this.realCurl[side];

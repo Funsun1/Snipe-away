@@ -17,6 +17,21 @@ const FEEL = [
   { back: 0.016, rise: 0.030, side: 0.013, twist: 0.012, snap: 30, buzz: [0.55, 35], lag: 0.022 }    // M4A1, short fast taps
 ];
 
+// How each gun is held, same order as RIFLES. wrap: how far the three lower fingers close round the grip.
+// trigger: how bent the trigger finger rests. tilt: wrist angle (radians). support: how far the other hand's fingers close.
+const GRIPS = [
+  { wrap: 1.08, trigger: 0.28, tilt: 0.05, support: 0.5 },   // AWM, deep thumbhole-style grip
+  { wrap: 1.12, trigger: 0.3,  tilt: 0.08, support: 0.5 },   // SVD skeleton stock
+  { wrap: 1.05, trigger: 0.28, tilt: 0.03, support: 0.38 },  // TAC-50, wide forend
+  { wrap: 1.14, trigger: 0.3,  tilt: 0.05, support: 0.55 },  // Scout, slim
+  { wrap: 1.2,  trigger: 0.34, tilt: 0,    support: 0.9 },   // Glock: high, tight, support hand wrapped over
+  { wrap: 1.15, trigger: 0.36, tilt: 0.14, support: 0.85 },  // Luger: steep grip, wrist follows it
+  { wrap: 1.0,  trigger: 0.26, tilt: 0.04, support: 0.72 },  // Desert Eagle: a big grip, fingers reach less far round
+  { wrap: 1.22, trigger: 0.3,  tilt: -0.04, support: 0.42 }  // M4A1: upright grip, open hand under the rail
+];
+// your own adjustments, saved per gun: steps either side of the standard hold
+const gripTweak = (save, i) => Object.assign({ up: 0, depth: 0, wrist: 0, support: 0, wrap: 0, gun: 0 }, (save.grip || {})[i]);
+
 // the virtual stock: where your shoulder is below and beside your eyes, and how firmly the gun seats
 const STOCK = {
   height: [0.18, 0.14, 0.10], width: [0.07, 0.10, 0.14], length: [-0.05, 0, 0.05],
@@ -96,6 +111,7 @@ const POSE = {
     }
     let q = handQ.clone().multiply(local);
     const hold = pointed ? new THREE.Vector3().fromArray(r.hold) : new THREE.Vector3();
+    if (pointed) hold.z += gripTweak(this.save, i).gun * 0.01;                  // your own "gun forward / back"
     let grip = main.position.clone();          // where the pistol grip goes: in your palm
 
     // 3. virtual shoulder stock, long guns only

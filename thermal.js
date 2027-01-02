@@ -49,7 +49,7 @@ const THERMAL = {
     varying vec3 vWorld, vFwd, vRight, vUp, vCentre;
     varying vec2 vLocal;
     uniform sampler2D map;
-    uniform float field, lit;
+    uniform float field, lit, square;
     uniform int mode;
     vec3 ramp(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
       return t < 0.34 ? mix(a, b, t / 0.34) : t < 0.67 ? mix(b, c, (t - 0.34) / 0.33) : mix(c, d, (t - 0.67) / 0.33);
@@ -75,7 +75,8 @@ const THERMAL = {
       float soft = max(fwidth(p.x), fwidth(p.y));
       vec3 mark = mode == 2 || mode == 3 ? vec3(1.0, 0.15, 0.05) : vec3(0.6, 1.0, 0.85);
       col = mix(col, mark, (1.0 - smoothstep(-soft * 0.5, soft * 0.8, s)) * lit);
-      col *= 1.0 - smoothstep(0.88, 1.0, length(vLocal));                // rim of the eyepiece
+      float rim = square > 0.5 ? max(abs(vLocal.x), abs(vLocal.y)) : length(vLocal);
+      col *= 1.0 - smoothstep(0.9, 1.0, rim);                            // edge of the eyepiece or screen
       gl_FragColor = vec4(col, 1.0);
     }`,
 
@@ -91,16 +92,24 @@ const THERMAL = {
       this.paint.uniformsNeedUpdate = true;
     };
     this.screen = new THREE.ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, field: { value: OPTICS.FIELD }, lit: { value: 0 }, mode: { value: 0 }, radius: { value: OPTICS.WINDOWS.thermal.w } },
+      uniforms: { map: { value: this.target.texture }, field: { value: OPTICS.FIELD }, lit: { value: 0 }, mode: { value: 0 }, radius: { value: OPTICS.WINDOWS.thermal.w }, square: { value: 0 } },
+      vertexShader: OPTICS.VERTEX, fragmentShader: this.SCREEN
+    });
+    // the second sight shows the same picture on a square screen
+    const u = this.screen.uniforms;
+    this.flat = new THREE.ShaderMaterial({
+      uniforms: { map: u.map, field: u.field, lit: u.lit, mode: u.mode, radius: { value: OPTICS.WINDOWS.thermal2.w }, square: { value: 1 } },
       vertexShader: OPTICS.VERTEX, fragmentShader: this.SCREEN
     });
   },
 
   // the lit display deep in the eyepiece
-  display: function () {
+  display: function (id) {
     this.setup();
-    const win = OPTICS.WINDOWS.thermal;
-    const mesh = new THREE.Mesh(new THREE.CircleGeometry(win.w, 32), this.screen);
+    const win = OPTICS.WINDOWS[id];
+    const mesh = id === 'thermal2'
+      ? new THREE.Mesh(new THREE.PlaneGeometry(win.w * 2, win.h * 2), this.flat)
+      : new THREE.Mesh(new THREE.CircleGeometry(win.w, 32), this.screen);
     mesh.position.set(0, win.y, win.z);
     mesh.name = 'reticle';
     return mesh;
@@ -121,7 +130,7 @@ const THERMAL = {
     game.pulse('off', 0.3, 20);
   },
 
-  fitted: game => !!(game.optic && game.optic.id === 'thermal'),
+  fitted: game => !!(game.optic && (game.optic.id === 'thermal' || game.optic.id === 'thermal2')),
 
   // is your free hand on the sight's housing?
   touched: function (game) {

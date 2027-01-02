@@ -13,6 +13,44 @@ const GUN_CLIPS = {
   '6shot': [12.1, 1.7], '6quiet': [20.5403, 0.6086], '6in': [37.9575, 0.514], '6out': [38.5214, 0.4639], '6back': [39.0354, 0.4646], '6home': [39.55, 0.465], '6dry': [40.065, 0.3136],
   '7shot': [13.85, 1.25], '7shotb': [15.15, 1.25], '7quiet': [21.1988, 0.4254], '7in': [40.4286, 0.562], '7out': [41.0407, 0.462], '7back': [41.5527, 0.412], '7home': [42.0147, 0.412], '7dry': [42.4767, 0.312]
 };
+// Your own recordings (packs.ogg, built by make_packs.py from Sounds/): several takes of each shot.
+// Anything a gun has no recording for (AWM, TAC-50, Scout, the Luger's bang, suppressed shots) comes from guns.ogg.
+const PACK_CLIPS = {
+  '1shot': [[0.0, 1.2], [1.25, 1.15], [2.45, 1.2966], [3.7966, 1.7353]],
+  '1dry': [[5.5819, 0.38]],
+  '1out': [[6.0119, 0.5]],
+  '1in': [[6.5619, 0.7]],
+  '1back': [[7.3119, 0.32]],
+  '1home': [[7.6819, 0.4]],
+  '4shot': [[8.1319, 0.4568], [8.6387, 0.45], [9.1387, 0.45], [9.6387, 0.4568], [10.1455, 0.4554]],
+  '4out': [[10.6509, 0.19]],
+  '4in': [[10.8909, 0.3]],
+  '4back': [[11.2409, 0.11]],
+  '4home': [[11.4009, 0.3]],
+  '4dry': [[11.7509, 0.12]],
+  '5out': [[11.9209, 0.3]],
+  '5in': [[12.2709, 0.5]],
+  '5back': [[12.8209, 0.2]],
+  '5home': [[13.0709, 0.2]],
+  '5dry': [[13.3209, 0.12]],
+  '6shot': [[13.4909, 1.23], [14.7709, 1.3], [16.1209, 1.7]],
+  '6out': [[17.8708, 0.2]],
+  '6in': [[18.1208, 0.3]],
+  '6back': [[18.4708, 0.12]],
+  '6home': [[18.6408, 0.25]],
+  '6dry': [[18.9408, 0.12]],
+  '7shot': [[19.1108, 0.92], [20.0808, 0.3859], [20.5167, 0.36], [20.9267, 0.42], [21.3967, 0.4]],
+  '7dry': [[21.8467, 0.2]],
+  '7out': [[22.0967, 0.24]],
+  '7back': [[22.3867, 0.2]],
+  '7home': [[22.6367, 0.28]],
+  '7in': [[22.9667, 0.36]]
+};
+
+// volume sliders, in the order the Sound tab shows them
+const MIXER = [['mine', 'My gun'], ['others', 'Other guns'], ['mech', 'Gun parts'], ['reload', 'Reloading'], ['steps', 'Footsteps'],
+  ['flyby', 'Bullet flybys'], ['ambience', 'Outdoors'], ['echo', 'Echo / rooms'], ['ui', 'Clicks / gear']];
+
 // how loud each gun is, unsuppressed and suppressed
 const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.75, 0.3], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32]];
 
@@ -38,6 +76,10 @@ const SFX = {
 
   // fetched as soon as the page opens, unpacked once sound is allowed to start
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  packs: null,
+  fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  bus: {},
+  takes: {},             // which take of each sound played last
 
   init: function () {
     if (SFX.ctx) { SFX.ctx.resume(); return SFX.ctx; }
@@ -53,11 +95,27 @@ const SFX = {
     const level = a.createGain();
     level.gain.value = 1.5;
     SFX.ears.connect(level).connect(SFX.out).connect(a.destination);
+    MIXER.forEach(([name]) => { SFX.bus[name] = a.createGain(); SFX.bus[name].connect(SFX.ears); });
     // walls indoors, and slap-back off trees and buildings outdoors
     SFX.room = SFX.space(0.6, [[0.011, 0.6], [0.019, 0.5], [0.031, 0.4], [0.047, 0.3]], 9, 0.5);
     SFX.open = SFX.space(2.0, [[0.14, 0.35], [0.31, 0.25], [0.55, 0.18], [0.9, 0.11]], 3, 0.12);
     SFX.fetchGuns.then(data => data && a.decodeAudioData(data)).then(b => { SFX.guns = b || null; }).catch(() => {});
+    SFX.fetchPacks.then(data => data && a.decodeAudioData(data)).then(b => { SFX.packs = b || null; }).catch(() => {});
     return a;
+  },
+
+  // where to find one sound of gun i: your recording if there is one, otherwise the old library one
+  find: function (i, name) {
+    const takes = SFX.packs && PACK_CLIPS[i + name];
+    if (takes) {
+      let k = Math.floor(Math.random() * takes.length);
+      if (takes.length > 1 && k === SFX.takes[i + name]) k = (k + 1) % takes.length;      // never the same take twice running
+      SFX.takes[i + name] = k;
+      return { buffer: SFX.packs, at: takes[k][0], length: takes[k][1], own: true };
+    }
+    let clip = GUN_CLIPS[i + name];
+    if (name === 'shot' && GUN_CLIPS[i + 'shotb'] && Math.random() < 0.5) clip = GUN_CLIPS[i + 'shotb'];
+    return SFX.guns && clip ? { buffer: SFX.guns, at: clip[0], length: clip[1] } : null;
   },
 
   // an echo made in code: a few sharp reflections and a fading tail
@@ -78,7 +136,7 @@ const SFX = {
     }
     const echo = a.createConvolver();
     echo.buffer = buffer;
-    echo.connect(SFX.ears);
+    echo.connect(SFX.bus.echo);
     return echo;
   },
 
@@ -100,7 +158,7 @@ const SFX = {
       tone.gain.value = GUN_BODY[i][1];
     }
     gain.gain.value = level;
-    src.connect(tone).connect(gain).connect(shape).connect(SFX.ears);
+    src.connect(tone).connect(gain).connect(shape).connect(SFX.bus.mine);
     send.gain.value = (game.inLobby ? 0.8 : 0.55) * (suppressed ? 0.3 : 1);
     shape.connect(send).connect(game.inLobby ? SFX.room : SFX.open);
     return gain;
@@ -118,46 +176,45 @@ const SFX = {
     return (SFX.cache[key] = buffer);
   },
 
-  play: function (game, buffer, volume, rate) {
+  play: function (game, buffer, volume, rate, bus) {
     if (!game.save.sound) return;
     const a = SFX.ctx, src = a.createBufferSource(), gain = a.createGain();
     src.buffer = buffer;
     src.playbackRate.value = rate || 1;
     gain.gain.value = volume;
-    src.connect(gain).connect(SFX.ears);
+    src.connect(gain).connect(SFX.bus[bus || 'ui']);
     src.start();
   },
 
   // one recorded sound of gun i: shot, quiet, in, out, up, back, home or dry. False if it is not ready.
   gun: function (game, i, name, level, rate) {
-    const a = SFX.init(), clip = GUN_CLIPS[i + name];
-    if (!SFX.guns || !clip) return false;
+    const a = SFX.init(), clip = SFX.find(i, name);
+    if (!clip) return false;
     if (!game.save.sound) return true;
     const src = a.createBufferSource(), now = a.currentTime;
-    src.buffer = SFX.guns;
+    src.buffer = clip.buffer;
     src.playbackRate.value = (rate || 1) * (0.98 + Math.random() * 0.04);
     let gain;
-    if (name.startsWith('shot') || name === 'quiet') {
+    if (name === 'shot' || name === 'quiet') {
       const suppressed = name === 'quiet';
       gain = SFX.blast(game, src, i, level * (suppressed ? 1.25 : 2.1), suppressed);
-      if (!suppressed && game.inLobby) {          // indoors the long outdoor echo in the recording is cut short
+      if (!suppressed && game.inLobby && !clip.own) {          // indoors the long outdoor echo in the recording is cut short
         gain.gain.setValueAtTime(level * 2.1, now + 0.25);
         gain.gain.exponentialRampToValueAtTime(level * 0.04, now + 1.1);
       }
     } else {
       gain = a.createGain();
-      gain.gain.value = level;
-      src.connect(gain).connect(SFX.ears);
+      gain.gain.value = level * (clip.own ? 1.3 : 1);
+      src.connect(gain).connect(SFX.bus[name === 'in' || name === 'out' ? 'reload' : 'mech']);
     }
-    src.start(now, clip[0], clip[1]);
+    src.start(now, clip.at, clip.length);
     return true;
   },
 
   shot: function (game, i, suppressed) {
     if (!game.save.sound) return;
     SFX.init();
-    const take = !suppressed && GUN_CLIPS[i + 'shotb'] && Math.random() < 0.5 ? 'shotb' : 'shot';      // no two bursts alike
-    if (SFX.gun(game, i, suppressed ? 'quiet' : take, GUN_LEVEL[i][suppressed ? 1 : 0])) return;
+    if (SFX.gun(game, i, suppressed ? 'quiet' : 'shot', GUN_LEVEL[i][suppressed ? 1 : 0])) return;
     const v = SHOT_VOICES[i] || SHOT_VOICES[0];
     const buffer = suppressed
       ? SFX.render('quiet' + i, 0.4, (t, n, f) =>            // a dull cough and the action clacking
@@ -172,26 +229,206 @@ const SFX = {
         [[0.19, 0.5], [0.43, 0.34], [0.78, 0.22], [1.25, 0.14]].forEach(([at, level]) => { if (t > at) echo += level * Math.exp(-(t - at) * 7); });
         return (crack + boom + body + f(500) * 4 * echo) * 0.8 * Math.min(1, (v.echo - t) * 3);
       });
-    SFX.play(game, buffer, suppressed ? 0.6 : v.gain * 1.6, 0.97 + Math.random() * 0.06);
+    SFX.play(game, buffer, suppressed ? 0.6 : v.gain * 1.6, 0.97 + Math.random() * 0.06, 'mine');
   },
 
-  // somebody else firing: the recording of their gun, quieter and duller with distance
-  distant: function (game, i, metres) {
-    const a = SFX.init(), clip = GUN_CLIPS[i + 'shot'];
-    if (!SFX.guns || !clip) return false;
+  // ---------- sounds out in the world: they come from where they happen ----------
+  // an input that places whatever you feed it at a point (head-related, so left, right and behind are clear)
+  point: function (at) {
+    const a = SFX.ctx, p = a.createPanner();
+    p.panningModel = 'HRTF';
+    p.rolloffFactor = 0;                // loudness with distance is set by hand
+    SFX.move(p, at);
+    return p;
+  },
+  move: function (p, at, when) {
+    if (p.positionX) {
+      if (when === undefined) { p.positionX.value = at.x; p.positionY.value = at.y; p.positionZ.value = at.z; }
+      else { p.positionX.linearRampToValueAtTime(at.x, when); p.positionY.linearRampToValueAtTime(at.y, when); p.positionZ.linearRampToValueAtTime(at.z, when); }
+    } else p.setPosition(at.x, at.y, at.z);
+  },
+  head: new THREE.Vector3(),
+  listen: function (game) {
+    const a = SFX.ctx, l = a.listener, cam = game.el.camera;
+    const at = cam.getWorldPosition(SFX.head), q = cam.getWorldQuaternion(new THREE.Quaternion());
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    if (l.positionX) {
+      [['positionX', at.x], ['positionY', at.y], ['positionZ', at.z], ['forwardX', f.x], ['forwardY', f.y], ['forwardZ', f.z], ['upX', up.x], ['upY', up.y], ['upZ', up.z]]
+        .forEach(([k, v]) => { l[k].value = v; });
+    } else { l.setPosition(at.x, at.y, at.z); l.setOrientation(f.x, f.y, f.z, up.x, up.y, up.z); }
+  },
+
+  // somebody else firing: their gun, from where they stand. Only a little duller far off; muffled more behind cover
+  voices: [],
+  remote: function (game, i, from) {
+    const a = SFX.init(), clip = SFX.find(i, 'shot');
+    if (!clip) return false;
     if (!game.save.sound) return true;
-    const src = a.createBufferSource(), air = a.createBiquadFilter(), gain = a.createGain();
-    src.buffer = SFX.guns;
-    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    SFX.listen(game);
+    const ear = SFX.head, metres = ear.distanceTo(from);
+    const covered = game.woods && !WOODS.sees(from, ear);
+    const src = a.createBufferSource(), air = a.createBiquadFilter(), gain = a.createGain(), send = a.createGain(), where = SFX.point(from);
+    src.buffer = clip.buffer;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;
     air.type = 'lowpass';
-    air.frequency.value = Math.max(700, 14000 - metres * 150);
-    gain.gain.value = Math.min(1, 11 / (9 + metres)) * GUN_LEVEL[i][0];
-    src.connect(air).connect(gain).connect(SFX.ears);
-    const send = a.createGain();                  // the further off, the more of what you hear is echo
-    send.gain.value = Math.min(1.4, 0.3 + metres / 50);
-    gain.connect(send).connect(game.inLobby ? SFX.room : SFX.open);
-    src.start(a.currentTime + Math.min(0.35, metres / 343), clip[0], clip[1]);       // sound takes a moment to arrive
+    air.frequency.value = covered ? 2800 : Math.max(3500, 20000 / (1 + metres / 55));
+    gain.gain.value = GUN_LEVEL[i][0] * 2.2 / (1 + metres / 20) * (covered ? 0.6 : 1);
+    src.connect(air).connect(gain).connect(where).connect(SFX.bus.others);
+    send.gain.value = Math.min(0.9, 0.18 + metres / 90) * (covered ? 1.3 : 1);       // further off, more of it is echo
+    gain.connect(send).connect(game.inLobby || SFX.roofed(game) ? SFX.room : SFX.open);
+    const now = a.currentTime;
+    src.start(now + Math.min(0.4, metres / 343), clip.at, clip.length);              // sound takes a moment to arrive
+    if (SFX.voices.length >= 12) { const old = SFX.voices.shift(); try { old.stop(); } catch (e) { /* already over */ } }
+    SFX.voices.push(src);
+    src.onended = () => { const k = SFX.voices.indexOf(src); if (k >= 0) SFX.voices.splice(k, 1); where.disconnect(); send.disconnect(); };
     return true;
+  },
+
+  // a bullet going past your head: a snap if it is very close, then the hiss moving the way the bullet went
+  flyby: function (game, from, to) {
+    if (!game.save.sound || !SFX.ctx) return;
+    SFX.listen(game);
+    const head = SFX.head.clone(), dir = to.clone().sub(from), length = dir.length();
+    if (length < 4) return;
+    dir.divideScalar(length);
+    const along = head.clone().sub(from).dot(dir);
+    if (along < 3 || along > length + 12) return;                   // it never got past you
+    const closest = from.clone().addScaledVector(dir, along), miss = closest.distanceTo(head);
+    if (miss > 3.2) return;
+    const a = SFX.ctx, now = a.currentTime + Math.min(0.3, along / 700), near = 1 - miss / 3.2;
+    const k = Math.floor(Math.random() * 3);
+    const buffer = SFX.render('flyby' + k, 0.3, (t, n, f) => {
+      const snap = n() * Math.exp(-t * 320) * 0.9;
+      const hiss = f(5200 - k * 900) * 3.2 * Math.exp(-Math.pow((t - 0.07) * (20 + k * 4), 2));
+      return snap + hiss + Math.sin(6.28 * (1900 + k * 260 - t * 4200) * t) * 0.12 * Math.exp(-Math.pow((t - 0.08) * 16, 2));
+    });
+    const src = a.createBufferSource(), gain = a.createGain(), where = SFX.point(closest.clone().addScaledVector(dir, -6));
+    src.buffer = buffer;
+    src.playbackRate.value = 0.9 + Math.random() * 0.25;
+    gain.gain.value = 0.35 + near * 0.9;
+    src.connect(gain).connect(where).connect(SFX.bus.flyby);
+    if (where.positionX) [where.positionX, where.positionY, where.positionZ].forEach(p => p.setValueAtTime(p.value, now));
+    SFX.move(where, closest.clone().addScaledVector(dir, 8), now + 0.2);
+    src.start(now);
+    src.onended = () => where.disconnect();
+  },
+
+  // under a roof out in the woods?
+  roofed: function (game) {
+    const spots = game.woods && typeof FIELDS !== 'undefined' && FIELDS.indoors;
+    return !!spots && spots.some(s => Math.hypot(s[0] - SFX.head.x, s[1] - SFX.head.z) < 2.6);
+  },
+
+  // ---------- footsteps ----------
+  step: function (game, at, speed, mine) {
+    if (!game.save.sound || !SFX.ctx) return;
+    const snow = game.woods && !(mine && SFX.indoors), k = Math.floor(Math.random() * 5), key = (snow ? 'snow' : 'hard') + k;
+    const buffer = SFX.render(key, 0.26, snow
+      ? (t, n, f) => f(2400 + k * 250) * 2.4 * Math.exp(-Math.pow((t - 0.06) * (22 + k), 2)) * (0.55 + 0.45 * Math.abs(Math.sin(t * (380 + k * 47))))      // packed snow creaks
+        + Math.sin(6.28 * 62 * t) * 0.3 * Math.exp(-t * 35)
+      : (t, n, f) => Math.sin(6.28 * (95 + k * 11) * t) * 0.6 * Math.exp(-t * 45) + f(1300 + k * 160) * 2.2 * Math.exp(-t * 38)
+        + (t > 0.05 ? f(2000) * 0.6 * Math.exp(-(t - 0.05) * 60) : 0));
+    const force = Math.max(0.35, Math.min(1.3, speed / 2.6));        // creeping is quiet, running is loud
+    if (mine) { SFX.play(game, buffer, 0.22 * force, 0.92 + Math.random() * 0.16, 'steps'); return; }
+    const a = SFX.ctx, metres = SFX.head.distanceTo(at);
+    if (metres > 28) return;
+    const src = a.createBufferSource(), gain = a.createGain(), where = SFX.point(at);
+    src.buffer = buffer;
+    src.playbackRate.value = 0.9 + Math.random() * 0.18;
+    gain.gain.value = 1.5 * force / (1 + metres / 4.5) * Math.min(1, (28 - metres) / 6);
+    src.connect(gain).connect(where).connect(SFX.bus.steps);
+    src.start();
+    src.onended = () => where.disconnect();
+  },
+
+  walked: 0, last: null, foot: 0, indoors: false,
+  feet: function (game, dt) {
+    const at = SFX.head;
+    if (!SFX.last) SFX.last = at.clone();
+    const moved = Math.hypot(at.x - SFX.last.x, at.z - SFX.last.z);
+    SFX.last.copy(at);
+    const speed = moved / Math.max(dt, 0.001);
+    if (moved > 0.6 || speed < 0.5 || game.spectating || game.replay) { if (speed < 0.2) SFX.walked = 0.45; return; }      // standing still, or you were put somewhere
+    SFX.walked += moved;
+    if (SFX.walked >= (speed > 2.8 ? 1.15 : 0.75)) { SFX.walked = 0; SFX.step(game, at, speed, true); }
+  },
+  others: function (game) {
+    game.bots.forEach(b => {
+      const body = b.el.object3D.visible && b.el.object3D.children[0], st = body && body.userData.rig;
+      if (!st || !st.landed) return;
+      const speed = st.landed;
+      st.landed = 0;
+      SFX.step(game, b.el.object3D.position, speed, false);
+    });
+  },
+
+  // ---------- the outdoors: wind that never repeats the same way, and the odd creak from the trees ----------
+  air: null, next: 0,
+  wind: function () {
+    const a = SFX.ctx, master = a.createGain();
+    master.gain.value = 0;
+    master.connect(SFX.bus.ambience);
+    // two loops of different lengths, each with its own slowly wandering strength and pitch
+    const layers = [[11.3, 320, 0.6], [17.9, 900, 1.4]].map(([seconds, pitch, q]) => {
+      const n = Math.floor(seconds * a.sampleRate), fade = a.sampleRate, raw = new Float32Array(n + fade);
+      let low = 0;
+      for (let i = 0; i < raw.length; i++) { low += (Math.random() * 2 - 1 - low) * 0.12; raw[i] = low; }
+      const buffer = a.createBuffer(1, n, a.sampleRate), d = buffer.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = i < fade ? raw[i] * (i / fade) + raw[n + i] * (1 - i / fade) : raw[i];    // no seam
+      const src = a.createBufferSource(), band = a.createBiquadFilter(), gain = a.createGain();
+      src.buffer = buffer;
+      src.loop = true;
+      band.type = 'bandpass';
+      band.frequency.value = pitch;
+      band.Q.value = q;
+      gain.gain.value = 0.2;
+      src.connect(band).connect(gain).connect(master);
+      src.start();
+      return { band: band, gain: gain, pitch: pitch, next: 0 };
+    });
+    return { master: master, layers: layers };
+  },
+  ambience: function (game) {
+    const a = SFX.ctx, now = a.currentTime, outdoors = !!game.woods && !game.inLobby;
+    if (!outdoors && !SFX.air) return;
+    const air = SFX.air || (SFX.air = SFX.wind());
+    air.master.gain.setTargetAtTime(outdoors ? (SFX.indoors ? 0.22 : 0.65) : 0, now, 0.8);
+    air.layers.forEach(l => {
+      if (now < l.next) return;
+      l.next = now + 2 + Math.random() * 5;
+      l.gain.gain.setTargetAtTime(0.08 + Math.random() * 0.34, now, 1.6);
+      l.band.frequency.setTargetAtTime(l.pitch * (0.65 + Math.random() * 0.8), now, 2.2);
+    });
+    if (!outdoors || now < SFX.next) return;
+    SFX.next = now + 6 + Math.random() * 12;
+    const turn = Math.random() * Math.PI * 2, far = 8 + Math.random() * 20;
+    const at = { x: SFX.head.x + Math.cos(turn) * far, y: SFX.head.y + 1 + Math.random() * 4, z: SFX.head.z + Math.sin(turn) * far };
+    const k = Math.floor(Math.random() * 4);
+    const buffer = SFX.render('creak' + k, 0.9, k < 2
+      ? t => Math.sin(6.28 * (210 + k * 70) * t + Math.sin(6.28 * 23 * t) * 5) * (Math.sin(6.28 * (13 + k * 4) * t) > 0.2 ? 0.35 : 0.05) * Math.sin(Math.PI * t / 0.9)     // a trunk creaking
+      : (t, n, f) => f(1500) * 1.4 * Math.sin(Math.PI * t / 0.9) * (k === 2 ? 1 : Math.abs(Math.sin(t * 31))));        // snow sliding off a branch
+    const src = a.createBufferSource(), gain = a.createGain(), where = SFX.point(at);
+    src.buffer = buffer;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    gain.gain.value = 2.2 / (1 + far / 8);
+    src.connect(gain).connect(where).connect(air.master);
+    src.start();
+    src.onended = () => where.disconnect();
+  },
+
+  // once a frame: where your ears are, the sliders, footsteps and weather
+  tick: function (game, delta) {
+    if (!SFX.ctx || SFX.ctx.state !== 'running') return;
+    const vol = game.save.vol || {};
+    MIXER.forEach(([name]) => {
+      const want = game.save.sound ? (vol[name] === undefined ? 1 : vol[name]) : 0;
+      if (SFX.bus[name].gain.value !== want) SFX.bus[name].gain.value = want;
+    });
+    SFX.listen(game);
+    SFX.indoors = SFX.roofed(game);
+    SFX.feet(game, Math.min(delta, 50) / 1000);
+    SFX.others(game);
+    SFX.ambience(game);
   },
 
   // metal on metal: a few quick ticks
@@ -243,7 +480,7 @@ const SFX = {
     const buffer = flash
       ? SFX.render('bang', 0.9, (t, n, f) => n() * Math.exp(-t * 45) + f(3000) * 2 * Math.exp(-t * 8))
       : SFX.render('frag', 2.0, (t, n, f) => n() * Math.exp(-t * 60) + Math.sin(6.28 * 45 * t) * Math.exp(-t * 4) + f(600) * 5 * Math.exp(-t * 2.6));
-    SFX.play(game, buffer, Math.max(0.15, 1 - distance / 40));
+    SFX.play(game, buffer, Math.max(0.15, 1 - distance / 40), 1, 'others');
   },
 
   // strength 0..1: muffled hearing and ringing that fade away

@@ -13,7 +13,8 @@ const OPTICS = {
     okp:    { y: 0.042, z: -0.0274, w: 0.015,  h: 0.015,  round: true,  kind: 2, color: '#ff3a20' },
     dot:    { y: 0.030, z: -0.0354, w: 0.0176, h: 0.0176, round: true,  kind: 3, color: '#ff2418' },
     reflex: { y: 0.021, z: -0.0144, w: 0.011,  h: 0.0095, round: false, kind: 4, color: '#ff2418' },
-    thermal: { y: 0.045, z: 0.086, w: 0.019, h: 0.019, round: true, eye: 0.09 }
+    thermal: { y: 0.045, z: 0.086, w: 0.019, h: 0.019, round: true, eye: 0.09 },
+    thermal2: { y: 0.059, z: 0.0455, w: 0.0175, h: 0.0175, round: false, eye: 0.06 }
   },
 
   // shared by both shaders: where this pixel is, and which way the sight points right now
@@ -126,7 +127,7 @@ const OPTICS = {
   shaders: {},
   // the see-through mark for one kind of optic; attach.js puts it in the optic's window
   reticle: function (id) {
-    if (id === 'thermal') return THERMAL.display();
+    if (id === 'thermal' || id === 'thermal2') return THERMAL.display(id);
     const win = OPTICS.WINDOWS[id];
     const material = OPTICS.shaders[id] || (OPTICS.shaders[id] = new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color(win.color) }, kind: { value: win.kind }, radius: { value: win.w } },
