@@ -3,12 +3,13 @@
 const HELI = (() => {
   const IN = 8, ORBIT = 30, OUT = 8, RADIUS = 38, HEIGHT = 30, SPEED = RADIUS * Math.PI * 2 / ORBIT;
   // helicopter space: you stand in the open door on the inner side, facing out (+x)
-  const EYE = [1.1, 2.22, 0.4], PIVOT = [1.72, 1.92, 0.4];
+  const EYE = [1.1, 2.05, 0.4], PIVOT = [1.72, 1.6, 0.4];
+  const DROP = EYE[1] - PIVOT[1];           // the handles sit this far below your eyes: about mid-chest
   const HANDLE = 0.086, BACK = 0.31;        // the M2 spade grips: half their spacing, and how far behind the gun's pivot they sit
   const SIGHT = [0, 0.19, 0.1];             // the EOTech on its riser, clear over the top of the gun
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
   const models = {}, waiting = {}, smoke = [];
-  let flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
+  let pintle, flareGun, beltGun, heli, rotor, tail, mount, gun, barrels, shadow, flare, button, note, sound, deck;
   const on = { off: null, main: null };      // which handle each hand has hold of
   const was = { off: false, main: false };
   let state = null, called = 0, trigWas = false, press = false, nextShot = 0, spin = 0, puff = 0, noteLeft = 0;
@@ -260,12 +261,14 @@ const HELI = (() => {
         m.position.copy(from).addScaledVector(along, 0.5);
         m.quaternion.setFromUnitVectors(V().set(0, 1, 0), along.normalize());
         into.add(m);
+        return m;
       };
       const riser = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.06), steel);
       riser.position.set(0, SIGHT[1] - 0.08, SIGHT[2]);
       gun.add(grips, riser, sight);
       // the pintle: a post up from the cabin floor to the pivot
-      bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
+      pintle = bar([1.45, 1.05, 0.4], [PIVOT[0], PIVOT[1] - 0.09, PIVOT[2]], 0.035, heli);
+      pintle.userData.length = pintle.geometry.parameters.height;
       // your platform in the door, with a waist rail behind you and uprights holding it
       deck = new THREE.Group();
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.05, 0.9), steel);
@@ -377,9 +380,20 @@ const HELI = (() => {
         else game.swing(at.yaw - Math.PI / 2 - Math.atan2(-ahead.x, -ahead.z));     // face out of the door
         state.yaw = at.yaw;
         // your head stays at the gun's height whatever yours is, and the platform goes under your feet
-        const tall = cam.el.object3D.position.y, seat = heli.localToWorld(V().set(...EYE)), off = game.headOffset(), rig = game.rig.object3D.position;
+        // move stick up or down raises or lowers you and the gun together, and it is remembered
+        if (Math.abs(game.stick.y) > 0.5 && !game.menuOpen) {
+          game.save.gunnerHeight = THREE.MathUtils.clamp((game.save.gunnerHeight || 0) - Math.sign(game.stick.y) * 0.3 * dt, -0.35, 0.35);
+          state.moved = true;
+        } else if (state.moved) { state.moved = false; game.store(); }
+        const high = EYE[1] + (game.save.gunnerHeight || 0);
+        mount.position.y = high - DROP;
+        const foot = V().set(1.45, 1.05, 0.4), along = V().set(PIVOT[0], mount.position.y - 0.09, PIVOT[2]).sub(foot);
+        pintle.scale.y = along.length() / pintle.userData.length;
+        pintle.position.copy(foot).addScaledVector(along, 0.5);
+        pintle.quaternion.setFromUnitVectors(V().set(0, 1, 0), along.normalize());
+        const tall = cam.el.object3D.position.y, seat = heli.localToWorld(V().set(EYE[0], high, EYE[2])), off = game.headOffset(), rig = game.rig.object3D.position;
         rig.set(seat.x - off.x, seat.y - tall, seat.z - off.z);
-        deck.position.y = THREE.MathUtils.clamp(EYE[1] - tall, 0.45, 1.06);
+        deck.position.y = THREE.MathUtils.clamp(high - tall, 0.3, 1.06);
         deck.visible = true;
         game.floorY = rig.y;
         doorGun(game, dt);
@@ -391,7 +405,7 @@ const HELI = (() => {
       const text = HELI.aboard ? 'LEAVE GUN' : 'BACK TO GUN  ' + Math.ceil(IN + ORBIT - state.t) + 's';
       if (button.shown !== text) { button.shown = text; button.setAttribute('value', text); }
       if (HELI.aboard) {
-        const back = heli.localToWorld(V().set(EYE[0] + 0.15, EYE[1] - 0.6, EYE[2] - 0.6));
+        const back = heli.localToWorld(V().set(EYE[0] + 0.15, mount.position.y - 0.15, EYE[2] - 0.6));
         button.mesh.position.copy(back);
       } else button.mesh.position.copy(eye).addScaledVector(ahead, 0.55).y -= 0.42;
       button.mesh.lookAt(eye);
