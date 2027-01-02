@@ -57,7 +57,7 @@ const BUNKER = {
       return { object3D: g };
     };
     const button = (x, y, z, turn, w, h, label, action, wrap) => game.button(holder(x, y, z, turn), 0, 0, 0, w, h, label, action, false, wrap);
-    const screen = (x, y, z, turn, w, h, kind) => game.screen(root, x, Y + y, z, w, h, turn, kind);
+    const screen = (x, y, z, turn, w, h, kind, k) => game.screen(root, x, Y + y, z, w, h, turn, kind, k);
     // the guns on the wall are low-detail copies; the ones you hold keep every triangle
     const model = (r, x, y, z, turn, scale) => gunModel({ appendChild: e => game.el.appendChild(e) }, { file: r.file.replace('.glb', '_wall.glb') }, `${x} ${Y + y} ${z}`, turn)
       .addEventListener('model-loaded', e => { if (scale) e.target.object3D.scale.setScalar(scale); game.lobbyGuns.push(e.target); });
@@ -152,8 +152,10 @@ const BUNKER = {
     game.buttons.push({ mesh: card, action: () => game.startFFA(), inMenu: false });
     button(-4.95, 1.45, Z, back, 1.4, 0.34, 'Enter snow map\nFree-for-all, 12 bots', () => game.startFFA());
     button(-2.9, 1.9, Z, back, 1.5, 1.0, 'HOW TO PLAY\nGrip over your shoulder: rifle\nGrip at your hip: pistol\nLet go to holster it\nOther hand grip: steady, stims, frags\nOther trigger: mags, slide, bolt, light\nB drops the magazine\nGrenade: grip one on your vest,\npull its pin with your other trigger, throw\nLeft stick click: crouch, prone  Right: laser/light', null, 30);
-    screen(2.8, 2.15, 4.8, back, 1.9, 1.1, 'match');
-    screen(4.85, 2.15, 4.8, back, 1.9, 1.1, 'map');
+    // a wall of small, sharp monitors: three across, two high
+    [['timer', 'score', 'board'], ['map', 'status', 'carry']].forEach((row, r) => row.forEach((kind, c) => {
+      screen(2.5 + c * 1.3, 2.54 - r * 0.78, 4.8, back, 1.12, 0.665, kind, 0.7);
+    }));
     game.board = button(6.85, 2.05, Z, back, 1.7, 1.5, '', null, 38);
     button(-7.86, 1.7, 3.5, Math.PI / 2, 1.4, 0.4, 'Settings', () => game.toggleMenu());
 

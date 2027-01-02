@@ -1,12 +1,16 @@
 // Monitors: real depth, bezel, bracket, buttons, power light, and the pages they show.
 
-const SCREEN_TITLE = { match: 'MATCH STATUS', map: 'MAP INFORMATION', board: 'LEADERBOARD', status: 'PLAYER STATUS' };
+const SCREEN_TITLE = { match: 'MATCH STATUS', map: 'MAP INFORMATION', board: 'LEADERBOARD', status: 'PLAYER STATUS', score: 'TEAM SCORE', timer: 'ROUND CLOCK', carry: 'YOUR LOADOUT' };
 
 const SCREENS = {
-  build: function (game, parent, x, y, z, w, h, turn, kind) {
+  // k < 1 builds the same monitor smaller: w and h are its real size, and the canvas keeps every pixel, so the words are sharper
+  build: function (game, parent, x, y, z, w, h, turn, kind, k) {
+    const small = k && k < 1;
+    if (small) { w /= k; h /= k; }
     const group = new THREE.Group();
     group.position.set(x, y, z);
     group.rotation.y = turn;
+    if (small) group.scale.setScalar(k);
     const s = new Sculpt();
     const W = w / 2, H = h / 2;
     // back shell, then a raised lip all round so the glass sits inside the frame
@@ -24,11 +28,11 @@ const SCREENS = {
     s.limb([W * 0.55, -H - 0.07, -0.09], [W * 0.55, -H - 0.2, -0.16], 0.008, 0.008, '#141516', 6);                     // cable
     group.add(s.mesh());
 
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#5dff7a' }));
+    const led = small ? new THREE.Group() : new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#5dff7a' }));
     led.position.set(W - 0.09, -H - 0.04, 0.026);
     group.add(led);
 
-    const cv = canvasTexture(768, Math.round(768 * h / w));
+    const cv = canvasTexture(small ? 1280 : 1024, Math.round((small ? 1280 : 1024) * h / w));
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: cv.tex, fog: false }));
     face.position.z = -0.022;
     group.add(face);
@@ -39,7 +43,7 @@ const SCREENS = {
     group.add(glare);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, h * 2), new THREE.MeshBasicMaterial({ map: DECOR.gradient('soft'), color: '#3a6f86', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.position.z = -0.15;
-    group.add(glow);
+    if (!small) group.add(glow);
 
     parent.add(group);
     const screen = { cv: cv, kind: kind };
@@ -50,10 +54,10 @@ const SCREENS = {
   // everything a page shows. While this stays the same the monitor is left alone
   state: function (game, kind) {
     const m = game.match, sv = game.save, at = game.rig.object3D.position;
-    const people = kind === 'match' || kind === 'board' || kind === 'map' ? [game.me].concat(game.bots).map(p => [p.alive, p.kills, p.deaths, p.score, p.wins]) : 0;
+    const people = kind === 'match' || kind === 'board' || kind === 'map' || kind === 'score' ? [game.me].concat(game.bots).map(p => [p.alive, p.kills, p.deaths, p.score, p.wins]) : 0;
     return JSON.stringify([m && [m.round, m.blue, m.red, m.target], game.phase, game.prepLeft, game.playing && Math.floor((performance.now() - game.roundStart) / 1000),
       game.woods, game.inArena, game.lastResult, people, game.me.hp, game.ammo, game.loadout, document.fonts && document.fonts.status,
-      kind === 'status' ? sv : [sv.rifle, sv.xp], kind === 'map' ? [Math.round(at.x), Math.round(at.z)] : 0]);
+      kind === 'status' ? sv : kind === 'carry' ? [sv.ammoType, sv.armor] : [sv.rifle, sv.xp], kind === 'map' ? [Math.round(at.x), Math.round(at.z)] : 0]);
   },
 
   draw: function (game, screen) {
@@ -168,6 +172,25 @@ const SCREENS = {
       stat('MATCH WINS', String(sv.wins), 176);
       stat('WIN STREAK', String(sv.winStreak), 206);
       stat('COINS', String(sv.coins), 236);
+    } else if (screen.kind === 'score') {
+      [['TEAM BLUE', 'blue', W * 0.25, UI.blue], ['TEAM RED', 'red', W * 0.75, UI.red]].forEach(([name, team, x, color]) => {
+        rect(x - 140, 54, 280, H - 74, '#1b2022');
+        rect(x - 140, 54, 280, 5, color);
+        text(name, x, 88, 28, color, HEAD, 'center');
+        text(String(m ? m[team] : 0), x, H / 2 + 22, 120, UI.white, MONO, 'center');
+        text(m ? alive(team) + ' ALIVE' : '— ALIVE', x, H - 42, 24, UI.grey, HEAD, 'center');
+      });
+    } else if (screen.kind === 'timer') {
+      text(prep ? 'ROUND STARTS IN' : 'ROUND TIMER', W / 2, 88, 26, prep ? UI.olive : UI.grey, HEAD, 'center');
+      text(prep ? '00:' + String(game.prepLeft).padStart(2, '0') : clock, W / 2, H / 2 + 12, 120, UI.white, MONO, 'center');
+      text(m ? 'ROUND ' + m.round + '    FIRST TO ' + m.target : 'PICK A MODE', W / 2, H - 50, 28, UI.olive, HEAD, 'center');
+    } else if (screen.kind === 'carry') {
+      const sv = game.save, line = (label, value, y) => { text(label, 28, y, 18, UI.grey); text(value, W - 28, y, 26, UI.white, BODY, 'right'); rect(24, y + 22, W - 48, 1, '#39403a'); };
+      const gun = s => game.loadout[s] !== null && RIFLES[game.loadout[s]] ? RIFLES[game.loadout[s]].name.toUpperCase() : 'NONE';
+      line('PRIMARY', gun('primary'), 86);
+      line('SIDEARM', gun('sidearm'), 146);
+      line('AMMO', (typeof AMMO !== 'undefined' && AMMO[sv.ammoType] ? AMMO[sv.ammoType].name : 'Standard').toUpperCase(), 206);
+      line('ARMOR', sv.armor ? 'PLATE CARRIER' : 'CHEST RIG', 266);
     } else {
       // top-down view built from the real cover positions
       const scale = Math.min((H - 96) / 106, 3.4);

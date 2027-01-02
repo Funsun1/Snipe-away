@@ -13,7 +13,7 @@ const GUN_CLIPS = {
   '7shot': [13.85, 1.25], '7shotb': [15.15, 1.25], '7quiet': [21.1988, 0.4254], '7in': [40.4286, 0.562], '7out': [41.0407, 0.462], '7back': [41.5527, 0.412], '7home': [42.0147, 0.412], '7dry': [42.4767, 0.312]
 };
 // Your own recordings (packs.ogg, built by make_packs.py from Sounds/): several takes of each shot.
-// Anything a gun has no recording for (AWM, Barrett, the Luger's bang, suppressed shots) comes from guns.ogg.
+// Anything a gun has no recording for (AWM, Barrett, suppressed shots) comes from guns.ogg.
 const PACK_CLIPS = {
   '1shot': [[0.0, 1.2], [1.25, 1.15], [2.45, 1.2966], [3.7966, 1.7353]],
   '1dry': [[5.5819, 0.38]],
@@ -27,23 +27,24 @@ const PACK_CLIPS = {
   '4back': [[11.2409, 0.11]],
   '4home': [[11.4009, 0.3]],
   '4dry': [[11.7509, 0.12]],
-  '5out': [[11.9209, 0.3]],
-  '5in': [[12.2709, 0.5]],
-  '5back': [[12.8209, 0.2]],
-  '5home': [[13.0709, 0.2]],
-  '5dry': [[13.3209, 0.12]],
-  '6shot': [[13.4909, 1.23], [14.7709, 1.3], [16.1209, 1.7]],
-  '6out': [[17.8708, 0.2]],
-  '6in': [[18.1208, 0.3]],
-  '6back': [[18.4708, 0.12]],
-  '6home': [[18.6408, 0.25]],
-  '6dry': [[18.9408, 0.12]],
-  '7shot': [[19.1108, 0.92], [20.0808, 0.3859], [20.5167, 0.36], [20.9267, 0.42], [21.3967, 0.4]],
-  '7dry': [[21.8467, 0.2]],
-  '7out': [[22.0967, 0.24]],
-  '7back': [[22.3867, 0.2]],
-  '7home': [[22.6367, 0.28]],
-  '7in': [[22.9667, 0.36]]
+  '5shot': [[11.9209, 0.34], [12.3109, 0.34], [12.7009, 0.34], [13.0909, 0.34], [13.4809, 0.3349], [13.8659, 0.38]],
+  '5dry': [[14.2959, 0.08]],
+  '5out': [[14.4258, 0.22]],
+  '5in': [[14.6958, 0.26]],
+  '5back': [[15.0058, 0.26]],
+  '5home': [[15.3158, 0.2]],
+  '6shot': [[15.5658, 1.23], [16.8458, 1.3], [18.1958, 1.7]],
+  '6out': [[19.9458, 0.2]],
+  '6in': [[20.1958, 0.3]],
+  '6back': [[20.5458, 0.12]],
+  '6home': [[20.7158, 0.25]],
+  '6dry': [[21.0158, 0.12]],
+  '7shot': [[21.1858, 0.92], [22.1558, 0.3859], [22.5916, 0.36], [23.0016, 0.42], [23.4716, 0.4]],
+  '7dry': [[23.9216, 0.2]],
+  '7out': [[24.1716, 0.24]],
+  '7back': [[24.4616, 0.2]],
+  '7home': [[24.7116, 0.28]],
+  '7in': [[25.0416, 0.36]]
 };
 
 // volume sliders, in the order the Sound tab shows them
@@ -95,7 +96,7 @@ const SFX = {
   fetchGuns: fetch('guns.ogg?v=12').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   packs: null,
   fetchExtra: fetch('extra.ogg?v=44').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
-  fetchPacks: fetch('packs.ogg?v=20').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  fetchPacks: fetch('packs.ogg?v=21').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   bus: {},
   takes: {},             // which take of each sound played last
 
