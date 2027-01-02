@@ -15,7 +15,8 @@ const WEAPON_FX = [
   { flash: 0.45, smoke: 2, heat: 0.07, cool: 0.08, casing: 0.5, cycle: [0.09, 0.036] },   // Luger
   { flash: 0.9,  smoke: 6, heat: 0.15, cool: 0.06, casing: 0.7, cycle: [0.11, 0.042] },   // Desert Eagle
   { flash: 0.75, smoke: 2, heat: 0.035, cool: 0.08, casing: 0.95, cycle: [0.062, 0.055] },  // M4A1
-  { flash: 0.95, smoke: 3, heat: 0.04, cool: 0.05, casing: 0.95, cycle: [0.072, 0.06] }  // M249
+  { flash: 0.95, smoke: 3, heat: 0.04, cool: 0.05, casing: 0.95, cycle: [0.072, 0.06] },  // M249
+  { flash: 0.9, smoke: 5, heat: 0.13, cool: 0.06, casing: 0.7, cycle: [0.09, 0.045] }    // Glock .50
 ];
 
 function softTexture(inner, outer) {

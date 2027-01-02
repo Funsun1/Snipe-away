@@ -96,9 +96,8 @@ function gearPack(s, v) {
   s.cloth = 0;
 }
 
-const WEIGHT = [6.5, 4.3, 13, 4.17, 0.67, 0.87, 2.0, 3.4, 7.7];      // kg, same order as RIFLES
-const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, reflex: 0.05, suppressor: 0.5, brake: 0.12, comp: 0.2, laser: 0.1, glaser: 0.1,
-  light: 0.15, longbar: 0.45, heavybar: 0.6, griprub: 0.05, griptape: 0.02, foregrip: 0.12, bipod: 0.35, wrap: 0.1, mag40: 0.2, mag20: -0.05, mag200: 2.9, stockp: 0.5, stockw: 0.25, thermal: 0.9, thermal2: 0.6 };
+const WEIGHT = [6.5, 4.3, 13, 4.17, 0.67, 0.87, 2.0, 3.4, 7.7, 1.1];      // kg, same order as RIFLES
+const PART_WEIGHT = { holo: 0.3, kobra: 0.25, okp: 0.26, dot: 0.22, suppressor: 0.5, laser: 0.2, light: 0.15, foregrip: 0.12, afg: 0.1, rungol: 0.18, mag60: 0.5 };
 
 const STAND = { x: -11.4, y: 1.2, z: -0.5 };          // weapon holder: middle of the cradle
 const DUMMY = { x: 11.4, z: -0.5 };                   // the mannequin you dress
@@ -116,9 +115,9 @@ const ROOMS = {
     let n = 0, p = 0;
     RIFLES.forEach((r, i) => {
       const pistol = !!r.pistol, k = pistol ? p++ : n++;
-      const x = pistol ? -13.8 + (k % 3) * 2.3 : -13.95 + (k % 4) * 1.68, y = pistol ? 1.22 : k < 4 ? 3.05 : 2.14;
-      box(metal, x, y, 4.85, pistol ? 1.9 : 1.6, pistol ? 0.4 : 0.36, 0.05, '#30343a');
-      sign(x, y, 4.81, Math.PI, pistol ? 1.8 : 1.5, 0.34, r.name.toUpperCase());       // its name, in place of the gun
+      const x = pistol ? -13.95 + (k % 4) * 1.68 : -13.95 + (k % 4) * 1.68, y = pistol ? 1.22 : k < 4 ? 3.05 : 2.14;
+      box(metal, x, y, 4.85, pistol ? 1.6 : 1.6, pistol ? 0.4 : 0.36, 0.05, '#30343a');
+      sign(x, y, 4.81, Math.PI, pistol ? 1.5 : 1.5, 0.34, r.name.toUpperCase());       // its name, in place of the gun
       game.shopText[i] = button(x, y - 0.38, 4.82, Math.PI, 1.35, 0.28, '', () => game.buy(i));
     });
     game.custom[1] = button(-9.2, 1.76, 4.82, Math.PI, 1.35, 0.28, '', () => game.cycle('ammoType', AMMO.length));
@@ -348,7 +347,7 @@ const ROOMS = {
   // a side view of the gun as it is now, parts and all
   // Drawing it means filling every triangle, which is slow, so each build of each gun is drawn once and kept
   silhouette: function (game, g, i, x, y, w, h) {
-    const key = JSON.stringify([i, game.save.mods[i] || {}, w, h]), kept = ROOMS.pictures || (ROOMS.pictures = {});
+    const key = JSON.stringify([i, game.save.mods[i] || {}, w, h, PARTMODELS.count]), kept = ROOMS.pictures || (ROOMS.pictures = {});
     if (!kept[key]) {
       const copy = game.gunCopy(i);
       if (!copy) return false;
@@ -435,7 +434,7 @@ const ROOMS = {
     if (scr.kind === 'weapon') {
       const ammo = AMMO[sv.ammoType];
       const kick = ['muzzle', 'grip', 'buttstock', 'barrel', 'pgrip'].reduce((k, s) => { const p = chosen[s] && partOf(chosen[s]); return k * (p && p.kick ? p.kick : 1); }, 1);
-      const speed = Math.round(r.speed * ammo.speed * ((chosen.barrel && partOf(chosen.barrel).speed) || 1)), fall = 0.5 * r.drop * Math.pow(100 / speed, 2) * 100;
+      const speed = Math.round(r.speed * ammo.speed * (((chosen.barrel && partOf(chosen.barrel)) || {}).speed || 1)), fall = 0.5 * r.drop * Math.pow(100 / speed, 2) * 100;
       title(r.name.toUpperCase());
       ROOMS.silhouette(game, g, i, 40, 92, W - 80, 190);
       rows([['DAMAGE (body)', String(Math.round(r.damage * ammo.damage))],
@@ -679,7 +678,8 @@ const ARMORY = {
       if (!p) { a.items[k].paint('empty' + k, k ? ' ' : 'Nothing for this gun', null, false, !k); continue; }
       const on = mods[p.slot] === p.id, open = ATTACH.unlocked(game, p);
       const words = (on ? '\u2713 ' : '') + p.name + '\n' + (on ? 'Equipped' : open ? 'Press to fit' : 'Level ' + (PART_LEVEL[p.id] || 1));
-      a.items[k].paint(p.id + words, words, icons[p.id] || (icons[p.id] = ATTACH.build(p.id)), on);
+      const pic = p.id + (p.models ? game.save.rifle : '');
+      a.items[k].paint(pic + words + PARTMODELS.count, words, icons[pic] || (icons[pic] = ATTACH.build(p.id)), on);
     }
     const some = ARMORY.CATS[a.cat][1].some(s => mods[s]);
     a.items[7].paint('remove' + some + (list.length > 0), some ? 'Remove' : 'Nothing fitted', null, false, list.length > 0);

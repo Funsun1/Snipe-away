@@ -2,35 +2,55 @@
 // the gun and what level unlocks it. They are picked on the armory screen (rooms.js).
 // Parts are built pointing down -z, the same way as your rifle.
 
+// Every part here is one of the supplied 3D models. A part with no model is not offered.
 const PARTS = [
-  { id: 'holo', slot: 'optic', name: 'Holo sight' },
-  { id: 'kobra', slot: 'optic', name: 'Kobra sight' },
-  { id: 'okp', slot: 'optic', name: 'OKP sight' },
-  { id: 'dot', slot: 'optic', name: 'Tube red dot' },
-  { id: 'reflex', slot: 'optic', name: 'Mini reflex' },
-  { id: 'suppressor', slot: 'muzzle', name: 'Suppressor', quiet: true, kick: 0.8, flash: 0.18 },
-  { id: 'brake', slot: 'muzzle', name: 'Muzzle brake', kick: 0.5, flash: 1.25 },
-  { id: 'comp', slot: 'muzzle', name: 'Heavy brake', kick: 0.3, flash: 1.6 },
-  { id: 'laser', slot: 'side', name: 'Red laser', laser: '#ff2a20' },
-  { id: 'glaser', slot: 'side', name: 'Green laser', laser: '#3dff5a' },
-  { id: 'light', slot: 'side', name: 'Flashlight', light: true },
-  { id: 'foregrip', slot: 'grip', name: 'Foregrip', kick: 0.85 },
-  { id: 'bipod', slot: 'grip', name: 'Bipod', only: 1 },       // the SVD has none of its own
-  { id: 'wrap', slot: 'stock', name: 'Cheek wrap' },
-  { id: 'mag40', slot: 'mag', name: '40 round mag', rounds: 40, stretch: 1.28, only: 7 },
-  { id: 'mag200', slot: 'mag', name: '200 round box', rounds: 200, stretch: 1.3, only: 8 },
-  { id: 'mag20', slot: 'mag', name: '20 round mag', rounds: 20, stretch: 0.72, only: 7 },
-  { id: 'stockp', slot: 'buttstock', name: 'Marksman stock', kick: 0.85, only: [7, 3] },
-  { id: 'stockw', slot: 'buttstock', name: 'Wire stock', kick: 1.12, only: [7, 3] },
-  { id: 'thermal', slot: 'optic', name: 'Thermal sight' },
-  { id: 'thermal2', slot: 'optic', name: 'Box thermal' },
-  { id: 'longbar', slot: 'barrel', name: 'Long barrel', speed: 1.1, kick: 0.95 },
-  { id: 'heavybar', slot: 'barrel', name: 'Heavy barrel', kick: 0.85 },
-  { id: 'griprub', slot: 'pgrip', name: 'Rubber grip', kick: 0.94 },
-  { id: 'griptape', slot: 'pgrip', name: 'Tape wrap', kick: 0.96 }
+  { id: 'holo', slot: 'optic', name: 'EOTech holo', model: 'P_holo' },
+  { id: 'kobra', slot: 'optic', name: 'Kobra sight', model: 'P_kobra' },
+  { id: 'okp', slot: 'optic', name: 'OKP sight', model: 'P_okp' },
+  { id: 'dot', slot: 'optic', name: 'Tube red dot', model: 'P_dot' },
+  // a different can for each gun, by gun number
+  { id: 'suppressor', slot: 'muzzle', name: 'Suppressor', quiet: true, kick: 0.8, flash: 0.18,
+    models: ['S_cloth', 'S_pbs01', 'S_pbs5', 'S_mg3', 'S_ins9mm', 'S_sec9mm', 'S_black45s', 'S_socom', 'S_socom', 'S_tirant45'] },
+  { id: 'laser', slot: 'side', name: 'Laser sight', laser: '#ff2a20', model: 'P_laser' },
+  { id: 'light', slot: 'side', name: 'X300U light', light: true, model: 'P_light' },
+  { id: 'foregrip', slot: 'grip', name: 'Fortis grip', kick: 0.85, model: 'P_fortis' },
+  { id: 'afg', slot: 'grip', name: 'Angled grip', kick: 0.9, model: 'P_afg' },
+  { id: 'rungol', slot: 'grip', name: 'Rungol grip', kick: 0.85, model: 'P_rungol' },
+  { id: 'mag60', slot: 'mag', name: '60 round mag', rounds: 60, stretch: 1.0001, only: 7, model: 'P_mag60' }     // stretch only keeps its caches apart
 ];
 // level that unlocks each part (1 if not listed)
-const PART_LEVEL = { kobra: 2, okp: 2, thermal2: 4, thermal: 5, brake: 2, suppressor: 3, comp: 4, glaser: 2, bipod: 2, mag40: 3, stockp: 3, heavybar: 2, longbar: 3 };
+const PART_LEVEL = { kobra: 2, okp: 2, suppressor: 3, mag60: 3 };
+const SUPPRESSOR_LENGTH = { S_cloth: 0.24, S_pbs01: 0.2, S_pbs5: 0.22, S_mg3: 0.2, S_ins9mm: 0.17, S_sec9mm: 0.16, S_black45s: 0.19, S_socom: 0.17, S_tirant45: 0.185 };
+const VERTICAL_GRIPS = ['foregrip', 'rungol'];        // your other hand wraps these; the angled one you hold as the handguard
+
+// the part files, loaded once and copied wherever they are needed
+const PARTMODELS = {
+  loaded: {}, waiting: {}, count: 0,
+  names: () => [].concat(...PARTS.map(p => p.models || [p.model])).filter((n, i, all) => all.indexOf(n) === i),
+  load: function (game, name, then) {
+    if (this.loaded[name]) { if (then) then(this.loaded[name]); return; }
+    const queue = this.waiting[name];
+    if (queue) { if (then) queue.push(then); return; }
+    this.waiting[name] = then ? [then] : [];
+    const e = document.createElement('a-entity');
+    e.setAttribute('visible', 'false');
+    e.addEventListener('model-loaded', ev => {
+      const model = ev.detail.model;
+      model.traverse(o => {
+        o.userData.shared = true;
+        if (o.isMesh && o.material.name === 'lamp') { o.material = new THREE.MeshBasicMaterial({ color: '#35342f' }); o.material.userData.lamp = true; }
+      });
+      this.loaded[name] = model;
+      this.count++;
+      this.waiting[name].forEach(fn => fn(model));
+      delete this.waiting[name];
+      // once everything is in, dress the gun you are holding again
+      if (this.count === this.names().length) { ATTACH.fit(game); game.dropVisual(slotOf(game.save.rifle)); }
+    });
+    e.setAttribute('gltf-model', 'url(' + name + '.glb?v=46)');
+    game.el.appendChild(e);
+  }
+};
 const BARREL_EXTRA = 0.12;      // what a long barrel adds, in metres
 const partOf = id => PARTS.find(p => p.id === id);
 
@@ -43,232 +63,49 @@ const RIFLE_MOUNTS = [
   null, null, null,
   { grip: [0, 0.007, -0.28], side: [0.031, 0.036, -0.31], stock: [0, 0.055, 0.2], optic: [0, 0.064, -0.08],
     mag: [0, -0.09, -0.134], buttstock: [0, 0.035, 0.2] },                                                              // M4A1
-  { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] }                                      // M249
+  { grip: [0, -0.028, -0.27], side: [0.035, 0.0, -0.31], optic: [0, 0.079, -0.08] },                                     // M249
+  null                                                                                                                 // Glock .50
 ];
 const SNAPS = ['muzzle', 'mag', 'buttstock'];      // these go on without screws
 const PISTOL_OPTIC = [[0, 0.056, 0.012], [0, 0.055, -0.03], [0, 0.052, -0.11]];   // Glock slide, Luger receiver, Eagle's barrel rail
 
 const ATTACH = {
   mats: null,
-  build: function (id) {
-    const g = new THREE.Group();
+  // a group holding the part's model, now or as soon as it arrives. `gun` picks the suppressor
+  build: function (id, gun) {
     if (!ATTACH.mats) {
       const m = (name, color, rough) => { const x = new THREE.MeshStandardMaterial({ color: color, roughness: rough }); x.name = name; DECOR.shine(x); return x; };
-      ATTACH.mats = {
-        black: m('Metal', '#25262a', 0.55), dark: m('Metal', '#3a3d41', 0.5), steel: m('Brushed', '#8a8f94', 0.35), tan: m('Polymer', '#8a7552', 0.8),
-        glass: new THREE.MeshStandardMaterial({ color: '#6fa8c8', roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }),
-        amber: new THREE.MeshStandardMaterial({ color: '#d99a30', roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
-        white: new THREE.MeshBasicMaterial({ color: '#dfe2e4' }),
-        sand: m('Polymer', '#b59d78', 0.75), coat: m('Brushed', '#4fa9d0', 0.12)
-      };
-      ATTACH.mats.thick = ATTACH.mats.black.clone();       // thin tubes you can look through
-      ATTACH.mats.thick.side = THREE.DoubleSide;
+      ATTACH.mats = { black: m('Metal', '#25262a', 0.55), dark: m('Metal', '#3a3d41', 0.5), steel: m('Brushed', '#8a8f94', 0.35), tan: m('Polymer', '#8a7552', 0.8) };
     }
-    const M = ATTACH.mats, black = M.black, dark = M.dark, steel = M.steel;
-    const add = (geo, m, x, y, z, rx, ry, rz) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z);
-      mesh.rotation.set(rx || 0, ry || 0, rz || 0);
-      g.add(mesh);
-      return mesh;
-    };
-    const tube = (r, len, m, x, y, z, seg, open) => add(new THREE.CylinderGeometry(r, r, len, seg || 18, 1, !!open), m, x, y, z, Math.PI / 2);
-    // bevelled like machined parts; slivers stay simple
-    const box = (w, h, d, m, x, y, z, rx, ry, rz) => add(Math.min(w, h, d) < 0.004 ? new THREE.BoxGeometry(w, h, d) : LOOK.chamfer(w, h, d, 0.0022), m, x, y, z, rx, ry, rz);
-    const knob = (x, y, z, side) => {            // adjustment dial with a coin slot
-      add(new THREE.CylinderGeometry(0.0075, 0.0075, 0.005, 14), black, x, y, z, 0, 0, side ? Math.PI / 2 : 0);
-      box(side ? 0.001 : 0.011, side ? 0.002 : 0.001, side ? 0.011 : 0.002, steel, x + (side ? side * 0.0028 : 0), y + (side ? 0 : 0.0028), z);
-    };
-    const clamp = (len, w) => {                  // what grips the rail
-      box(w || 0.032, 0.008, len, dark, 0, 0.004, 0);
-      [-1, 1].forEach(k => [-len * 0.3, len * 0.3].forEach(z => tube(0.0032, 0.004, steel, k * ((w || 0.032) / 2 + 0.001), 0.003, z, 8).rotation.set(0, 0, Math.PI / 2)));
-    };
-
-    if (id === 'longbar') {                       // carries the bore on past the muzzle
-      tube(0.0115, BARREL_EXTRA + 0.02, black, 0, 0, -BARREL_EXTRA / 2 + 0.01);
-      tube(0.015, 0.018, dark, 0, 0, -BARREL_EXTRA + 0.009);
-      tube(0.0145, 0.022, steel, 0, 0, 0);
-    } else if (id === 'heavybar') {               // thick fluted sleeve over the front of the barrel
-      tube(0.0165, 0.17, dark, 0, 0, 0.095);
-      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; box(0.0035, 0.0035, 0.14, black, Math.cos(a) * 0.0162, Math.sin(a) * 0.0162, 0.095); }
-      [0.012, 0.178].forEach(z => tube(0.0185, 0.012, black, 0, 0, z));
-    } else if (id === 'griprub' || id === 'griptape') {
-      const m = id === 'griprub' ? black : M.tan;
-      const wrap = new THREE.Group();
-      wrap.rotation.x = -0.3;
-      for (let k = 0; k < 7; k++) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.035, id === 'griprub' ? 0.0075 : 0.009, 0.037), m);
-        band.position.y = 0.028 - k * 0.0095;
-        if (id === 'griptape') band.rotation.x = 0.12;
-        wrap.add(band);
-      }
-      g.add(wrap);
-    } else if (id === 'thermal') {                       // tan thermal weapon sight: guarded lens, battery box, rubber eyecup
-      const sand = M.sand, y = 0.045;
-      const ring = (r, t, m, z) => add(new THREE.TorusGeometry(r, t, 10, 32), m, 0, y, z);
-      clamp(0.1, 0.036);
-      box(0.026, 0.014, 0.085, sand, 0, 0.014, 0);                               // foot
-      box(0.06, 0.056, 0.105, sand, 0, y, 0.002);                                // body
-      box(0.044, 0.01, 0.07, sand, 0, y + 0.032, 0.008);                         // top pad and its buttons
-      [-0.015, 0.005, 0.025].forEach(z => tube(0.006, 0.004, dark, 0, y + 0.038, z, 10).rotation.set(0, 0, 0));
-      [-1, 1].forEach(k => box(0.003, 0.02, 0.03, dark, k * 0.031, y + 0.006, 0.012));
-      // objective: a thick ribbed bezel round a coated lens
-      tube(0.034, 0.03, sand, 0, y, -0.062, 28, true);
-      tube(0.04, 0.026, sand, 0, y, -0.088, 32, true);
-      for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; box(0.0045, 0.0045, 0.022, sand, Math.cos(a) * 0.041, y + Math.sin(a) * 0.041, -0.088, 0, 0, a); }
-      ring(0.037, 0.004, sand, -0.101);
-      ring(0.03, 0.005, black, -0.098);
-      add(new THREE.CircleGeometry(0.028, 32), M.coat, 0, y, -0.094, 0, Math.PI);
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7)
-        add(new THREE.CircleGeometry(0.0022, 8), M.white, i * 0.0085, y + j * 0.0085, -0.0945, 0, Math.PI);
-      // guard: a flat bar across the top of the lens on two bent rods
-      box(0.112, 0.007, 0.018, sand, 0, y + 0.052, -0.084);
-      tube(0.006, 0.014, sand, -0.012, y + 0.061, -0.084, 12).rotation.set(0, 0, 0);
-      [-1, 1].forEach(k => {
-        tube(0.0025, 0.07, steel, k * 0.05, y + 0.019, -0.08, 8).rotation.set(0.12, 0, 0);
-        tube(0.0025, 0.03, steel, k * 0.043, y - 0.014, -0.074, 8).rotation.set(0, 0, k * 0.9);
-      });
-      // battery box with its toothed cap and brass latch
-      box(0.018, 0.05, 0.055, sand, -0.04, y - 0.008, -0.012);
-      tube(0.017, 0.007, sand, -0.052, y - 0.01, -0.006, 20).rotation.set(0, 0, Math.PI / 2);
-      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; box(0.007, 0.006, 0.006, sand, -0.052, y - 0.01 + Math.sin(a) * 0.019, -0.006 + Math.cos(a) * 0.019, -a); }
-      tube(0.005, 0.009, dark, -0.053, y - 0.01, -0.006, 10).rotation.set(0, 0, Math.PI / 2);
-      box(0.006, 0.03, 0.009, M.amber, -0.052, y - 0.018, -0.032);
-      // eyepiece: open at the back, the display sits inside
-      tube(0.026, 0.03, sand, 0, y, 0.065, 28, true);
-      tube(0.0235, 0.036, M.thick, 0, y, 0.09, 28, true);
-      ring(0.026, 0.0045, black, 0.106);
-    } else if (id === 'thermal2') {               // compact black box thermal: hooded square screen, two keys, side vents
-      // quick-release rail mount and its push lever
-      clamp(0.07, 0.04);
-      box(0.05, 0.012, 0.086, dark, 0, 0.012, 0.004);
-      box(0.008, 0.012, 0.03, black, -0.029, 0.008, 0.028);
-      tube(0.004, 0.006, steel, -0.034, 0.008, 0.034, 10).rotation.set(0, 0, Math.PI / 2);
-      // lower body: vent slots down both sides, the key panel at the back
-      box(0.052, 0.022, 0.092, black, 0, 0.029, 0);
-      [-1, 1].forEach(k => { for (let i = 0; i < 8; i++) box(0.0012, 0.017, 0.0036, dark, k * 0.0264, 0.029, -0.03 + i * 0.0082, 0.55, 0, 0); });
-      [[-0.01, 0.0058], [0.012, 0.0052]].forEach(([x, r], n) => {
-        tube(r, 0.006, dark, x, 0.029, 0.048, 16);
-        if (n) { add(new THREE.TorusGeometry(0.0022, 0.00045, 6, 14, 5.2), M.white, x, 0.029, 0.0513, 0, 0, 2.1); box(0.0008, 0.0028, 0.0004, M.white, x, 0.0308, 0.0514); }
-        else add(new THREE.TorusGeometry(0.0019, 0.00045, 6, 12), M.white, x - 0.0018, 0.029, 0.0513);
-      });
-      // screen housing and the hood that shades the screen
-      box(0.054, 0.046, 0.07, black, 0, 0.062, -0.012);
-      box(0.046, 0.043, 0.022, black, 0, 0.061, 0.033);
-      box(0.056, 0.0045, 0.028, black, 0, 0.084, 0.041);
-      [-1, 1].forEach(k => box(0.0045, 0.046, 0.026, black, k * 0.0255, 0.06, 0.04));
-      box(0.046, 0.003, 0.004, dark, 0, 0.0397, 0.0452);
-      box(0.0012, 0.03, 0.012, dark, -0.0277, 0.062, 0.012);                     // USB flap
-      // the round objective housing bulging out at the front, with its lens
-      tube(0.023, 0.04, black, 0.004, 0.05, -0.05, 28);
-      tube(0.019, 0.014, dark, 0.004, 0.05, -0.074, 28, true);
-      add(new THREE.TorusGeometry(0.0185, 0.0028, 10, 28), black, 0.004, 0.05, -0.081);
-      add(new THREE.CircleGeometry(0.0165, 28), M.coat, 0.004, 0.05, -0.0745, 0, Math.PI);
-    } else if (id === 'holo') {                          // boxy holographic sight with a square window
-      clamp(0.085);
-      box(0.044, 0.016, 0.095, black, 0, 0.012, 0.002);
-      box(0.04, 0.008, 0.04, dark, 0, 0.022, 0.03);
-      [-1, 1].forEach(k => {
-        box(0.005, 0.03, 0.044, black, k * 0.0195, 0.033, -0.018);
-        box(0.005, 0.008, 0.03, black, k * 0.018, 0.0485, -0.022, 0, 0, k * 0.6);
-        knob(k * 0.0235, 0.012, 0.018, k);
-        knob(k * 0.0235, 0.012, -0.004, k);
-      });
-      box(0.039, 0.005, 0.048, black, 0, 0.0505, -0.02);
-      add(new THREE.PlaneGeometry(0.034, 0.028), M.glass, 0, 0.034, -0.03);
-      tube(0.01, 0.046, dark, 0, 0.012, 0.049).rotation.set(0, 0, Math.PI / 2);    // battery cap
-    } else if (id === 'kobra') {                  // long body, round window at the front
-      clamp(0.11);
-      box(0.026, 0.012, 0.11, black, 0, 0.014, 0.005);
-      box(0.03, 0.008, 0.03, black, 0, 0.017, -0.036);
-      add(new THREE.TorusGeometry(0.0185, 0.0045, 10, 24), black, 0, 0.038, -0.04);
-      tube(0.0215, 0.022, M.thick, 0, 0.038, -0.04, 28, true);
-      add(new THREE.CircleGeometry(0.016, 24), M.amber, 0, 0.038, -0.042);
-      box(0.003, 0.006, 0.02, steel, 0.0145, 0.019, 0.01);
-      knob(0.015, 0.014, 0.045, 1);
-      knob(0, 0.021, 0.04, 0);
-      [-0.02, 0.02].forEach(z => tube(0.0022, 0.002, steel, 0.0138, 0.022, z, 8).rotation.set(0, 0, Math.PI / 2));
-    } else if (id === 'okp') {                    // open hooded lens on a tall bridge
-      clamp(0.07);
-      [-0.025, 0.022].forEach(z => box(0.01, 0.022, 0.009, black, 0, 0.018, z));
-      box(0.02, 0.008, 0.075, black, 0, 0.029, 0.002);
-      box(0.022, 0.006, 0.04, black, 0, 0.0255, 0.024);
-      tube(0.019, 0.018, M.thick, 0, 0.042, -0.022, 28, true);                     // hood, seen from inside too
-      add(new THREE.TorusGeometry(0.0175, 0.0022, 8, 28), black, 0, 0.042, -0.013);
-      add(new THREE.CircleGeometry(0.015, 24), M.glass, 0, 0.042, -0.028);
-      knob(0.012, 0.024, 0.03, 1);
-    } else if (id === 'dot') {                    // closed tube
-      clamp(0.055, 0.028);
-      box(0.018, 0.012, 0.04, black, 0, 0.012, 0);
-      tube(0.019, 0.085, M.thick, 0, 0.03, 0, 28, true);
-      [-0.041, 0.041].forEach(z => add(new THREE.TorusGeometry(0.019, 0.0028, 8, 28), dark, 0, 0.03, z));
-      add(new THREE.CircleGeometry(0.018, 24), M.glass, 0, 0.03, -0.036);
-      knob(0.022, 0.03, 0, 1);
-      knob(0, 0.052, 0, 0);
-    } else if (id === 'reflex') {                 // tiny open window
-      clamp(0.036, 0.026);
-      box(0.028, 0.006, 0.038, black, 0, 0.009, 0);
-      [-1, 1].forEach(k => box(0.003, 0.022, 0.006, black, k * 0.0125, 0.021, -0.015));
-      box(0.028, 0.003, 0.006, black, 0, 0.032, -0.015);
-      add(new THREE.PlaneGeometry(0.022, 0.019), M.glass, 0, 0.021, -0.015);
-      knob(0.0145, 0.009, 0.006, 1);
-    } else if (id === 'suppressor') {
-      tube(0.021, 0.17, black, 0, 0, -0.085);
-      [-0.012, -0.03, -0.14, -0.16].forEach(z => tube(0.0225, 0.007, steel, 0, 0, z));
-      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; box(0.003, 0.003, 0.09, dark, Math.cos(a) * 0.021, Math.sin(a) * 0.021, -0.085); }
-      tube(0.007, 0.002, M.steel, 0, 0, -0.171);
-    } else if (id === 'brake') {
-      tube(0.017, 0.07, steel, 0, 0, -0.035);
-      [-0.02, -0.038, -0.056].forEach(z => box(0.036, 0.012, 0.009, black, 0, 0, z));
-    } else if (id === 'comp') {
-      tube(0.013, 0.02, steel, 0, 0, -0.01);
-      box(0.06, 0.028, 0.06, dark, 0, 0, -0.048);
-      [-0.033, -0.055, -0.072].forEach(z => [-1, 1].forEach(k => box(0.004, 0.018, 0.011, black, k * 0.03, 0, z)));
-      [-0.04, -0.06].forEach(z => box(0.012, 0.003, 0.01, black, 0, 0.015, z));
-    } else if (id === 'laser' || id === 'glaser') {
-      box(0.026, 0.026, 0.07, id === 'laser' ? black : M.tan, 0, 0, 0);
-      box(0.012, 0.012, 0.045, dark, 0, 0.018, 0.004);
-      tube(0.0055, 0.004, steel, 0, 0.004, -0.036);
-      add(new THREE.CircleGeometry(0.0035, 12), new THREE.MeshBasicMaterial({ color: partOf(id).laser }), 0, 0.004, -0.0385, Math.PI);
-      knob(0.0145, 0, 0.018, 1);
-      [-0.02, 0.02].forEach(z => tube(0.002, 0.002, steel, 0.0135, -0.007, z, 8).rotation.set(0, 0, Math.PI / 2));
-    } else if (id === 'light') {
-      tube(0.0135, 0.07, black, 0, 0, 0.005);
-      tube(0.018, 0.026, black, 0, 0, -0.04);
-      [-0.005, 0.005, 0.015, 0.025].forEach(z => tube(0.0145, 0.004, dark, 0, 0, z));
-      const lamp = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
-      lamp.userData.lamp = true;
-      add(new THREE.CircleGeometry(0.0145, 20), lamp, 0, 0, -0.0535, Math.PI);
-      tube(0.008, 0.008, steel, 0, 0, 0.044);
-      box(0.012, 0.012, 0.03, dark, -0.012, 0, 0.005);
-    } else if (id === 'bipod') {                  // as it looks on the bench, legs folded
-      box(0.038, 0.017, 0.044, black, 0, -0.005, 0);
-      [-1, 1].forEach(k => { tube(0.0064, 0.22, black, k * 0.022, -0.012, -0.11, 12); tube(0.009, 0.022, dark, k * 0.022, -0.012, -0.222, 12); });
-    } else if (id === 'foregrip') {
-      box(0.028, 0.012, 0.05, steel, 0, -0.006, 0);
-      add(new THREE.CylinderGeometry(0.015, 0.013, 0.078, 12), black, 0, -0.05, 0);
-      [-0.03, -0.045, -0.06, -0.075].forEach(y => add(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 12), steel, 0, y, 0));
-    } else if (id === 'mag40' || id === 'mag20' || id === 'mag200') {
-      const len = id === 'mag20' ? 0.07 : 0.13;
-      box(0.022, len, 0.058, black, 0, 0, 0, -0.16);
-      box(0.028, 0.012, 0.066, dark, 0, -len / 2 - 0.004, len * 0.08, -0.16);
-      [-1, 1].forEach(k => box(0.002, len * 0.8, 0.01, dark, k * 0.012, 0, 0, -0.16));
-    } else if (id === 'stockp') {                 // solid, with an adjustable cheek riser
-      box(0.034, 0.05, 0.13, black, 0, -0.005, 0.005);
-      box(0.03, 0.018, 0.08, dark, 0, 0.029, -0.005);
-      box(0.026, 0.055, 0.05, black, 0, -0.05, 0.045);
-      box(0.044, 0.125, 0.016, dark, 0, -0.02, 0.077);
-      knob(0.019, 0.012, -0.02, 1);
-    } else if (id === 'stockw') {                 // two rods and a butt plate
-      [0.012, -0.03].forEach(y => tube(0.005, 0.13, dark, 0, y, 0.01));
-      box(0.028, 0.06, 0.012, black, 0, -0.01, -0.05);
-      box(0.03, 0.11, 0.014, black, 0, -0.025, 0.08);
-    } else {
-      box(0.046, 0.012, 0.1, M.tan, 0, 0, 0);
-      [-0.04, -0.013, 0.013, 0.04].forEach(z => box(0.048, 0.014, 0.004, black, 0, 0, z));
-    }
+    const part = partOf(id), g = new THREE.Group();
     g.userData.id = id;
-    return NADE.merge(g);
+    if (!part) return g;
+    const name = part.models ? part.models[gun === undefined ? ATTACH.game.save.rifle : gun] : part.model;
+    PARTMODELS.load(ATTACH.game, name, model => g.add(model.clone()));
+    return g;
+  },
+
+  // the 60 round magazine takes the place of the gun's own, inside the same node
+  swapMag: function (mag, name) {
+    const model = name && PARTMODELS.loaded[name];
+    if (model && !mag.was) {
+      let src = null;
+      model.traverse(o => { if (o.isMesh && !src) src = o; });
+      if (mag.isMesh) {
+        mag.was = { geometry: mag.geometry, material: mag.material };
+        mag.geometry = src.geometry; mag.material = src.material;
+      } else {
+        const own = mag.children.filter(c => c.name !== 'rounds' && c.name !== 'count');
+        own.forEach(c => mag.remove(c));
+        const add = new THREE.Mesh(src.geometry, src.material);
+        mag.add(add);
+        mag.was = { own: own, add: add };
+      }
+    } else if (!model && mag.was) {
+      if (mag.was.geometry) { mag.geometry = mag.was.geometry; mag.material = mag.was.material; }
+      else { mag.remove(mag.was.add); mag.was.own.forEach(c => mag.add(c)); }
+      mag.was = null;
+    }
   },
 
   // where a slot sits on a gun, or null if that gun can't take it
@@ -278,13 +115,11 @@ const ATTACH = {
     const r = RIFLES[i];
     if (slot === 'muzzle') return [0, r.muzzle[1], r.muzzle[2] + (r.device || 0)];      // takes the place of the factory device
     if (!r.pistol) return RIFLE_MOUNTS[i][slot] || null;
-    if (slot === 'optic') return PISTOL_OPTIC[i - 4];
     return slot === 'side' && r.rail ? r.rail : null;
   },
 
   allowed: function (i, part) {
-    if (!ATTACH.mount(i, part.slot) || (part.only !== undefined && ![].concat(part.only).includes(i))) return false;
-    return !(RIFLES[i].pistol && part.slot === 'optic' && part.id !== 'reflex');   // pistols take the mini reflex
+    return !!part && !!ATTACH.mount(i, part.slot) && (part.only === undefined || [].concat(part.only).includes(i));
   },
 
   on: function (game, slot) {
@@ -300,14 +135,12 @@ const ATTACH = {
     Object.keys(chosen).forEach(slot => {
       const part = partOf(chosen[slot]);
       if (!part || !ATTACH.allowed(i, part) || slot === 'mag') return;     // a magazine is the gun's own, reshaped
-      const mesh = part.id === 'bipod' ? new THREE.Group() : ATTACH.build(part.id);     // BIPOD.fit draws the working one
+      const mesh = ATTACH.build(part.id, i);
       mesh.userData.id = part.id;
       mesh.position.fromArray(ATTACH.mount(i, slot));
       if (slot === 'optic') mesh.add(OPTICS.reticle(part.id));
-      if (r.pistol && slot !== 'pgrip') mesh.scale.setScalar(slot === 'side' ? 0.6 : slot === 'optic' ? 0.85 : 0.65);
-      if (slot === 'pgrip') mesh.scale.x = r.half / 0.016;
+      if (r.pistol && slot === 'side') { mesh.scale.setScalar(0.75); mesh.rotation.z = -Math.PI / 2; }      // hangs under the rail
       mesh.userData.slot = slot;
-      ATTACH.screws(mesh, part, 1);
       game.mods.add(mesh);
     });
     // an optic replaces the magnifying scope
@@ -323,7 +156,11 @@ const ATTACH = {
       const device = model.getObjectByName('device');
       if (device) device.visible = !ATTACH.on(game, 'muzzle');
       if (stock) stock.visible = !(butt && ATTACH.allowed(i, butt));
-      if (mag) mag.scale.y = ext && ATTACH.allowed(i, ext) ? ext.stretch : 1;
+      if (mag) {
+        const fitted = ext && ATTACH.allowed(i, ext) ? ext : null;
+        ATTACH.swapMag(mag, fitted && fitted.model);
+        mag.scale.y = fitted ? fitted.stretch : 1;
+      }
     }
     const eye = document.getElementById('scope').object3D;
     eye.visible = !r.pistol && !r.irons && !optic;
@@ -336,36 +173,13 @@ const ATTACH = {
     const barrel = ATTACH.on(game, 'barrel'), ext = barrel && barrel.id === 'longbar' ? BARREL_EXTRA * (r.pistol ? 0.65 : 1) : 0;
     tip[2] -= ext;
     game.mods.children.forEach(m => { if (m.userData.slot === 'muzzle') m.position.z -= ext; });
-    if (muzzle) tip[2] -= (muzzle.id === 'suppressor' ? 0.17 : 0.075) * (r.pistol ? 0.65 : 1);
+    if (muzzle) tip[2] -= SUPPRESSOR_LENGTH[muzzle.models[i]];
     game.fx.muzzle.fromArray(tip);
     game.fx.flash.position.fromArray(tip);
     BIPOD.fit(game, i);
   },
 
-  screws: function (mesh, part, depth) {
-    let heads = mesh.userData.screws;
-    const at = { optic: [[0.019, 0.005, -0.015], [0.019, 0.005, 0.02]], side: [[-0.015, 0.005, -0.02], [-0.015, 0.005, 0.02]],
-      grip: [[0.016, -0.006, -0.015], [0.016, -0.006, 0.015]], stock: [[0.025, 0, -0.03], [0.025, 0, 0.03]] }[part.slot];
-    if (!at) return;
-    if (!heads) {
-      heads = mesh.userData.screws = at.map(p => {
-        const head = new THREE.Group();
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.004, 10).rotateZ(Math.PI / 2), ATTACH.mats.steel);
-        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.0012, 0.0062), ATTACH.mats.black);
-        slot.position.x = (p[0] < 0 ? -1 : 1) * 0.0021;
-        head.add(cap, slot);
-        head.userData.home = p;
-        head.position.set(p[0], p[1], p[2]);
-        mesh.add(head);
-        return head;
-      });
-    }
-    heads.forEach(h => {
-      const p = h.userData.home, side = p[0] < 0 ? -1 : 1;
-      h.position.x = p[0] + side * (1 - depth) * 0.02;
-      h.rotation.x = depth * 25;
-    });
-  },
+  screws: function () {},      // the supplied models carry their own screws
 
   // ---------- choosing parts (the armory screen) ----------
   unlocked: function (game, part) { return game.level() >= (PART_LEVEL[part.id] || 1) || (game.save.partsOwned || []).includes(part.id); },
@@ -413,6 +227,12 @@ const ATTACH = {
   },
 
   setup: function (game) {
+    ATTACH.game = game;
+    // parts that left the game come off saved guns and presets; everything else in the save is untouched
+    const strip = mods => Object.keys(mods || {}).forEach(s => { if (!partOf(mods[s])) delete mods[s]; });
+    Object.values(game.save.mods || {}).forEach(strip);
+    Object.values(game.save.gunPresets || {}).forEach(set => Object.values(set).forEach(p => strip(p.mods)));
+    PARTMODELS.names().forEach(n => PARTMODELS.load(game, n));
     const viz = document.getElementById('viz').object3D;
     game.mods = new THREE.Group();
     viz.add(game.mods);
@@ -455,7 +275,7 @@ const ATTACH = {
     const viz = document.getElementById('viz').object3D;
     viz.updateWorldMatrix(true, false);
     const mount = ATTACH.mount(game.save.rifle, 'side');
-    const from = viz.localToWorld(new THREE.Vector3(mount[0], mount[1] + 0.004, mount[2] - 0.04));
+    const from = viz.localToWorld(new THREE.Vector3(mount[0] + (RIFLES[game.save.rifle].pistol ? 0 : 0.025), mount[1] + 0.004, mount[2] - 0.05));
     const q = viz.getWorldQuaternion(new THREE.Quaternion());
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
     if (side.light) { LOOK.flash.flPos.value.copy(from); LOOK.flash.flDir.value.copy(dir); }

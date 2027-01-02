@@ -52,10 +52,10 @@ const MIXER = [['mine', 'My gun'], ['others', 'Other guns'], ['mech', 'Gun parts
   ['flyby', 'Bullet flybys'], ['ambience', 'Outdoors'], ['echo', 'Echo / rooms'], ['ui', 'Clicks / gear']];
 
 // how loud each gun is, unsuppressed and suppressed
-const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.85, 0.36], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4]];
+const GUN_LEVEL = [[1.0, 0.42], [0.85, 0.36], [1.25, 0.55], [0.85, 0.36], [0.6, 0.26], [0.58, 0.24], [0.95, 0.4], [0.72, 0.32], [0.95, 0.4], [0.9, 0.38]];
 
 // extra low end for each gun: [below this pitch (Hz), boost (dB)]
-const GUN_BODY = [[150, 8], [180, 6], [120, 10], [180, 7], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9]];
+const GUN_BODY = [[150, 8], [180, 6], [120, 10], [180, 7], [260, 4], [240, 4], [170, 8], [210, 6], [155, 9], [180, 8]];
 
 // stand-ins if the recordings have not loaded. per gun, same order as RIFLES: boom pitch (Hz), crack level, body length (s), echo length (s), loudness
 const SHOT_VOICES = [
@@ -67,7 +67,8 @@ const SHOT_VOICES = [
   { pitch: 130, crack: 0.8, body: 0.15, echo: 0.7, gain: 0.62 },  // Luger
   { pitch: 70, crack: 1.0, body: 0.3, echo: 1.3, gain: 0.9 },     // Desert Eagle
   { pitch: 110, crack: 1.0, body: 0.18, echo: 1.1, gain: 0.7 },  // M4A1
-  { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 }  // M249
+  { pitch: 85, crack: 0.95, body: 0.22, echo: 1.3, gain: 0.85 },  // M249
+  { pitch: 75, crack: 1.0, body: 0.27, echo: 1.2, gain: 0.88 }    // Glock .50
 ];
 
 const EXTRA_CLIPS = {
@@ -533,3 +534,11 @@ const SFX = {
     tone.stop(now + length);
   }
 };
+
+// the Glock .50 works like the Glock and barks like the Desert Eagle
+[typeof GUN_CLIPS !== 'undefined' && GUN_CLIPS, typeof PACK_CLIPS !== 'undefined' && PACK_CLIPS].forEach(t => {
+  if (!t) return;
+  Object.keys(t).forEach(k => { if (k[0] === '4') t['9' + k.slice(1)] = t[k]; });
+  delete t['9shotb'];
+  if (t['6shot']) t['9shot'] = t['6shot'];
+});

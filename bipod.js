@@ -19,7 +19,7 @@ const BIPOD = {
   mats: null,
   has: function (game, i) {
     const b = BIPODS[i];
-    return !!b && (!b.part || ((game.save.mods[i] || {}).grip === 'bipod'));
+    return !!b && !b.part;      // clamp-on bipods had no supplied model
   },
   k: function (game, i) { return (game.bipodK || (game.bipodK = {}))[i] || 0; },     // 0 folded, 1 locked down
 

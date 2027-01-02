@@ -12,7 +12,7 @@ const SHELLS = {
   '308':   { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.53], neck: [43.7, 8.74], mouth: 8.74, caseLen: 51.2, oal: 71, bullet: 7.82 },
   '68':    { rim: 12, thick: 1.37, groove: 10.4, groveEnd: 3.4, base: 11.94, shoulder: [39.6, 11.5], neck: [43.5, 7.9], mouth: 7.9, caseLen: 51, oal: 71, bullet: 7.04 }
 };
-const SHELL_OF = ['338', '762R', '50BMG', '68', '9x19', '9x19', '50AE', '556', '556'];
+const SHELL_OF = ['338', '762R', '50BMG', '68', '9x19', '9x19', '50AE', '556', '556', '50AE'];
 // cartridge length and radius per gun (metres), same order as RIFLES
 const CARTRIDGE = SHELL_OF.map(k => [SHELLS[k].oal / 1000, Math.max(SHELLS[k].base, SHELLS[k].rim) / 2000]);
 
@@ -29,7 +29,8 @@ const STACKS = [
   { rim: 0.0119, drop: 0.0025, line: [[-0.0122, 0.004], [-0.0176, -0.077]], double: false, inner: 0.0092, fit: 0.88 },  // Desert Eagle
   { rim: 0.012, drop: 0, line: [[0.128, 0.005], [0.127, -0.035], [0.132, -0.085], [0.14, -0.125]], double: true, inner: 0.009, fit: 1 },  // M4A1
   // M249: the box is closed, so what you see is the belt: from the feed tray down the left side into the box [x, y, z]
-  { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] }
+  { belt: [[0.147, 0.036, -0.036], [0.147, 0.034, -0.047], [0.147, 0.027, -0.056], [0.147, 0.016, -0.059], [0.147, 0.0045, -0.059], [0.147, -0.007, -0.056], [0.147, -0.0185, -0.05], [0.147, -0.029, -0.042], [0.147, -0.038, -0.033]] },
+  { rim: 0.028, drop: 0.0034, line: [[-0.0029, 0.0232], [-0.0329, -0.0463]], double: false, inner: 0.0111, fit: 0.9 }     // Glock .50
 ];
 
 const ROUNDS = {

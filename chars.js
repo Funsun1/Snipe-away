@@ -2,7 +2,7 @@
 // vests and gloves in the armor room. Each character is one textured mesh already fitted to the game's
 // own skeleton (rig.js), so walking, aiming and falling work as they did.
 const CHARS = (function () {
-  const VER = '?v=45';
+  const VER = '?v=46';
   const NAMES = ['torso', 'head', 'upperR', 'foreR', 'upperL', 'foreL', 'rifle', 'thighR', 'shinR', 'thighL', 'shinL', 'footR', 'footL'];
   const WHITE = [852 / 1024, 1 - 852 / 1024];        // an empty square of each picture, for plain colours
   const data = {}, waiting = {}, materials = {}, cache = new Map();
@@ -157,7 +157,7 @@ const GEARMODELS = {
         GEARMODELS.waiting[name].forEach(fn => fn());
         delete GEARMODELS.waiting[name];
       });
-      e.setAttribute('gltf-model', 'url(' + GEARMODELS.files[name] + '.glb?v=45)');
+      e.setAttribute('gltf-model', 'url(' + GEARMODELS.files[name] + '.glb?v=46)');
       game.el.appendChild(e);
     }
     return group;

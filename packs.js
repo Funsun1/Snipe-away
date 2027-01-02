@@ -26,7 +26,7 @@ const PACKS = (() => {
   };
   const load = (game, name) => {
     waiting[name] = [];
-    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=44)', visible: 'false' });
+    const e = make(game.el, 'entity', { 'gltf-model': 'url(' + name + '.glb?v=46)', visible: 'false' });
     e.addEventListener('model-loaded', ev => {
       const m = ev.detail.model;
       m.removeFromParent();
@@ -366,8 +366,8 @@ const PACKS = (() => {
   };
   const paint = game => cards.forEach(c => c.button.setAttribute('value', (kit(game) === c.key ? '\u2713 SELECTED: ' : '') + INFO[c.key][0] + '\n' + INFO[c.key][1]));
   const buildWall = game => {
-    const root = new THREE.Group();               // the cards, on the outer wall beside the weapon stand
-    root.position.set(-14.8, LOBBY.y, -0.75);
+    const root = new THREE.Group();               // the equipment cards
+    root.position.set(-14.8, LOBBY.y, -3.65);      // beside the weapon modification screen
     root.rotation.y = Math.PI / 2;
     game.wing.add(root);
     const yard = new THREE.Group();                 // the woodwork stays where it was, by the back wall

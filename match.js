@@ -1,7 +1,7 @@
 // The start-up screen, fades, and the 5v5 round: both teams wait in their boxes, a countdown runs,
 // you pick one primary and one sidearm from the rack, and the round starts by itself.
 
-const PREP_FIRST = 20, PREP_NEXT = 15;      // seconds in the box before the first and later rounds
+const PREP_FIRST = 8, PREP_NEXT = 8;      // seconds in the box before the first and later rounds
 // where everyone waits, measured from the middle of their own box (x, toward the front)
 const BOX_SPOTS = { blue: [[-3.7, 2.3], [-2.5, 1.5], [-3.5, -0.4], [-1.9, -1.4]], red: [[-3.4, 2.2], [-1.7, 1.4], [0, 2.4], [1.7, 1.4], [3.4, 2.2]] };
 
@@ -104,7 +104,7 @@ const VEIL = {
 
 // ---------- the weapon rack in your box ----------
 // gun, height, place along the wall
-const RACK_SPOTS = [[0, 1.86, 0.2], [1, 1.5, 0.2], [7, 1.14, 0], [2, 1.86, 1.95], [4, 1.6, -1.75], [5, 1.6, -2.25], [6, 1.6, -2.75], [8, 1.12, 1.75], [3, 1.5, 1.75]];
+const RACK_SPOTS = [[0, 1.86, 0.2], [1, 1.5, 0.2], [7, 1.14, 0], [2, 1.86, 1.95], [4, 1.6, -1.75], [5, 1.6, -2.25], [6, 1.6, -2.75], [8, 1.12, 1.75], [3, 1.5, 1.75], [9, 1.6, -1.25]];
 
 const RACK = {
   build: function (game, room) {

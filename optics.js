@@ -8,10 +8,10 @@ const OPTICS = {
 
   // the window of each optic, measured on its mesh in attach.js: height and depth above the mount, half sizes
   WINDOWS: {
-    holo:   { y: 0.034, z: -0.0294, w: 0.0168, h: 0.0138, round: false, kind: 0, color: '#ff2a1c' },
-    kobra:  { y: 0.038, z: -0.0414, w: 0.016,  h: 0.016,  round: true,  kind: 1, color: '#ff3a20' },
-    okp:    { y: 0.042, z: -0.0274, w: 0.015,  h: 0.015,  round: true,  kind: 2, color: '#ff3a20' },
-    dot:    { y: 0.030, z: -0.0354, w: 0.0176, h: 0.0176, round: true,  kind: 3, color: '#ff2418' },
+    holo:   { y: 0.049, z: 0.0134, w: 0.017, h: 0.012, round: false, kind: 0, color: '#ff2a1c' },
+    kobra:  { y: 0.053, z: -0.057, w: 0.0085, h: 0.0085, round: true,  kind: 1, color: '#ff3a20' },
+    okp:    { y: 0.035, z: -0.051, w: 0.015,  h: 0.015,  round: true,  kind: 2, color: '#ff3a20' },
+    dot:    { y: 0.034, z: -0.02, w: 0.0128, h: 0.0128, round: true,  kind: 3, color: '#ff2418' },
     reflex: { y: 0.021, z: -0.0144, w: 0.011,  h: 0.0095, round: false, kind: 4, color: '#ff2418' },
     thermal: { y: 0.045, z: 0.086, w: 0.019, h: 0.019, round: true, eye: 0.09 },
     thermal2: { y: 0.059, z: 0.0455, w: 0.0175, h: 0.0175, round: false, eye: 0.06 }

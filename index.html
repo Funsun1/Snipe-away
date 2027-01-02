@@ -32,41 +32,41 @@
 })();
 </script>
 <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-<script src="audio.js?v=45"></script>
-<script src="weapon-fx.js?v=45"></script>
-<script src="ammo.js?v=45"></script>
-<script src="grenade.js?v=45"></script>
-<script src="c4.js?v=45"></script>
-<script src="packs.js?v=45"></script>
-<script src="optics.js?v=45"></script>
-<script src="thermal.js?v=45"></script>
-<script src="attach.js?v=45"></script>
-<script src="settings.js?v=45"></script>
-<script src="grip.js?v=45"></script>
-<script src="handling.js?v=45"></script>
-<script src="bipod.js?v=45"></script>
-<script src="pose.js?v=45"></script>
-<script src="holsters.js?v=45"></script>
-<script src="match.js?v=45"></script>
-<script src="extras.js?v=45"></script>
-<script src="bunker.js?v=45"></script>
-<script src="rooms.js?v=45"></script>
-<script src="range.js?v=45"></script>
-<script src="pointer.js?v=45"></script>
-<script src="hands.js?v=45"></script>
-<script src="hitbox.js?v=45"></script>
-<script src="chars.js?v=45"></script>
-<script src="soldier.js?v=45"></script>
-<script src="screens.js?v=45"></script>
-<script src="decor.js?v=45"></script>
-<script src="interiors.js?v=45"></script>
-<script src="woodland.js?v=45"></script>
-<script src="ffa.js?v=45"></script>
-<script src="version.js?v=45"></script>
-<script src="rig.js?v=45"></script>
-<script src="killcam.js?v=45"></script>
-<script src="ragdoll.js?v=45"></script>
-<script src="bots.js?v=45"></script>
+<script src="audio.js?v=46"></script>
+<script src="weapon-fx.js?v=46"></script>
+<script src="ammo.js?v=46"></script>
+<script src="grenade.js?v=46"></script>
+<script src="c4.js?v=46"></script>
+<script src="packs.js?v=46"></script>
+<script src="optics.js?v=46"></script>
+<script src="thermal.js?v=46"></script>
+<script src="attach.js?v=46"></script>
+<script src="settings.js?v=46"></script>
+<script src="grip.js?v=46"></script>
+<script src="handling.js?v=46"></script>
+<script src="bipod.js?v=46"></script>
+<script src="pose.js?v=46"></script>
+<script src="holsters.js?v=46"></script>
+<script src="match.js?v=46"></script>
+<script src="extras.js?v=46"></script>
+<script src="bunker.js?v=46"></script>
+<script src="rooms.js?v=46"></script>
+<script src="range.js?v=46"></script>
+<script src="pointer.js?v=46"></script>
+<script src="hands.js?v=46"></script>
+<script src="hitbox.js?v=46"></script>
+<script src="chars.js?v=46"></script>
+<script src="soldier.js?v=46"></script>
+<script src="screens.js?v=46"></script>
+<script src="decor.js?v=46"></script>
+<script src="interiors.js?v=46"></script>
+<script src="woodland.js?v=46"></script>
+<script src="ffa.js?v=46"></script>
+<script src="version.js?v=46"></script>
+<script src="rig.js?v=46"></script>
+<script src="killcam.js?v=46"></script>
+<script src="ragdoll.js?v=46"></script>
+<script src="bots.js?v=46"></script>
 <script>
 // ---------- Things you can tweak ----------
 const SKIN = '#b9825a', HAIR = '#3b2314', PANTS = '#8a7a55', SHOES = '#222222';
@@ -105,7 +105,10 @@ const RIFLES = [
     knob: [0, 0.058, 0.018], rack: [-0.04, 0.004, 0.012], well: [0, -0.067, -0.134], lean: 0.1, chamber: [0.0118, 0.037, -0.12] },
   { name: 'M249 SAW', round: '5.56x45mm belt', irons: true, auto: true, price: 0, zoom: 1, reload: 0.08, mag: 100, bolt: false, level: 1, damage: 31, speed: 915, drop: 9.81, boom: 2400, file: 'M249.glb', furniture: true,
     hold: [0, -0.078, 0], half: 0.0155, butt: [0, -0.006, 0.332], support: [0.003, -0.05, -0.27], muzzle: [0, 0.035, -0.702], device: 0, eye: [0, 0.079, 0.003],
-    knob: [0.052, 0.031, -0.118], rack: [0.03, 0.004, 0.012], well: [0, -0.045, -0.141], lean: 0.1, chamber: [0.025, -0.005, -0.11] }
+    knob: [0.052, 0.031, -0.118], rack: [0.03, 0.004, 0.012], well: [0, -0.045, -0.141], lean: 0.1, chamber: [0.025, -0.005, -0.11] },
+  { name: 'Glock .50', round: '.50 AE', pistol: true, price: 200, zoom: 1, reload: 0.3, mag: 9, bolt: false, level: 3, damage: 62, speed: 420, drop: 9.81, boom: 1400, file: 'Glock50.glb', furniture: true,
+    hold: [0, -0.022, 0.032], half: 0.017, support: [-0.032, -0.033, 0.042], supportRot: [0, -0.25, 1.57], muzzle: [0, 0.057, -0.141], eye: [0, 0.075, 0.045],
+    knob: [0, 0.048, 0.037], rack: [-0.029, 0.028, -0.03], well: [0, -0.082, 0.042], lean: 0.44, rail: [0, 0.018, -0.095], chamber: [0.017, 0.058, -0.04] }
 ];
 const ROOM = { y: 5, z: 44 };              // knocked-out boxes on the map
 const LOBBY = { y: -200 };                  // your hidden bunker
@@ -129,7 +132,7 @@ function make(parent, tag, attrs) {
 // paint a rifle model (optional tint) so it isn't too dark
 function gunModel(parent, rifle, position, rotation) {
   const e = make(parent, 'entity', {
-    'gltf-model': 'url(' + rifle.file + '?v=45)', position: position, rotation: rotation
+    'gltf-model': 'url(' + rifle.file + '?v=46)', position: position, rotation: rotation
   });
   e.addEventListener('model-loaded', ev => ev.detail.model.traverse(o => {
     if (!o.isMesh) return;
@@ -944,7 +947,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   },
 
   // monitors and their pages live in screens.js
-  screen: function (parent, x, y, z, w, h, turn, kind) { SCREENS.build(this, parent, x, y, z, w, h, turn, kind); },
+  screen: function (parent, x, y, z, w, h, turn, kind, k) { SCREENS.build(this, parent, x, y, z, w, h, turn, kind, k); },
   drawScreen: function (screen) { SCREENS.draw(this, screen); },
 
   // customization buttons
@@ -1020,8 +1023,9 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
       return room;
     };
     const room = this.boxRoom = shell(ROOM.z, 0, TEAM_SHIRT.blue);
-    this.screen(room.object3D, -3.3, 2.65, -3.8, 2.4, 0.95, 0, 'map');
-    this.screen(room.object3D, 3.3, 2.65, -3.8, 2.4, 0.95, 0, 'match');
+    // two small monitor walls on the front wall, two across and two high each
+    [[-4.0, -2.85, [['map', 'status'], ['board', 'carry']]], [2.85, 4.0, [['timer', 'score'], ['board', 'carry']]]].forEach(([a, b, rows]) =>
+      rows.forEach((row, r) => row.forEach((kind, c) => this.screen(room.object3D, c ? b : a, 2.75 - r * 0.68, -3.8, 0.96, 0.57, 0, kind, 0.6))));
     this.redRoom = shell(-ROOM.z, 180, TEAM_SHIRT.red);
 
     this.button(make(room, 'entity', { position: '2.9 0 3.95', rotation: '0 180 0' }), 0, 1.6, 0, 1.8, 0.45, 'BACK TO BUNKER', () => this.leave());
@@ -1541,7 +1545,7 @@ AFRAME.registerComponent('game', Object.assign({}, HANDLING, POSE, HOLSTERS, MAT
   <div id="version" style="position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a8f94"></div>
   <div style="width:min(320px,60vw);height:2px;background:#2a2c2e;margin-top:22px"><div id="loadingbar" style="height:100%;background:#c4934a;transform:scaleX(.06);transform-origin:left;transition:transform .35s ease"></div></div>
 </div>
-<script src="graphics.js?v=45"></script>
+<script src="graphics.js?v=46"></script>
 <script>document.getElementById('version').textContent = 'SNIPE AWAY - BETA v' + GAME_VERSION;</script>
 <a-scene game webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking" renderer="colorManagement: true; toneMapping: ACESFilmic; exposure: 1.25; antialias: true" fog="type: linear; color: #a07c70; near: 45; far: 340">
   <a-entity light="type: hemisphere; color: #c4ccdc; groundColor: #55524e; intensity: 2.7"></a-entity>

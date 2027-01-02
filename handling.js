@@ -609,7 +609,7 @@ const HANDLING = {
     const r = RIFLES[this.save.rifle];
     const at = new THREE.Vector3().fromArray(r.support || [0.003, -0.03, -0.3]);
     let turn = r.supportRot || [0.45, -0.65, Math.PI];      // wrist low and back, palm under the forend
-    if (!r.pistol && (ATTACH.on(this, 'grip') || {}).id === 'foregrip') {      // hold the foregrip instead
+    if (!r.pistol && VERTICAL_GRIPS.includes((ATTACH.on(this, 'grip') || {}).id)) {      // hold the foregrip instead
       const mount = ATTACH.mount(this.save.rifle, 'grip');
       at.set(-0.032, mount[1] - 0.05, mount[2] + 0.015);
       turn = [0, -0.25, 1.57];
@@ -618,7 +618,7 @@ const HANDLING = {
     at.x *= m;
     at.z -= gripTweak(this.save, this.save.rifle).support * (r.pistol ? 0.006 : 0.025);      // your support hand further out or closer in
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1] * m, turn[2] * m, 'YXZ'));
-    const fore = !r.pistol && (ATTACH.on(this, 'grip') || {}).id !== 'foregrip' && GRIP.forend(this, at.z);
+    const fore = !r.pistol && !VERTICAL_GRIPS.includes((ATTACH.on(this, 'grip') || {}).id) && GRIP.forend(this, at.z);
     if (fore) {                       // lower the hand until the whole palm is outside the real forend
       const palm = [[0, -0.014, 0.02], [0, -0.012, -0.01], [0, -0.012, -0.035], [0.025, -0.012, -0.02], [-0.025, -0.012, -0.02]].map(v => new THREE.Vector3(...v));
       for (let i = 0; i < 20 && palm.some(v => GRIP.distance(v.clone().applyQuaternion(q).add(at).applyMatrix4(fore.to), fore) < 0.002); i++) at.y -= 0.003;
@@ -756,7 +756,7 @@ const HANDLING = {
       const hold = () => GRIP.magazine(mag, hand.side, y);
       M = () => { const a = hold(); return new THREE.Matrix4().compose(a.position, a.quaternion, new THREE.Vector3(1, 1, 1)); };
       shape = () => { const a = hold(); return a && a.shape; };
-    } else if (side === 'off' && this.twoHand && this.handGoal && !RIFLES[this.save.rifle].pistol && (ATTACH.on(this, 'grip') || {}).id !== 'foregrip') {
+    } else if (side === 'off' && this.twoHand && this.handGoal && !RIFLES[this.save.rifle].pistol && !VERTICAL_GRIPS.includes((ATTACH.on(this, 'grip') || {}).id)) {
       const z = this.handGoal.position.z;
       key = 'fore/' + this.save.rifle + '/' + z.toFixed(3);
       shape = () => GRIP.forend(this, z); thumb = false; M = rest;
